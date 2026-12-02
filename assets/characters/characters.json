@@ -1,0 +1,37 @@
+{
+  "_doc": "Put .glb files in runners/ and chasers/. 'model' is relative to assets/characters/. If the file is missing, a placeholder is used. rotationY is in degrees (most .glb files face +Z; the game needs them facing away from the camera, so 180 is the usual value). See docs/CHARACTERS.md",
+  "animationClips": {
+    "run": ["run", "Run", "running", "Running"],
+    "jump": ["jump", "Jump", "jumping"],
+    "roll": ["roll", "Roll", "slide", "Slide"],
+    "stumble": ["stumble", "Stumble", "trip"],
+    "caught": ["caught", "Caught", "fall", "death", "Death"],
+    "idle": ["idle", "Idle"],
+    "laneLeft": ["laneLeft", "dodgeLeft"],
+    "laneRight": ["laneRight", "dodgeRight"]
+  },
+  "runners": [
+    {
+      "id": "student_a", "name": { "he": "תלמיד א'", "en": "Student A" },
+      "model": "runners/student_a.glb", "scale": 1, "rotationY": 180, "price": 0,
+      "placeholder": { "shirt": "#f4f4f4", "pants": "#2b3a55", "skin": "#e0b48c", "kippah": "#1d3f8f" }
+    },
+    {
+      "id": "student_b", "name": { "he": "תלמיד ב'", "en": "Student B" },
+      "model": "runners/student_b.glb", "scale": 1, "rotationY": 180, "price": 1500,
+      "placeholder": { "shirt": "#7fb3e6", "pants": "#3a3a3a", "skin": "#c89670", "kippah": "#ffffff" }
+    },
+    {
+      "id": "student_c", "name": { "he": "תלמיד ג'", "en": "Student C" },
+      "model": "runners/student_c.glb", "scale": 1, "rotationY": 180, "price": 4000,
+      "placeholder": { "shirt": "#e6c35c", "pants": "#4b3b2a", "skin": "#f0c8a0", "kippah": "#222222" }
+    }
+  ],
+  "chasers": [
+    {
+      "id": "staff_a", "name": { "he": "איש הנהלה", "en": "Staff Member" },
+      "model": "chasers/staff_a.glb", "scale": 1.08, "rotationY": 180, "price": 0,
+      "placeholder": { "shirt": "#ffffff", "pants": "#111111", "skin": "#d8a982", "suit": "#1a1a1a", "hat": "#0d0d0d", "beard": "#3a2a1a" }
+    }
+  ]
+}

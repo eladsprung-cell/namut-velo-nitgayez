@@ -1,0 +1,102 @@
+// Loads the JSON config files from the "assets" folder at runtime.
+// Every tunable number lives in those files, not in code.
+
+export interface GameConfig {
+  lanes: { width: number; changeSpeed: number };
+  speed: { start: number; max: number; increasePerSecond: number };
+  physics: {
+    gravity: number; jumpVelocity: number; fastDropVelocity: number; rollDuration: number;
+    standHeight: number; rollHeight: number; playerHalfWidth: number; playerHalfDepth: number; stepUp: number;
+  };
+  chaser: {
+    startDistance: number; startStayTime: number; stumbleDistance: number; farDistance: number;
+    moveSpeed: number; stumbleWindow: number; caughtScreenDelay: number;
+  };
+  obstacles: {
+    busLength: number; busWidth: number; busHeight: number; busGap: number; busConvoyMax: number;
+    rampLength: number; lowBarrierHeight: number; lowBarrierDepth: number;
+    highBarrierGap: number; highBarrierTop: number; highBarrierDepth: number;
+    movingBusSpeed: number; movingBusAfterMeters: number; busLines: string[]; busDestination: string;
+  };
+  spawn: {
+    aheadDistance: number; despawnBehind: number; firstObstacleDistance: number;
+    rowGapMinSeconds: number; rowGapMaxSeconds: number; patternWeights: Record<string, number>;
+  };
+  coins: {
+    spacing: number; lineCount: number; rowOdds: number; collectRadius: number; value: number;
+    heightAboveGround: number; arcHeight: number;
+  };
+  score: { pointsPerMeter: number; baseMultiplier: number };
+  camera: { height: number; distance: number; lookAhead: number; fov: number; followSmoothing: number };
+  render: { maxPixelRatio: number; viewDistance: number; fogStart: number; antialias: boolean };
+  input: { swipeMinDistance: number; doubleTapMs: number };
+}
+
+export interface LocalizedName { he: string; en: string }
+
+export interface CharacterDef {
+  id: string;
+  name: LocalizedName;
+  model: string;
+  scale: number;
+  rotationY?: number;
+  yOffset?: number;
+  price: number;
+  placeholder: Record<string, string>;
+}
+
+export interface CharactersConfig {
+  animationClips: Record<string, string[]>;
+  runners: CharacterDef[];
+  chasers: CharacterDef[];
+}
+
+export interface MapDef {
+  id: string;
+  style: string;
+  name: LocalizedName;
+  sky: string; fogColor: string; floor: string; floorAlt: string; laneRunner: string;
+  wall: string; wallTrim: string; accent: string; signs: string[];
+}
+
+export interface AudioConfig {
+  sfx: Record<string, string>;
+  music: Record<string, string>;
+  volume: { sfx: number; music: number };
+}
+
+export interface AllConfigs {
+  game: GameConfig;
+  characters: CharactersConfig;
+  maps: MapDef[];
+  audio: AudioConfig;
+  strings: Record<string, string>;
+}
+
+export function assetUrl(path: string): string {
+  return import.meta.env.BASE_URL + path;
+}
+
+async function fetchJson<T>(path: string): Promise<T> {
+  const res = await fetch(assetUrl(path));
+  if (!res.ok) throw new Error(`Failed to load ${path}: ${res.status}`);
+  return (await res.json()) as T;
+}
+
+export let CFG: AllConfigs;
+
+export async function loadConfigs(): Promise<AllConfigs> {
+  const [game, characters, maps, audio, strings] = await Promise.all([
+    fetchJson<GameConfig>('config/game.json'),
+    fetchJson<CharactersConfig>('characters/characters.json'),
+    fetchJson<{ maps: MapDef[] }>('config/maps.json'),
+    fetchJson<AudioConfig>('audio/audio.json'),
+    fetchJson<Record<string, string>>('i18n/he.json'),
+  ]);
+  CFG = { game, characters, maps: maps.maps, audio, strings };
+  return CFG;
+}
+
+export function t(key: string): string {
+  return CFG?.strings[key] ?? key;
+}

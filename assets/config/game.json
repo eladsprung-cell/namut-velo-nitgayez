@@ -1,0 +1,70 @@
+{
+  "_doc": "All tunable gameplay numbers. Units: meters, seconds, meters/second. See docs/CONFIG.md",
+  "lanes": { "width": 2.4, "changeSpeed": 16 },
+  "speed": { "start": 13, "max": 30, "increasePerSecond": 0.12 },
+  "physics": {
+    "gravity": 38,
+    "jumpVelocity": 12.5,
+    "fastDropVelocity": -26,
+    "rollDuration": 0.65,
+    "standHeight": 1.7,
+    "rollHeight": 0.8,
+    "playerHalfWidth": 0.35,
+    "playerHalfDepth": 0.35,
+    "stepUp": 0.8
+  },
+  "chaser": {
+    "startDistance": 2.2,
+    "startStayTime": 2.5,
+    "stumbleDistance": 2.0,
+    "farDistance": 14,
+    "moveSpeed": 4,
+    "stumbleWindow": 5,
+    "caughtScreenDelay": 1.6
+  },
+  "obstacles": {
+    "busLength": 11,
+    "busWidth": 2.1,
+    "busHeight": 3.2,
+    "busGap": 0.8,
+    "busConvoyMax": 3,
+    "rampLength": 7,
+    "lowBarrierHeight": 1.0,
+    "lowBarrierDepth": 0.4,
+    "highBarrierGap": 1.15,
+    "highBarrierTop": 3.0,
+    "highBarrierDepth": 0.5,
+    "movingBusSpeed": 9,
+    "movingBusAfterMeters": 300,
+    "busLines": ["360", "377"],
+    "busDestination": "ירושלים אפרת"
+  },
+  "spawn": {
+    "aheadDistance": 140,
+    "despawnBehind": 25,
+    "firstObstacleDistance": 50,
+    "rowGapMinSeconds": 0.9,
+    "rowGapMaxSeconds": 1.6,
+    "patternWeights": {
+      "lowBarriers": 3,
+      "highBarriers": 3,
+      "mixedBarriers": 2,
+      "buses": 4,
+      "busesWithRamp": 3,
+      "movingBus": 2
+    }
+  },
+  "coins": {
+    "spacing": 2.2,
+    "lineCount": 7,
+    "rowOdds": 0.75,
+    "collectRadius": 1.0,
+    "value": 1,
+    "heightAboveGround": 0.9,
+    "arcHeight": 1.5
+  },
+  "score": { "pointsPerMeter": 1, "baseMultiplier": 1 },
+  "camera": { "height": 4.3, "distance": 6.8, "lookAhead": 9, "fov": 62, "followSmoothing": 8 },
+  "render": { "maxPixelRatio": 1.5, "viewDistance": 130, "fogStart": 55, "antialias": false },
+  "input": { "swipeMinDistance": 28, "doubleTapMs": 300 }
+}

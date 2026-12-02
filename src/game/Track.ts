@@ -1,0 +1,280 @@
+// Procedural track: obstacles (buses, ramps, barriers) and collectibles.
+// Track coordinate "d" = meters along the track. The player sits at render z=0;
+// an object at d is rendered at z = -(d - playerD).
+import * as THREE from 'three';
+import { GameConfig } from '../core/config';
+import { MeshFactory } from './Meshes';
+
+export type ObstacleKind = 'bus' | 'ramp' | 'low' | 'high';
+
+export interface Obstacle {
+  kind: ObstacleKind;
+  lane: number;
+  x: number;
+  d0: number; // near end
+  d1: number; // far end
+  halfW: number;
+  y0: number;
+  y1: number;
+  moving: boolean;
+  speed: number;
+  objs: THREE.Object3D[];
+  offsets: number[];
+  hit: boolean;
+}
+
+export interface Coin { d: number; x: number; y: number; active: boolean }
+
+type LaneUse = 'free' | 'low' | 'high' | 'bus' | 'ramp';
+
+const MAX_COINS = 400;
+
+export class Track {
+  obstacles: Obstacle[] = [];
+  coins: Coin[] = [];
+  private cursor = 0;
+  private pendingMoving: { lane: number; at: number } | null = null;
+  private coinMesh: THREE.InstancedMesh;
+  private tmp = new THREE.Object3D();
+  private spin = 0;
+  readonly group = new THREE.Group();
+
+  constructor(private cfg: GameConfig, private meshes: MeshFactory) {
+    const { geo, mats } = meshes.coinAssets();
+    this.coinMesh = new THREE.InstancedMesh(geo, mats, MAX_COINS);
+    this.coinMesh.frustumCulled = false;
+    this.coinMesh.count = 0;
+    this.group.add(this.coinMesh);
+  }
+
+  laneX(lane: number) { return (lane - 1) * this.cfg.lanes.width; }
+
+  reset() {
+    for (const o of this.obstacles) for (const m of o.objs) this.meshes.release(m);
+    this.obstacles = [];
+    this.coins = [];
+    this.pendingMoving = null;
+    this.cursor = this.cfg.spawn.firstObstacleDistance;
+    // a starter line of coins
+    this.coinLine(1, 12, 0, 8);
+  }
+
+  update(dt: number, playerD: number, speed: number, travelled: number) {
+    // move moving buses toward the player
+    for (const o of this.obstacles) if (o.moving) { o.d0 -= o.speed * dt; o.d1 -= o.speed * dt; }
+    // generate ahead
+    while (this.cursor < playerD + this.cfg.spawn.aheadDistance) this.generateRow(speed, playerD, travelled);
+    // despawn behind
+    const behind = playerD - this.cfg.spawn.despawnBehind;
+    if (this.obstacles.some((o) => o.d1 < behind)) {
+      this.obstacles = this.obstacles.filter((o) => {
+        if (o.d1 >= behind) return true;
+        for (const m of o.objs) this.meshes.release(m);
+        return false;
+      });
+    }
+    if (this.coins.length && this.coins[0].d < behind) this.coins = this.coins.filter((c) => c.d >= behind);
+    this.sync(dt, playerD);
+  }
+
+  private sync(dt: number, playerD: number) {
+    for (const o of this.obstacles) {
+      o.objs.forEach((m, i) => {
+        if (!m.parent) this.group.add(m);
+        m.position.set(o.x, 0, -(o.d0 + o.offsets[i] - playerD));
+      });
+    }
+    this.spin += dt * 3;
+    let n = 0;
+    const maxD = playerD + this.cfg.render.viewDistance;
+    for (const c of this.coins) {
+      if (!c.active || c.d > maxD) continue;
+      if (n >= MAX_COINS) break;
+      this.tmp.position.set(c.x, c.y, -(c.d - playerD));
+      this.tmp.rotation.set(0, this.spin + c.d * 0.3, 0);
+      this.tmp.updateMatrix();
+      this.coinMesh.setMatrixAt(n++, this.tmp.matrix);
+    }
+    this.coinMesh.count = n;
+    this.coinMesh.instanceMatrix.needsUpdate = true;
+  }
+
+  /** Height of the walkable surface under (x, d). */
+  groundHeight(x: number, d: number): number {
+    let h = 0;
+    const H = this.cfg.obstacles.busHeight;
+    for (const o of this.obstacles) {
+      if (d < o.d0 || d > o.d1 || Math.abs(x - o.x) > o.halfW + 0.1) continue;
+      if (o.kind === 'bus') h = Math.max(h, o.y1);
+      else if (o.kind === 'ramp') h = Math.max(h, ((d - o.d0) / (o.d1 - o.d0)) * H);
+    }
+    return h;
+  }
+
+  // ------------------------------------------------------------------ generation
+  private rnd(a: number, b: number) { return a + Math.random() * (b - a); }
+  private pick<T>(arr: T[]): T { return arr[Math.floor(Math.random() * arr.length)]; }
+  private shuffle<T>(arr: T[]): T[] { return arr.map((v) => [Math.random(), v] as const).sort((a, b) => a[0] - b[0]).map((p) => p[1]); }
+
+  private generateRow(speed: number, playerD: number, travelled: number) {
+    const o = this.cfg.obstacles;
+    const sp = this.cfg.spawn;
+    // spawn a planned moving bus once its lane has been kept clear
+    if (this.pendingMoving && this.cursor >= this.pendingMoving.at) {
+      const n = 1 + Math.floor(Math.random() * 2);
+      const len = n * o.busLength + (n - 1) * o.busGap;
+      this.addBus(this.pendingMoving.lane, this.cursor, n, true);
+      this.pendingMoving = null;
+      this.cursor += Math.min(len, 6);
+      return;
+    }
+    const lanes = [0, 1, 2].filter((l) => !this.pendingMoving || this.pendingMoving.lane !== l);
+
+    // choose pattern by weight
+    const weights = { ...sp.patternWeights };
+    if (this.pendingMoving || travelled < o.movingBusAfterMeters) weights.movingBus = 0;
+    if (lanes.length < 2) { weights.buses = 0; }
+    const total = Object.values(weights).reduce((a, b) => a + b, 0);
+    let r = Math.random() * total;
+    let pattern = 'lowBarriers';
+    for (const [k, w] of Object.entries(weights)) { if ((r -= w) <= 0) { pattern = k; break; } }
+
+    const use: LaneUse[] = ['free', 'free', 'free'];
+    if (this.pendingMoving) use[this.pendingMoving.lane] = 'bus';
+    let length = 1;
+    const start = this.cursor;
+
+    switch (pattern) {
+      case 'movingBus': {
+        const lane = this.pick(lanes);
+        const vb = o.movingBusSpeed;
+        const reserve = (sp.aheadDistance * vb) / (speed + vb) + 15;
+        this.pendingMoving = { lane, at: this.cursor + reserve };
+        return; // next rows will avoid this lane
+      }
+      case 'lowBarriers':
+      case 'highBarriers': {
+        const kind = pattern === 'lowBarriers' ? 'low' : 'high';
+        const count = 1 + Math.floor(Math.random() * lanes.length);
+        for (const l of this.shuffle(lanes).slice(0, count)) { this.addBarrier(kind, l, start); use[l] = kind; }
+        length = 1;
+        break;
+      }
+      case 'mixedBarriers': {
+        let any = false;
+        for (const l of lanes) {
+          const k = this.pick(['low', 'high', 'free'] as const);
+          if (k !== 'free') { this.addBarrier(k, l, start); use[l] = k; any = true; }
+        }
+        if (!any) { const l = this.pick(lanes); this.addBarrier('low', l, start); use[l] = 'low'; }
+        length = 1;
+        break;
+      }
+      case 'buses': {
+        const k = 1 + Math.floor(Math.random() * Math.min(2, lanes.length - 1));
+        let maxLen = 0;
+        for (const l of this.shuffle(lanes).slice(0, k)) {
+          const n = 1 + Math.floor(Math.random() * o.busConvoyMax);
+          maxLen = Math.max(maxLen, this.addBus(l, start, n, false));
+          use[l] = 'bus';
+        }
+        length = maxLen;
+        break;
+      }
+      case 'busesWithRamp': {
+        const rampLane = this.pick(lanes);
+        this.addRamp(rampLane, start);
+        const n = 1 + Math.floor(Math.random() * o.busConvoyMax);
+        let maxLen = o.rampLength + this.addBus(rampLane, start + o.rampLength, n, false);
+        use[rampLane] = 'ramp';
+        // coins up the ramp and along the roof
+        this.coinLine(rampLane, start + 1, o.busHeight * 0, Math.floor(o.rampLength / this.cfg.coins.spacing), true);
+        this.coinLine(rampLane, start + o.rampLength + 1, o.busHeight, Math.floor((maxLen - o.rampLength - 2) / this.cfg.coins.spacing));
+        for (const l of lanes) {
+          if (l === rampLane || Math.random() < 0.35) continue;
+          const m = 1 + Math.floor(Math.random() * o.busConvoyMax);
+          const off = Math.random() < 0.5 ? 0 : o.rampLength;
+          maxLen = Math.max(maxLen, off + this.addBus(l, start + off, m, false));
+          use[l] = 'bus';
+        }
+        length = maxLen;
+        break;
+      }
+    }
+
+    // coins in a free/passable lane
+    if (pattern !== 'busesWithRamp' && Math.random() < this.cfg.coins.rowOdds) {
+      const cands = lanes.filter((l) => use[l] !== 'bus');
+      if (cands.length) {
+        const l = this.pick(cands);
+        const cnt = this.cfg.coins.lineCount;
+        const sp2 = this.cfg.coins.spacing;
+        if (use[l] === 'low') this.coinArc(l, start, cnt, sp2);
+        else this.coinLine(l, start - (cnt - 1) * sp2 * 0.5, 0, cnt);
+      }
+    }
+
+    const gap = this.rnd(sp.rowGapMinSeconds, sp.rowGapMaxSeconds) * speed;
+    this.cursor = start + length + gap;
+  }
+
+  private addObstacle(o: Omit<Obstacle, 'hit'>) {
+    const ob = { ...o, hit: false };
+    this.obstacles.push(ob);
+    return ob;
+  }
+
+  private addBus(lane: number, d: number, n: number, moving: boolean): number {
+    const o = this.cfg.obstacles;
+    const len = n * o.busLength + (n - 1) * o.busGap;
+    const line = this.pick(o.busLines);
+    const objs: THREE.Object3D[] = [];
+    const offsets: number[] = [];
+    for (let i = 0; i < n; i++) { objs.push(this.meshes.bus(line)); offsets.push(i * (o.busLength + o.busGap)); }
+    this.addObstacle({
+      kind: 'bus', lane, x: this.laneX(lane), d0: d, d1: d + len, halfW: o.busWidth / 2,
+      y0: 0, y1: o.busHeight, moving, speed: moving ? o.movingBusSpeed : 0, objs, offsets,
+    });
+    return len;
+  }
+
+  private addRamp(lane: number, d: number) {
+    const o = this.cfg.obstacles;
+    this.addObstacle({
+      kind: 'ramp', lane, x: this.laneX(lane), d0: d, d1: d + o.rampLength, halfW: o.busWidth / 2,
+      y0: 0, y1: 0, moving: false, speed: 0, objs: [this.meshes.ramp()], offsets: [0],
+    });
+  }
+
+  private addBarrier(kind: 'low' | 'high', lane: number, d: number) {
+    const o = this.cfg.obstacles;
+    const depth = kind === 'low' ? o.lowBarrierDepth : o.highBarrierDepth;
+    this.addObstacle({
+      kind, lane, x: this.laneX(lane), d0: d - depth / 2, d1: d + depth / 2, halfW: this.cfg.lanes.width * 0.45,
+      y0: kind === 'low' ? 0 : o.highBarrierGap, y1: kind === 'low' ? o.lowBarrierHeight : o.highBarrierTop,
+      moving: false, speed: 0, objs: [kind === 'low' ? this.meshes.low() : this.meshes.high()], offsets: [depth / 2],
+    });
+  }
+
+  private coinLine(lane: number, d: number, baseY: number, count: number, onRamp = false) {
+    const c = this.cfg.coins;
+    const o = this.cfg.obstacles;
+    for (let i = 0; i < count; i++) {
+      const cd = d + i * c.spacing;
+      const y = (onRamp ? ((cd - d + 1) / o.rampLength) * o.busHeight : baseY) + c.heightAboveGround;
+      this.coins.push({ d: cd, x: this.laneX(lane), y, active: true });
+    }
+    this.coins.sort((a, b) => a.d - b.d);
+  }
+
+  private coinArc(lane: number, center: number, count: number, spacing: number) {
+    const c = this.cfg.coins;
+    const half = ((count - 1) * spacing) / 2;
+    for (let i = 0; i < count; i++) {
+      const off = -half + i * spacing;
+      const k = 1 - (off / (half + spacing)) ** 2;
+      this.coins.push({ d: center + off, x: this.laneX(lane), y: c.heightAboveGround + k * c.arcHeight, active: true });
+    }
+    this.coins.sort((a, b) => a.d - b.d);
+  }
+}

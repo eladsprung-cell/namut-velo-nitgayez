@@ -1,0 +1,19 @@
+{
+  "_doc": "Map themes. Colors are CSS hex. 'style' chooses the decoration builder in code.",
+  "maps": [
+    {
+      "id": "yeshiva",
+      "style": "yeshiva",
+      "name": { "he": "הישיבה", "en": "The Yeshiva" },
+      "sky": "#d9cdb4",
+      "fogColor": "#d9cdb4",
+      "floor": "#c9b48f",
+      "floorAlt": "#bda67e",
+      "laneRunner": "#7a2e2e",
+      "wall": "#e8dcc2",
+      "wallTrim": "#8a6a45",
+      "accent": "#3d5a80",
+      "signs": ["בית מדרש", "חדר אוכל", "פנימייה", "חצר", "מזכירות", "כיתה י\"א", "ספרייה", "מקוה"]
+    }
+  ]
+}
