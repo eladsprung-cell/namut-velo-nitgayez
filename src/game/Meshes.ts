@@ -171,23 +171,26 @@ export class MeshFactory {
   high() { return this.fromPool('high', () => this.highTemplate.clone()); }
 
   /** Skateboard ("פרוטקציה") — used both as a pickup and under the player's feet. */
-  skateboard(): THREE.Group {
+  skateboard(look?: { deck: string; deck2: string; text: string; wheels: string }): THREE.Group {
+    const l = look ?? { deck: '#ff5a36', deck2: '#ffb703', text: 'פרוטקציה', wheels: '#f0e6c8' };
     const g = new THREE.Group();
     const tex = canvasTexture(256, 64, (ctx) => {
       const grd = ctx.createLinearGradient(0, 0, 256, 0);
-      grd.addColorStop(0, '#ff5a36'); grd.addColorStop(1, '#ffb703');
+      grd.addColorStop(0, l.deck); grd.addColorStop(1, l.deck2);
       ctx.fillStyle = grd; ctx.fillRect(0, 0, 256, 64);
-      hebrewText(ctx, 'פרוטקציה', 128, 34, 34, '#1a1a1a');
+      ctx.strokeStyle = 'rgba(0,0,0,0.35)'; ctx.lineWidth = 4; ctx.strokeRect(2, 2, 252, 60);
+      hebrewText(ctx, l.text, 128, 34, 34, '#111');
     });
-    const deck = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.06, 1.05), [lambert('#222'), lambert('#222'), lambert('#ffffff', { map: tex }), lambert('#333'), lambert('#222'), lambert('#222')]);
-    // rotate texture along the board length
     tex.center.set(0.5, 0.5); tex.rotation = Math.PI / 2;
+    const side = lambert(l.deck);
+    const deck = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.06, 1.05), [side, side, lambert('#ffffff', { map: tex }), lambert('#333'), side, side]);
     deck.position.y = 0.12;
     g.add(deck);
     const wheelGeo = new THREE.CylinderGeometry(0.06, 0.06, 0.08, 10);
     wheelGeo.rotateZ(Math.PI / 2);
+    const wm = lambert(l.wheels);
     for (const z of [-0.36, 0.36]) for (const x of [-0.16, 0.16]) {
-      const w = new THREE.Mesh(wheelGeo, lambert('#f0e6c8'));
+      const w = new THREE.Mesh(wheelGeo, wm);
       w.position.set(x, 0.06, z);
       g.add(w);
     }

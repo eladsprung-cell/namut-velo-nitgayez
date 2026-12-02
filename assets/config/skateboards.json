@@ -1,0 +1,19 @@
+{
+  "_doc": "Skateboard designs. ability = what the board does while active (bought with currency). extraAbility is unlocked separately with keys. Abilities: none, doubleJump, autoRoll, highJump, slowFall, speedUp, instantLane. abilityValues tune each ability.",
+  "abilityValues": {
+    "highJump": 1.4,
+    "slowFall": 0.55,
+    "speedUp": 1.15,
+    "instantLane": 3,
+    "autoRollLookahead": 9
+  },
+  "boards": [
+    { "id": "classic", "name": { "he": "פרוטקציה רגילה", "en": "Classic" }, "price": 0, "deck": "#ff5a36", "deck2": "#ffb703", "text": "פרוטקציה", "wheels": "#f0e6c8", "ability": "none", "extraAbility": "none", "extraKeyPrice": 0 },
+    { "id": "gemara", "name": { "he": "הגמרא", "en": "The Gemara" }, "price": 2500, "deck": "#5a3a1e", "deck2": "#b08040", "text": "גמרא", "wheels": "#e8c252", "ability": "doubleJump", "extraAbility": "slowFall", "extraKeyPrice": 3 },
+    { "id": "kotel", "name": { "he": "הכותל", "en": "The Kotel" }, "price": 4000, "deck": "#c9b48f", "deck2": "#8a7a5a", "text": "ירושלים", "wheels": "#ffffff", "ability": "highJump", "extraAbility": "doubleJump", "extraKeyPrice": 4 },
+    { "id": "egged", "name": { "he": "אגד", "en": "Egged" }, "price": 5000, "deck": "#2e8b3e", "deck2": "#f2f2ee", "text": "360", "wheels": "#202020", "ability": "speedUp", "extraAbility": "instantLane", "extraKeyPrice": 4 },
+    { "id": "tallit", "name": { "he": "הטלית", "en": "The Tallit" }, "price": 6500, "deck": "#ffffff", "deck2": "#1d3f8f", "text": "טלית", "wheels": "#1d3f8f", "ability": "slowFall", "extraAbility": "autoRoll", "extraKeyPrice": 5 },
+    { "id": "shtender", "name": { "he": "הסטנדר", "en": "The Shtender" }, "price": 8000, "deck": "#7a4a24", "deck2": "#4f2e14", "text": "סטנדר", "wheels": "#e8c252", "ability": "autoRoll", "extraAbility": "highJump", "extraKeyPrice": 6 },
+    { "id": "milner", "name": { "he": "הטורבו של מילנר", "en": "Milner Turbo" }, "price": 12000, "deck": "#111111", "deck2": "#d62828", "text": "60", "wheels": "#d62828", "ability": "instantLane", "extraAbility": "speedUp", "extraKeyPrice": 8 }
+  ]
+}

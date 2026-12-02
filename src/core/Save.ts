@@ -15,6 +15,11 @@ export interface SaveData {
   /** power-up upgrade levels, 1..maxLevel */
   upgrades: Record<string, number>;
   inventory: Inventory;
+  ownedRunners: string[];
+  ownedBoards: string[];
+  /** boards whose extra ability was unlocked with keys */
+  boardExtras: string[];
+  selectedBoard: string;
   settings: { sfx: boolean; music: boolean; language: 'he' | 'en' | null };
   /** one-time flags, e.g. notifAsked */
   flags: Record<string, boolean>;
@@ -31,6 +36,7 @@ export class SaveManager {
       selectedRunner: 'student_a', selectedMap: 'yeshiva',
       upgrades: Object.fromEntries(POWERUPS.map((p) => [p, 1])),
       inventory: { skateboards: si.skateboards, headstart: si.headstart, scoreBooster: si.scoreBooster },
+      ownedRunners: ['student_a'], ownedBoards: ['classic'], boardExtras: [], selectedBoard: 'classic',
       settings: { sfx: true, music: true, language: null },
       flags: {},
     };

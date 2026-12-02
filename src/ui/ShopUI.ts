@@ -1,0 +1,231 @@
+// Shop: characters, skateboards, power-up upgrades, boosters, mystery boxes.
+// The top part of the screen stays transparent so the 3D character/board preview is visible.
+import { AllConfigs, Prize, t } from '../core/config';
+import { Economy } from '../core/Economy';
+import { SaveManager } from '../core/Save';
+import { AudioManager } from '../core/Audio';
+import { Game } from '../game/Game';
+import { POWERUPS, POWER_ICONS, PowerType } from '../game/powerups';
+import { UI } from './UI';
+
+type Tab = 'characters' | 'boards' | 'upgrades' | 'boosters' | 'boxes';
+const TABS: Tab[] = ['characters', 'boards', 'upgrades', 'boosters', 'boxes'];
+const COIN = '📖';
+const KEY = '🔑';
+
+export class ShopUI {
+  private s: HTMLElement;
+  private list: HTMLElement;
+  private tab: Tab = 'characters';
+  private previewRunner = '';
+  private previewBoard = '';
+
+  constructor(private ui: UI, private cfg: AllConfigs, private eco: Economy, private save: SaveManager,
+              private game: Game, private audio: AudioManager, private onClose: () => void) {
+    this.s = ui.add('shop', `
+      <div class="screen shop" id="shop">
+        <div class="shop-top">
+          <button class="btn small gray" id="sh-back">${t('back')}</button>
+          <span class="pill">${COIN} <span id="sh-coins"></span></span>
+          <span class="pill">${KEY} <span id="sh-keys"></span></span>
+        </div>
+        <div class="shop-panel">
+          <div class="tabs">${TABS.map((tb) => `<button class="tab" data-tab="${tb}">${t('tab_' + tb)}</button>`).join('')}</div>
+          <div class="shop-list" id="sh-list"></div>
+        </div>
+        <div class="modal" id="sh-modal" hidden><div class="panel" id="sh-modal-body"></div></div>
+      </div>`);
+    this.list = this.s.querySelector('#sh-list')!;
+    this.s.querySelector('#sh-back')!.addEventListener('click', () => this.close());
+    this.s.querySelectorAll<HTMLButtonElement>('.tab').forEach((b) => b.addEventListener('click', () => this.setTab(b.dataset.tab as Tab)));
+  }
+
+  open(tab: Tab = this.tab) {
+    this.previewRunner = this.save.data.selectedRunner;
+    this.previewBoard = this.save.data.selectedBoard;
+    this.ui.show('shop');
+    this.game.showcase = true;
+    this.setTab(tab);
+  }
+
+  private close() {
+    // revert previews to the selected items
+    if (this.previewRunner !== this.save.data.selectedRunner) this.game.setRunner(this.save.data.selectedRunner);
+    this.game.setBoard(this.save.data.selectedBoard);
+    this.game.previewBoard(false);
+    this.game.showcase = false;
+    this.onClose();
+  }
+
+  private setTab(tab: Tab) {
+    this.tab = tab;
+    this.s.querySelectorAll<HTMLButtonElement>('.tab').forEach((b) => b.classList.toggle('active', b.dataset.tab === tab));
+    this.game.previewBoard(tab === 'boards');
+    if (tab !== 'boards') this.game.setBoard(this.save.data.selectedBoard);
+    this.render();
+  }
+
+  private balances() {
+    this.s.querySelector('#sh-coins')!.textContent = String(this.save.data.currency);
+    this.s.querySelector('#sh-keys')!.textContent = String(this.save.data.keys);
+  }
+
+  private price(c: 'currency' | 'keys', amount: number) {
+    const ok = this.eco.canAfford(c, amount);
+    return `<span class="${ok ? '' : 'poor'}">${c === 'keys' ? KEY : COIN} ${amount.toLocaleString()}</span>`;
+  }
+
+  private card(html: string, onClick?: () => void, selected = false) {
+    const el = this.ui.el(`<div class="card${selected ? ' sel' : ''}">${html}</div>`);
+    if (onClick) el.addEventListener('click', (e) => { if ((e.target as HTMLElement).tagName !== 'BUTTON') onClick(); });
+    this.list.appendChild(el);
+    return el;
+  }
+
+  private btn(el: HTMLElement, sel: string, fn: () => boolean | void) {
+    el.querySelector(sel)?.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const r = fn();
+      if (r === false) this.flash(t('notEnough'));
+      else this.audio.play('button');
+      this.render();
+    });
+  }
+
+  private flash(text: string) { this.ui.toast(text); }
+
+  private render() {
+    this.balances();
+    this.list.innerHTML = '';
+    const lang = 'he' as const;
+    const d = this.save.data;
+    switch (this.tab) {
+      case 'characters':
+        for (const c of this.cfg.characters.runners) {
+          const owned = d.ownedRunners.includes(c.id);
+          const selected = d.selectedRunner === c.id;
+          const p = this.eco.runnerPrice(c.id);
+          const action = selected ? `<span class="tag">${t('selected')}</span>`
+            : owned ? `<button class="btn small" data-a="sel">${t('select')}</button>`
+            : `<button class="btn small" data-a="buy">${t('buy')} ${this.price(p.c, p.amount)}</button>`;
+          const el = this.card(`<div class="swatch" style="background:${c.placeholder.shirt}">👤</div>
+            <div class="info"><b>${c.name[lang]}</b></div><div class="act">${action}</div>`,
+            () => { this.previewRunner = c.id; this.game.setRunner(c.id); this.render(); }, this.previewRunner === c.id);
+          this.btn(el, '[data-a=buy]', () => {
+            if (!this.eco.buyRunner(c.id)) return false;
+            d.selectedRunner = c.id; this.save.save();
+            this.previewRunner = c.id; this.game.setRunner(c.id);
+          });
+          this.btn(el, '[data-a=sel]', () => {
+            d.selectedRunner = c.id; this.save.save();
+            this.previewRunner = c.id; this.game.setRunner(c.id);
+          });
+        }
+        break;
+
+      case 'boards':
+        for (const b of this.cfg.boards.boards) {
+          const owned = d.ownedBoards.includes(b.id);
+          const selected = d.selectedBoard === b.id;
+          const extraOn = d.boardExtras.includes(b.id);
+          const action = selected ? `<span class="tag">${t('selected')}</span>`
+            : owned ? `<button class="btn small" data-a="sel">${t('select')}</button>`
+            : `<button class="btn small" data-a="buy">${t('buy')} ${this.price('currency', b.price)}</button>`;
+          const extra = b.extraAbility === 'none' ? '' : extraOn
+            ? `<div class="sub">✨ ${t('ab_' + b.extraAbility)}</div>`
+            : `<div class="sub">🔒 ${t('ab_' + b.extraAbility)} ${owned ? `<button class="btn tiny" data-a="extra">${t('unlock')} ${this.price('keys', b.extraKeyPrice)}</button>` : `(${KEY} ${b.extraKeyPrice})`}</div>`;
+          const el = this.card(`<div class="swatch" style="background:linear-gradient(90deg,${b.deck},${b.deck2})">🛹</div>
+            <div class="info"><b>${b.name[lang]}</b><div class="sub">${t('ability')}: ${t('ab_' + b.ability)}</div>${extra}</div>
+            <div class="act">${action}</div>`,
+            () => { this.previewBoard = b.id; this.game.setBoard(b.id); this.game.previewBoard(true); this.render(); }, this.previewBoard === b.id);
+          this.btn(el, '[data-a=buy]', () => {
+            if (!this.eco.buyBoard(b.id)) return false;
+            d.selectedBoard = b.id; this.save.save(); this.game.setBoard(b.id);
+          });
+          this.btn(el, '[data-a=sel]', () => { d.selectedBoard = b.id; this.save.save(); this.game.setBoard(b.id); });
+          this.btn(el, '[data-a=extra]', () => { if (!this.eco.unlockBoardExtra(b.id)) return false; this.game.setBoard(this.previewBoard); });
+        }
+        break;
+
+      case 'upgrades': {
+        const max = this.cfg.game.powerups.maxLevel;
+        for (const p of POWERUPS) {
+          const lvl = this.eco.level(p);
+          const next = this.eco.nextUpgradePrice(p);
+          const dur = this.durationAt(p, lvl);
+          const pips = Array.from({ length: max }, (_, i) => `<i class="${i < lvl ? 'on' : ''}"></i>`).join('');
+          const action = next === null ? `<span class="tag">${t('max')}</span>`
+            : `<button class="btn small" data-a="up">${this.price('currency', next)}</button>`;
+          const el = this.card(`<div class="swatch">${POWER_ICONS[p]}</div>
+            <div class="info"><b>${t('pu_' + p)}</b><div class="pips">${pips}</div>
+            <div class="sub">${dur} ${t('seconds')}${next !== null ? ` → ${this.durationAt(p, lvl + 1)} ${t('seconds')}` : ''}</div></div>
+            <div class="act">${action}</div>`);
+          this.btn(el, '[data-a=up]', () => this.eco.upgrade(p));
+        }
+        break;
+      }
+
+      case 'boosters': {
+        const b = this.cfg.economy.boosters;
+        const inv = d.inventory;
+        const items: [string, string, string, number, number, 'skateboards' | 'skateboardsPack' | 'headstart' | 'scoreBooster'][] = [
+          ['🛹', t('boosterSkateboards'), t('boosterSkateboardsDesc'), inv.skateboards, b.skateboards.price, 'skateboards'],
+          ['🛹×5', t('boosterSkateboardsPack'), t('boosterSkateboardsDesc'), inv.skateboards, b.skateboards.packPrice, 'skateboardsPack'],
+          ['🚀', t('boosterHeadstart'), t('boosterHeadstartDesc'), inv.headstart, b.headstart.price, 'headstart'],
+          ['⭐', t('boosterScore'), t('boosterScoreDesc'), inv.scoreBooster, b.scoreBooster.price, 'scoreBooster'],
+        ];
+        for (const [icon, name, desc, owned, price, kind] of items) {
+          const el = this.card(`<div class="swatch">${icon}</div>
+            <div class="info"><b>${name}</b><div class="sub">${desc}</div><div class="sub">${t('owned')}: ${owned}</div></div>
+            <div class="act"><button class="btn small" data-a="buy">${this.price('currency', price)}</button></div>`);
+          this.btn(el, '[data-a=buy]', () => this.eco.buyBooster(kind));
+        }
+        break;
+      }
+
+      case 'boxes': {
+        const e = this.cfg.economy;
+        const n = this.card(`<div class="swatch box">🎁</div>
+          <div class="info"><b>${t('mysteryBox')}</b><div class="sub">${t('mysteryBoxDesc')}</div></div>
+          <div class="act"><button class="btn small" data-a="open">${this.price('currency', e.mysteryBox.price)}</button></div>`);
+        n.querySelector('[data-a=open]')!.addEventListener('click', () => this.openBox('normal'));
+        const s = this.card(`<div class="swatch box super">🎁</div>
+          <div class="info"><b>${t('superMysteryBox')}</b><div class="sub">${t('superMysteryBoxDesc')}</div></div>
+          <div class="act"><button class="btn small" data-a="open">${this.price('keys', e.superMysteryBox.priceKeys)}</button></div>`);
+        s.querySelector('[data-a=open]')!.addEventListener('click', () => this.openBox('super'));
+        break;
+      }
+    }
+  }
+
+  private durationAt(p: PowerType, level: number) {
+    const d = this.cfg.game.powerups.durations[p];
+    return +(d.base + (level - 1) * d.perLevel).toFixed(1);
+  }
+
+  private openBox(kind: 'normal' | 'super') {
+    const prize = this.eco.openBox(kind);
+    if (!prize) { this.flash(t('notEnough')); return; }
+    this.render();
+    this.showPrize(prize, kind === 'super');
+  }
+
+  /** Box-opening animation + prize reveal. Also used for boxes won elsewhere (stage 7). */
+  showPrize(prize: Prize, superBox = false) {
+    const m = this.s.querySelector('#sh-modal') as HTMLElement;
+    const body = this.s.querySelector('#sh-modal-body') as HTMLElement;
+    m.hidden = false;
+    body.innerHTML = `<div class="box-anim${superBox ? ' super' : ''}">🎁</div>`;
+    this.audio.play('button');
+    setTimeout(() => {
+      const icon = prize.type === 'keys' ? KEY : prize.type === 'skateboards' ? '🛹' : prize.type === 'headstart' ? '🚀' : prize.type === 'scoreBooster' ? '⭐' : COIN;
+      body.innerHTML = `
+        ${prize.type === 'jackpot' ? `<h2 class="gold">${t('jackpot')}</h2>` : `<h2>${t('youGot')}</h2>`}
+        <div class="prize">${icon}</div>
+        <div style="font-size:24px;font-weight:bold">${prize.amount.toLocaleString()} ${t('prize_' + prize.type)}</div>
+        <button class="btn big" id="sh-ok">${t('ok')}</button>`;
+      this.audio.play('powerup');
+      body.querySelector('#sh-ok')!.addEventListener('click', () => { m.hidden = true; this.render(); });
+    }, 1300);
+  }
+}

@@ -1,6 +1,6 @@
 // Core run loop: player movement, physics, collisions, chaser, scoring, power-ups and boosters.
 import * as THREE from 'three';
-import { AllConfigs, GameConfig, MapDef } from '../core/config';
+import { AllConfigs, BoardAbility, BoardDef, GameConfig, MapDef } from '../core/config';
 import { InputAction } from '../core/Input';
 import { AudioManager } from '../core/Audio';
 import { SaveManager } from '../core/Save';
@@ -48,6 +48,10 @@ export class Game {
   private shadow: THREE.Mesh;
   private chaserShadow: THREE.Mesh;
   private board: THREE.Group;
+  private boardDef!: BoardDef;
+  private abilities = new Set<BoardAbility>();
+  private airJumps = 0;
+  private revives = 0;
 
   // player state
   private lane = 1;
@@ -78,6 +82,8 @@ export class Game {
   private flight: 'none' | 'up' | 'cruise' | 'down' = 'none';
   private headstartLeft = 0;
 
+  /** Shop preview camera: in front of the runner, runner shown in the top part of the screen. */
+  showcase = false;
   private camX = 0;
   private chaserX = 0;
   private camY = 0;
@@ -107,7 +113,7 @@ export class Game {
     this.shadow.rotation.x = -Math.PI / 2;
     this.chaserShadow = this.shadow.clone();
     this.scene.add(this.shadow, this.chaserShadow);
-    this.board = this.meshes.skateboard();
+    this.board = new THREE.Group();
     this.board.visible = false;
   }
 
@@ -124,8 +130,41 @@ export class Game {
     this.runner.rollDuration = this.cfg.physics.rollDuration;
     this.runner.root.add(this.board);
     this.scene.add(this.runner.root, this.chaser.root);
+    this.setBoard(this.save.data.selectedBoard);
     this.toMenu();
   }
+
+  /** Swap the runner model (shop preview / selection). */
+  async setRunner(id: string) {
+    const chars = this.all.characters;
+    const def = chars.runners.find((c) => c.id === id) ?? chars.runners[0];
+    const r = await Character.create(def, 'runner', chars.animationClips);
+    r.rollDuration = this.cfg.physics.rollDuration;
+    this.runner.root.remove(this.board);
+    this.runner.dispose();
+    this.runner = r;
+    this.runner.root.add(this.board);
+    this.scene.add(this.runner.root);
+    this.runner.play(this.state === 'menu' ? 'idle' : 'run');
+  }
+
+  /** Selected skateboard design + its abilities. */
+  setBoard(id: string) {
+    const boards = this.all.boards.boards;
+    this.boardDef = boards.find((b) => b.id === id) ?? boards[0];
+    const vis = this.board.visible;
+    this.board.clear();
+    this.board.add(this.meshes.skateboard(this.boardDef));
+    this.board.visible = vis;
+    this.abilities.clear();
+    if (this.boardDef.ability !== 'none') this.abilities.add(this.boardDef.ability);
+    if (this.save.data.boardExtras.includes(this.boardDef.id) && this.boardDef.extraAbility !== 'none') this.abilities.add(this.boardDef.extraAbility);
+  }
+
+  /** Show the board under the runner in the menu (shop preview). */
+  previewBoard(show: boolean) { if (this.state === 'menu') this.board.visible = show; }
+
+  private hasAbility(a: BoardAbility) { return this.timers.has('protekzia') && this.abilities.has(a); }
 
   private resize() {
     this.camera.aspect = window.innerWidth / window.innerHeight;
@@ -149,6 +188,8 @@ export class Game {
     this.invuln = 0;
     this.flight = 'none';
     this.headstartLeft = 0;
+    this.airJumps = 0;
+    this.revives = 0;
     this.board.visible = false;
     this.track.reset();
     this.env.reset();
@@ -286,8 +327,18 @@ export class Game {
         break;
       }
       case 'up':
-        if (this.grounded && this.flight === 'none') {
-          const mult = this.timers.has('shakshuka') ? Math.sqrt(this.cfg.powerups.superJumpHeightMultiplier) : 1;
+        if (this.flight !== 'none') break;
+        if (!this.grounded && this.hasAbility('doubleJump') && this.airJumps === 0) {
+          this.airJumps = 1;
+          this.vy = p.jumpVelocity * 0.9;
+          this.runner.play('jump');
+          this.audio.play('jump');
+          break;
+        }
+        if (this.grounded) {
+          let mult = this.timers.has('shakshuka') ? Math.sqrt(this.cfg.powerups.superJumpHeightMultiplier) : 1;
+          if (this.hasAbility('highJump')) mult *= Math.sqrt(this.all.boards.abilityValues.highJump);
+          this.airJumps = 0;
           this.vy = p.jumpVelocity * mult;
           this.grounded = false;
           this.rolling = false;
@@ -335,7 +386,9 @@ export class Game {
     const pu = c.powerups;
     this.runTime += dt;
     const baseSpeed = Math.min(c.speed.max, c.speed.start + c.speed.increasePerSecond * this.runTime);
-    this.speed = this.headstartLeft > 0 ? baseSpeed * c.boosters.headstartSpeedMultiplier : baseSpeed;
+    const av = this.all.boards.abilityValues;
+    this.speed = this.headstartLeft > 0 ? baseSpeed * c.boosters.headstartSpeedMultiplier
+      : baseSpeed * (this.hasAbility('speedUp') ? av.speedUp : 1);
     const prevX = this.x;
     const moved = this.speed * dt;
     this.playerD += moved;
@@ -349,7 +402,7 @@ export class Game {
     // lateral
     const tx = this.track.laneX(this.lane);
     const dx = tx - this.x;
-    const maxStep = c.lanes.changeSpeed * dt;
+    const maxStep = c.lanes.changeSpeed * (this.hasAbility('instantLane') ? av.instantLane : 1) * dt;
     this.x = Math.abs(dx) <= maxStep ? tx : this.x + Math.sign(dx) * maxStep;
 
     // vertical
@@ -366,15 +419,21 @@ export class Game {
         else if (ground < this.y - 0.05) { this.grounded = false; this.vy = 0; } // ran off an edge
       }
       if (!this.grounded) {
-        this.vy -= p.gravity * (this.flight === 'down' ? 0.6 : 1) * dt;
+        const slow = this.vy < 0 && this.hasAbility('slowFall') ? av.slowFall : 1;
+        this.vy -= p.gravity * (this.flight === 'down' ? 0.6 : 1) * slow * dt;
         this.y += this.vy * dt;
         if (this.y <= ground && ground - this.y <= p.stepUp + Math.abs(this.vy * dt)) {
-          this.y = ground; this.vy = 0; this.grounded = true;
+          this.y = ground; this.vy = 0; this.grounded = true; this.airJumps = 0;
           if (this.flight === 'down') this.flight = 'none';
           if (this.dropRoll) { this.dropRoll = false; this.startRoll(); }
           else if (this.runner.current === 'jump') this.runner.play('run');
         }
       }
+    }
+    if (this.hasAbility('autoRoll') && this.grounded && !this.rolling) {
+      const ahead = this.track.obstacles.find((o) => o.kind === 'high' && !o.hit && Math.abs(o.x - this.x) < o.halfW
+        && o.d0 > this.playerD && o.d0 - this.playerD < av.autoRollLookahead);
+      if (ahead) this.startRoll();
     }
     if (this.rolling) {
       this.rollT -= dt;
@@ -485,6 +544,25 @@ export class Game {
     this.audio.stopMusic();
   }
 
+  get revivesThisRun() { return this.revives; }
+
+  /** Continue after being caught (paid with keys by the caller). */
+  revive(invulnSeconds: number, clearDistance: number) {
+    if (this.state !== 'over') return;
+    this.revives++;
+    this.state = 'running';
+    this.track.clearRange(this.playerD - 5, this.playerD + clearDistance);
+    const g = this.track.groundHeight(this.x, this.playerD);
+    this.y = g; this.vy = 0; this.grounded = true; this.rolling = false;
+    this.invuln = invulnSeconds;
+    this.stumbleTimer = 0;
+    this.chaserDist = this.cfg.chaser.farDistance;
+    this.runner.play('run');
+    this.chaser.play('run');
+    this.audio.playMusic('run');
+    this.clock.getDelta();
+  }
+
   private stepCaught(dt: number) {
     this.caughtTimer += dt;
     this.chaserDist = Math.max(0.9, this.chaserDist - 10 * dt);
@@ -514,6 +592,12 @@ export class Game {
     this.chaserShadow.position.set(this.chaserX, 0.02, this.chaserDist);
     this.chaser.root.visible = this.chaserShadow.visible = this.chaserDist < cam.distance + 2;
 
+    if (this.showcase && this.state === 'menu') {
+      this.chaser.root.visible = this.chaserShadow.visible = false;
+      this.camera.position.set(0.4, 1.7, -6.8);
+      this.camera.lookAt(0, -1.35, 0);
+      return;
+    }
     const k = 1 - Math.exp(-cam.followSmoothing * dt);
     this.camX += (this.x * 0.7 - this.camX) * k;
     this.camY += (this.y * (flying ? 0.85 : 0.6) - this.camY) * k;

@@ -5,7 +5,8 @@ import { ActiveTimer, RunResult } from '../game/Game';
 import { POWER_ICONS } from '../game/powerups';
 
 export interface UIActions {
-  openUpdates(): void; openSettings(): void;
+  openUpdates(): void; openSettings(): void; openShop(): void;
+  revive(): void; skipRevive(): void;
   play(): void; pause(): void; resume(): void; quit(): void;
   useBoard(): void; useHeadstart(): boolean; useScoreBooster(): boolean;
 }
@@ -27,11 +28,12 @@ export class UI {
   private toastEl!: HTMLElement;
   private toastTimeout = 0;
 
-  constructor(private save: SaveManager, private actions: UIActions) {
+  constructor(private save: SaveManager, readonly actions: UIActions) {
     this.root = document.getElementById('ui')!;
     this.buildMenu();
     this.buildHud();
     this.buildPause();
+    this.buildRevive();
     this.buildOver();
   }
 
@@ -77,11 +79,15 @@ export class UI {
         <div class="menu-bottom">
           <div class="pill">${t('highScore')}: <span id="m-high">0</span></div>
           <div class="pill">${t('map')}: <span id="m-map"></span></div>
-          <button class="btn big" id="m-play" style="width:min(80vw,320px)">${t('play')}</button>
+          <div class="menu-row">
+            <button class="btn shop-btn" id="m-shop">🛒 ${t('shop')}</button>
+            <button class="btn big" id="m-play">${t('play')}</button>
+          </div>
           <div class="muted" style="text-align:center;text-shadow:0 1px 0 #000">${t('howTo')}</div>
         </div>
       </div>`);
     s.querySelector('#m-play')!.addEventListener('click', () => this.actions.play());
+    s.querySelector('#m-shop')!.addEventListener('click', () => this.actions.openShop());
     s.querySelector('#m-updates')!.addEventListener('click', () => this.actions.openUpdates());
     s.querySelector('#m-settings')!.addEventListener('click', () => this.actions.openSettings());
   }
@@ -108,14 +114,14 @@ export class UI {
           </div>
         </div>
         <div class="timers" id="h-timers"></div>
-        <div class="toast" id="h-toast"></div>
         <div class="hud-bottom">
           <button class="btn small board-btn" id="h-boards">🛹 <span>0</span></button>
           <div class="offers" id="h-offers"></div>
         </div>
       </div>`);
     this.timersEl = s.querySelector('#h-timers')!;
-    this.toastEl = s.querySelector('#h-toast')!;
+    this.toastEl = this.el(`<div class="toast" id="toast"></div>`);
+    this.root.appendChild(this.toastEl);
     this.boardsEl = s.querySelector('#h-boards')!;
     this.offerEl = s.querySelector('#h-offers')!;
     const stop = (e: Event) => e.stopPropagation();
@@ -179,6 +185,37 @@ export class UI {
   }
 
   clearOffers() { this.offerEl.innerHTML = ''; }
+
+  private buildRevive() {
+    const s = this.add('revive', `
+      <div class="screen dim" id="revive">
+        <div class="panel">
+          <h2>${t('gameOver')}</h2>
+          <div class="revive-ring"><span id="rv-count">5</span></div>
+          <button class="btn big" id="rv-go">${t('revive')} <span id="rv-cost"></span></button>
+          <button class="btn gray" id="rv-skip">${t('reviveSkip')}</button>
+        </div>
+      </div>`);
+    s.querySelector('#rv-go')!.addEventListener('click', () => { clearInterval(this.reviveTimer); this.actions.revive(); });
+    s.querySelector('#rv-skip')!.addEventListener('click', () => { clearInterval(this.reviveTimer); this.actions.skipRevive(); });
+  }
+  private reviveTimer = 0;
+
+  /** Offer to continue for keys, with a countdown. */
+  showRevive(cost: number, keys: number, seconds: number) {
+    const s = this.screens.revive;
+    s.querySelector('#rv-cost')!.textContent = `🔑 ${cost}`;
+    (s.querySelector('#rv-go') as HTMLButtonElement).disabled = keys < cost;
+    let left = seconds;
+    s.querySelector('#rv-count')!.textContent = String(left);
+    this.show('revive');
+    clearInterval(this.reviveTimer);
+    this.reviveTimer = window.setInterval(() => {
+      left--;
+      s.querySelector('#rv-count')!.textContent = String(Math.max(0, left));
+      if (left <= 0) { clearInterval(this.reviveTimer); this.actions.skipRevive(); }
+    }, 1000);
+  }
 
   private buildPause() {
     const s = this.add('pause', `

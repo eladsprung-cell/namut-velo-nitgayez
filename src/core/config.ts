@@ -51,6 +51,7 @@ export interface CharacterDef {
   rotationY?: number;
   yOffset?: number;
   price: number;
+  keyPrice?: number;
   placeholder: Record<string, string>;
 }
 
@@ -74,7 +75,35 @@ export interface AudioConfig {
   volume: { sfx: number; music: number };
 }
 
+export interface Prize { type: 'currency' | 'keys' | 'skateboards' | 'headstart' | 'scoreBooster' | 'jackpot'; amount: number; weight: number }
+
+export interface EconomyConfig {
+  upgradePrices: number[];
+  boosters: {
+    skateboards: { price: number; amount: number; packPrice: number; packAmount: number };
+    headstart: { price: number; amount: number };
+    scoreBooster: { price: number; amount: number };
+  };
+  revive: { baseKeys: number; multiplierPerRevive: number; offerSeconds: number; invulnerableSeconds: number; clearDistance: number };
+  mysteryBox: { price: number; prizes: Prize[] };
+  superMysteryBox: { priceKeys: number; prizes: Prize[] };
+}
+
+export type BoardAbility = 'none' | 'doubleJump' | 'autoRoll' | 'highJump' | 'slowFall' | 'speedUp' | 'instantLane';
+
+export interface BoardDef {
+  id: string; name: LocalizedName; price: number; deck: string; deck2: string; text: string; wheels: string;
+  ability: BoardAbility; extraAbility: BoardAbility; extraKeyPrice: number;
+}
+
+export interface BoardsConfig {
+  abilityValues: { highJump: number; slowFall: number; speedUp: number; instantLane: number; autoRollLookahead: number };
+  boards: BoardDef[];
+}
+
 export interface AllConfigs {
+  economy: EconomyConfig;
+  boards: BoardsConfig;
   game: GameConfig;
   characters: CharactersConfig;
   maps: MapDef[];
@@ -95,14 +124,16 @@ async function fetchJson<T>(path: string): Promise<T> {
 export let CFG: AllConfigs;
 
 export async function loadConfigs(): Promise<AllConfigs> {
-  const [game, characters, maps, audio, strings] = await Promise.all([
+  const [game, characters, maps, audio, strings, economy, boards] = await Promise.all([
     fetchJson<GameConfig>('config/game.json'),
     fetchJson<CharactersConfig>('characters/characters.json'),
     fetchJson<{ maps: MapDef[] }>('config/maps.json'),
     fetchJson<AudioConfig>('audio/audio.json'),
     fetchJson<Record<string, string>>('i18n/he.json'),
+    fetchJson<EconomyConfig>('config/economy.json'),
+    fetchJson<BoardsConfig>('config/skateboards.json'),
   ]);
-  CFG = { game, characters, maps: maps.maps, audio, strings };
+  CFG = { game, characters, maps: maps.maps, audio, strings, economy, boards };
   return CFG;
 }
 

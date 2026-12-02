@@ -1,0 +1,37 @@
+{
+  "_doc": "Shop prices, revive cost and mystery box prizes. Currency = הגעת לתפילה, keys = מפתחות. See docs/CONFIG.md",
+  "upgradePrices": [0, 400, 1200, 3000, 6500, 12000],
+  "_upgradePricesDoc": "Cost to reach level N (index 0 = level 1, already owned). 6 levels.",
+  "boosters": {
+    "skateboards": { "price": 300, "amount": 1, "packPrice": 1200, "packAmount": 5 },
+    "headstart": { "price": 1000, "amount": 1 },
+    "scoreBooster": { "price": 800, "amount": 1 }
+  },
+  "revive": { "baseKeys": 1, "multiplierPerRevive": 2, "offerSeconds": 5, "invulnerableSeconds": 2.5, "clearDistance": 40 },
+  "mysteryBox": {
+    "price": 500,
+    "prizes": [
+      { "type": "currency", "amount": 100, "weight": 30 },
+      { "type": "currency", "amount": 300, "weight": 18 },
+      { "type": "currency", "amount": 750, "weight": 8 },
+      { "type": "keys", "amount": 1, "weight": 10 },
+      { "type": "skateboards", "amount": 1, "weight": 14 },
+      { "type": "headstart", "amount": 1, "weight": 8 },
+      { "type": "scoreBooster", "amount": 1, "weight": 8 },
+      { "type": "jackpot", "amount": 10000, "weight": 0.5 }
+    ]
+  },
+  "superMysteryBox": {
+    "priceKeys": 5,
+    "prizes": [
+      { "type": "currency", "amount": 1000, "weight": 25 },
+      { "type": "currency", "amount": 2500, "weight": 15 },
+      { "type": "keys", "amount": 2, "weight": 15 },
+      { "type": "keys", "amount": 5, "weight": 6 },
+      { "type": "skateboards", "amount": 3, "weight": 15 },
+      { "type": "headstart", "amount": 2, "weight": 10 },
+      { "type": "scoreBooster", "amount": 2, "weight": 10 },
+      { "type": "jackpot", "amount": 50000, "weight": 2 }
+    ]
+  }
+}

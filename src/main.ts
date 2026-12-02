@@ -8,6 +8,9 @@ import { Push } from './core/Push';
 import { Game } from './game/Game';
 import { UI } from './ui/UI';
 import { UpdatesUI } from './ui/UpdatesUI';
+import { ShopUI } from './ui/ShopUI';
+import { Economy } from './core/Economy';
+import type { RunResult } from './game/Game';
 
 async function boot() {
   const [cfg, appCfg] = await Promise.all([loadConfigs(), Updates.loadConfig()]);
@@ -16,6 +19,7 @@ async function boot() {
   audio.sfxOn = save.data.settings.sfx;
   audio.musicOn = save.data.settings.music;
   const updates = new Updates(appCfg);
+  const eco = new Economy(cfg, save);
 
   let ui!: UI;
   let updUI!: UpdatesUI;
@@ -29,17 +33,29 @@ async function boot() {
       ui.offerBoosters(inv.headstart, inv.scoreBooster, cfg.game.boosters.offerSeconds);
     },
     onCaught: (r) => {
+      pendingResult = r;
+      const cost = eco.reviveCost(game.revivesThisRun);
+      ui.clearOffers();
+      ui.showRevive(cost, save.data.keys, cfg.economy.revive.offerSeconds);
+    },
+  });
+
+  let pendingResult: RunResult | null = null;
+  const finishRun = () => {
+    const r = pendingResult;
+    if (!r) return;
+    pendingResult = null;
+    {
       const d = save.data;
       const isNewHigh = r.score > d.highScore;
       d.highScore = Math.max(d.highScore, r.score);
       d.currency += r.currency;
       d.totalRuns++;
       save.save();
-      ui.clearOffers();
       ui.showGameOver(r, isNewHigh);
       updUI.maybeAskNotifications(appCfg.askNotificationsAfterRuns, 'over');
-    },
-  });
+    }
+  };
 
   const toMenu = () => { ui.clearOffers(); game.toMenu(); ui.show('menu'); audio.playMusic('menu'); };
   ui = new UI(save, {
@@ -56,6 +72,16 @@ async function boot() {
     quit: toMenu,
     openUpdates: () => updUI.open('menu'),
     openSettings: () => updUI.openSettings(),
+    openShop: () => shop.open(),
+    revive: () => {
+      const cost = eco.reviveCost(game.revivesThisRun);
+      if (!eco.spend('keys', cost)) { finishRun(); return; }
+      pendingResult = null;
+      const rv = cfg.economy.revive;
+      game.revive(rv.invulnerableSeconds, rv.clearDistance);
+      ui.show('hud');
+    },
+    skipRevive: () => finishRun(),
   });
 
   const push = new Push(appCfg.updatesTopic, () => {
@@ -63,9 +89,11 @@ async function boot() {
     updUI.open('menu');
   }, () => updates.check());
   updUI = new UpdatesUI(ui, updates, push, save, audio);
+  let shop!: ShopUI;
 
   const map = cfg.maps.find((m) => m.id === save.data.selectedMap) ?? cfg.maps[0];
   await game.setup(map, save.data.selectedRunner);
+  shop = new ShopUI(ui, cfg, eco, save, game, audio, () => { ui.show('menu'); ui.refreshMenu(); });
   ui.show('menu');
   ui.refreshMenu(map.name.he);
   audio.playMusic('menu');
@@ -92,6 +120,8 @@ async function boot() {
     const screen = ui.current;
     if (game.state === 'running') pauseIfRunning();
     else if (game.state === 'paused') { ui.show('hud'); game.resume(); }
+    else if (screen === 'shop') { shop['close'](); }
+    else if (screen === 'revive') ui.actions.skipRevive();
     else if (screen === 'updates' || screen === 'settings' || screen === 'notif') {
       if (!(updates.status.available && updates.status.latest?.required)) ui.show(screen === 'notif' ? 'over' : 'menu');
     }
