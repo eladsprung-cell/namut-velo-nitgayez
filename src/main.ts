@@ -8,14 +8,21 @@ import { UI } from './ui/UI';
 
 async function boot() {
   const cfg = await loadConfigs();
-  const save = new SaveManager();
+  const save = new SaveManager(cfg.game);
   const audio = new AudioManager(cfg.audio);
   audio.sfxOn = save.data.settings.sfx;
   audio.musicOn = save.data.settings.music;
 
   let ui!: UI;
-  const game = new Game(document.getElementById('game')!, cfg, audio, {
+  const game = new Game(document.getElementById('game')!, cfg, audio, save, {
     onHud: (s, c, m) => ui.hud(s, c, m),
+    onPowerups: (list) => ui.hudTimers(list),
+    onToast: (text) => ui.toast(text),
+    onBoards: (n) => ui.boards(n),
+    onRunStart: () => {
+      const inv = save.data.inventory;
+      ui.offerBoosters(inv.headstart, inv.scoreBooster, cfg.game.boosters.offerSeconds);
+    },
     onCaught: (r) => {
       const d = save.data;
       const isNewHigh = r.score > d.highScore;
@@ -23,6 +30,7 @@ async function boot() {
       d.currency += r.currency;
       d.totalRuns++;
       save.save();
+      ui.clearOffers();
       ui.showGameOver(r, isNewHigh);
     },
   });
@@ -31,7 +39,10 @@ async function boot() {
     play: () => { game.start(); ui.show('hud'); },
     pause: () => { game.pause(); ui.show('pause'); },
     resume: () => { ui.show('hud'); game.resume(); },
-    quit: () => { game.toMenu(); ui.show('menu'); audio.playMusic('menu'); },
+    useBoard: () => { game.useSkateboard(); },
+    useHeadstart: () => game.useHeadstart(),
+    useScoreBooster: () => game.useScoreBooster(),
+    quit: () => { ui.clearOffers(); game.toMenu(); ui.show('menu'); audio.playMusic('menu'); },
   });
 
   const map = cfg.maps.find((m) => m.id === save.data.selectedMap) ?? cfg.maps[0];
@@ -53,6 +64,7 @@ async function boot() {
     else CapApp.exitApp();
   }).catch(() => {});
 
+  if (import.meta.env.DEV) (window as any).game = game;
   const loop = () => { game.frame(); requestAnimationFrame(loop); };
   loop();
   document.getElementById('loading')?.remove();

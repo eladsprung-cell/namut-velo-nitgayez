@@ -170,6 +170,116 @@ export class MeshFactory {
   low() { return this.fromPool('low', () => this.lowTemplate.clone()); }
   high() { return this.fromPool('high', () => this.highTemplate.clone()); }
 
+  /** Skateboard ("פרוטקציה") — used both as a pickup and under the player's feet. */
+  skateboard(): THREE.Group {
+    const g = new THREE.Group();
+    const tex = canvasTexture(256, 64, (ctx) => {
+      const grd = ctx.createLinearGradient(0, 0, 256, 0);
+      grd.addColorStop(0, '#ff5a36'); grd.addColorStop(1, '#ffb703');
+      ctx.fillStyle = grd; ctx.fillRect(0, 0, 256, 64);
+      hebrewText(ctx, 'פרוטקציה', 128, 34, 34, '#1a1a1a');
+    });
+    const deck = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.06, 1.05), [lambert('#222'), lambert('#222'), lambert('#ffffff', { map: tex }), lambert('#333'), lambert('#222'), lambert('#222')]);
+    // rotate texture along the board length
+    tex.center.set(0.5, 0.5); tex.rotation = Math.PI / 2;
+    deck.position.y = 0.12;
+    g.add(deck);
+    const wheelGeo = new THREE.CylinderGeometry(0.06, 0.06, 0.08, 10);
+    wheelGeo.rotateZ(Math.PI / 2);
+    for (const z of [-0.36, 0.36]) for (const x of [-0.16, 0.16]) {
+      const w = new THREE.Mesh(wheelGeo, lambert('#f0e6c8'));
+      w.position.set(x, 0.06, z);
+      g.add(w);
+    }
+    return g;
+  }
+
+  /** 3D pickup for each power-up, with a glowing ring. Origin at the item's center. */
+  pickup(type: string): THREE.Object3D {
+    return this.fromPool('pu_' + type, () => {
+      const g = new THREE.Group();
+      const item = new THREE.Group();
+      item.name = 'item';
+      g.add(item);
+      const ring = new THREE.Mesh(new THREE.TorusGeometry(0.62, 0.05, 6, 24), new THREE.MeshBasicMaterial({ color: '#fff3a0', transparent: true, opacity: 0.75 }));
+      ring.name = 'ring';
+      g.add(ring);
+      switch (type) {
+        case 'shakshuka': {
+          const pan = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.38, 0.14, 18), lambert('#2b2b2b'));
+          const sauce = new THREE.Mesh(new THREE.CylinderGeometry(0.4, 0.4, 0.03, 18), lambert('#c0281b'));
+          sauce.position.y = 0.07;
+          item.add(pan, sauce);
+          for (const [x, z] of [[-0.15, -0.1], [0.16, 0.08], [-0.02, 0.2]]) {
+            const white = new THREE.Mesh(new THREE.SphereGeometry(0.12, 10, 6), lambert('#ffffff'));
+            white.scale.y = 0.3; white.position.set(x, 0.09, z);
+            const yolk = new THREE.Mesh(new THREE.SphereGeometry(0.055, 8, 6), lambert('#ffc21a', { emissive: '#553300' }));
+            yolk.position.set(x, 0.12, z);
+            item.add(white, yolk);
+          }
+          const handle = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.05, 0.4), lambert('#3a2a1a'));
+          handle.position.set(0, 0.02, 0.6);
+          item.add(handle);
+          item.rotation.x = 0.9;
+          break;
+        }
+        case 'milner': {
+          const face = canvasTexture(128, 128, (ctx) => {
+            ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.arc(64, 64, 62, 0, Math.PI * 2); ctx.fill();
+            ctx.strokeStyle = '#222'; ctx.lineWidth = 4;
+            for (let i = 0; i < 12; i++) { const a = (i / 12) * Math.PI * 2; ctx.beginPath(); ctx.moveTo(64 + Math.cos(a) * 50, 64 + Math.sin(a) * 50); ctx.lineTo(64 + Math.cos(a) * 58, 64 + Math.sin(a) * 58); ctx.stroke(); }
+            hebrewText(ctx, '60', 64, 70, 46, '#c0281b');
+            ctx.strokeStyle = '#222'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(64, 64); ctx.lineTo(64, 22); ctx.stroke();
+          });
+          const body = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.42, 0.14, 24), [lambert('#c9c9c9'), lambert('#ffffff', { map: face }), lambert('#c9c9c9')]);
+          body.rotation.x = Math.PI / 2;
+          const knob = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.07, 0.14, 10), lambert('#c9c9c9'));
+          knob.position.y = 0.5;
+          const top = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.06, 0.1), lambert('#c0281b'));
+          top.position.y = 0.58;
+          item.add(body, knob, top);
+          break;
+        }
+        case 'protekzia': {
+          const b = this.skateboard();
+          b.rotation.set(-0.5, 0, 0.5);
+          b.position.y = -0.1;
+          item.add(b);
+          break;
+        }
+        case 'emun': {
+          const tex = canvasTexture(128, 128, (ctx) => {
+            ctx.fillStyle = '#e8c252'; ctx.beginPath(); ctx.arc(64, 64, 62, 0, Math.PI * 2); ctx.fill();
+            ctx.strokeStyle = '#8a6a10'; ctx.lineWidth = 6; ctx.beginPath(); ctx.arc(64, 64, 54, 0, Math.PI * 2); ctx.stroke();
+            hebrewText(ctx, 'אמון', 64, 44, 30, '#5a3a00');
+            hebrewText(ctx, 'x2', 64, 86, 42, '#5a3a00');
+          });
+          const coin = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.45, 0.1, 24), [lambert('#c9a030', { emissive: '#3a2a00' }), lambert('#ffffff', { map: tex, emissive: '#222200' }), lambert('#ffffff', { map: tex })]);
+          coin.rotation.x = Math.PI / 2;
+          item.add(coin);
+          break;
+        }
+        case 'avera': {
+          const red = lambert('#d62828', { emissive: '#330000' }), silver = lambert('#e0e0e0');
+          const arc = new THREE.Mesh(new THREE.TorusGeometry(0.3, 0.1, 8, 16, Math.PI), red);
+          arc.rotation.z = Math.PI;
+          arc.position.y = 0.1;
+          item.add(arc);
+          for (const x of [-0.3, 0.3]) {
+            const leg = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.25, 0.2), red);
+            leg.position.set(x, 0.22, 0);
+            const tip = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.12, 0.2), silver);
+            tip.position.set(x, 0.4, 0);
+            item.add(leg, tip);
+          }
+          item.position.y = -0.2;
+          break;
+        }
+      }
+      return g;
+    });
+  }
+
   /** Siddur ("הגעת לתפילה") — geometry + materials for an InstancedMesh. */
   coinAssets() {
     const cover = canvasTexture(64, 96, (ctx) => {

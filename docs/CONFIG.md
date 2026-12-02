@@ -42,3 +42,19 @@
 - מצלמה: גובה, מרחק, זווית ראייה.
 - render: `maxPixelRatio` (להוריד ל-1 אם המשחק איטי בטלפון), `viewDistance` (מרחק ראייה), `fogStart` (מאיפה מתחיל הערפל).
 - input: `swipeMinDistance` (פיקסלים להחלקה), `doubleTapMs` (הזמן המקסימלי בין שתי הקשות).
+
+### powerups (כוחות)
+- `durations`: לכל כוח: `base` הוא משך הזמן ברמה 1, ו-`perLevel` הוא כמה שניות כל רמה מוסיפה. `maxLevel` הוא מספר הרמות (6).
+  - shakshuka = שקשוקה (קפיצת על), milner = שישים שניות אצל הרב מילנר (טיסה), protekzia = פרוטקציה (סקייטבורד), emun = אמון בישיבה (כפול מטבע), avera = עשית עבירה (מגנט).
+- `spawnOddsPerRow`: הסיכוי שכוח יופיע אחרי כל שורת מכשולים. `minMetersBetween`: מרחק מינימלי בין כוחות. `weights`: מה הסיכוי היחסי לכל כוח.
+- `superJumpHeightMultiplier`: פי כמה גבוהה קפיצת העל.
+- טיסה: `flightHeight` (גובה הטיסה), `flightRiseSpeed` (מהירות העלייה), `flightCoinSpacing` (רווח בין מטבעות באוויר), `landingClearDistance` (כמה מטרים מנוקים ממכשולים בנחיתה), `landingInvulnerableSeconds` (שניות של חסינות אחרי נחיתה).
+- מגנט: `magnetRange` (טווח), `magnetPullSpeed` (מהירות המשיכה). `currencyMultiplier`: פי כמה שווה המטבע באמון בישיבה.
+- `invulnerableAfterBoardBreak`: שניות של חסינות אחרי שהפרוטקציה נשברת.
+
+### boosters (בוסטרים)
+- `scoreBoosterAdd`: כמה בוסטר הניקוד מוסיף למכפיל. `headstartDistance`: כמה מטרים טס הזינוק. `headstartSpeedMultiplier`: פי כמה מהר טסים בזינוק.
+- `offerSeconds`: כמה זמן כפתורי הבוסטרים מוצגים בתחילת ריצה.
+
+### startingInventory
+- מה שחקן חדש מקבל בהתחלה. כרגע הערכים גבוהים כדי שיהיה נוח לבדוק. כדאי להוריד אותם לפני ששחקנים מקבלים את המשחק.

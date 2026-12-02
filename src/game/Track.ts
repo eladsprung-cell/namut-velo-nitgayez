@@ -23,7 +23,9 @@ export interface Obstacle {
   hit: boolean;
 }
 
-export interface Coin { d: number; x: number; y: number; active: boolean }
+export interface Coin { d: number; x: number; y: number; active: boolean; pulled?: boolean }
+
+export interface Pickup { kind: string; d: number; x: number; y: number; active: boolean; obj: THREE.Object3D }
 
 type LaneUse = 'free' | 'low' | 'high' | 'bus' | 'ramp';
 
@@ -32,6 +34,9 @@ const MAX_COINS = 400;
 export class Track {
   obstacles: Obstacle[] = [];
   coins: Coin[] = [];
+  pickups: Pickup[] = [];
+  /** Extra pickups that can spawn (e.g. mystery boxes later), kind -> weight. */
+  private lastPickupD = 0;
   private cursor = 0;
   private pendingMoving: { lane: number; at: number } | null = null;
   private coinMesh: THREE.InstancedMesh;
@@ -53,6 +58,9 @@ export class Track {
     for (const o of this.obstacles) for (const m of o.objs) this.meshes.release(m);
     this.obstacles = [];
     this.coins = [];
+    for (const pk of this.pickups) this.meshes.release(pk.obj);
+    this.pickups = [];
+    this.lastPickupD = 0;
     this.pendingMoving = null;
     this.cursor = this.cfg.spawn.firstObstacleDistance;
     // a starter line of coins
@@ -74,6 +82,13 @@ export class Track {
       });
     }
     if (this.coins.length && this.coins[0].d < behind) this.coins = this.coins.filter((c) => c.d >= behind);
+    if (this.pickups.some((pk) => pk.d < behind || !pk.active)) {
+      this.pickups = this.pickups.filter((pk) => {
+        if (pk.d >= behind && pk.active) return true;
+        this.meshes.release(pk.obj);
+        return false;
+      });
+    }
     this.sync(dt, playerD);
   }
 
@@ -85,6 +100,12 @@ export class Track {
       });
     }
     this.spin += dt * 3;
+    for (const pk of this.pickups) {
+      if (!pk.obj.parent) this.group.add(pk.obj);
+      pk.obj.position.set(pk.x, pk.y + Math.sin(this.spin * 1.3 + pk.d) * 0.08, -(pk.d - playerD));
+      const item = pk.obj.getObjectByName('item');
+      if (item) item.rotation.y = this.spin;
+    }
     let n = 0;
     const maxD = playerD + this.cfg.render.viewDistance;
     for (const c of this.coins) {
@@ -215,7 +236,56 @@ export class Track {
     }
 
     const gap = this.rnd(sp.rowGapMinSeconds, sp.rowGapMaxSeconds) * speed;
+    // maybe a power-up in the gap after this row (all obstacles of the row have ended there)
+    const pu = this.cfg.powerups;
+    const pd = start + length + gap * 0.5;
+    if (pd - this.lastPickupD > pu.minMetersBetween && Math.random() < pu.spawnOddsPerRow) {
+      const kind = this.weighted(pu.weights);
+      if (kind) { this.addPickup(kind, this.pick(lanes), pd); this.lastPickupD = pd; }
+    }
     this.cursor = start + length + gap;
+  }
+
+  private weighted(w: Record<string, number>): string | null {
+    const total = Object.values(w).reduce((a, b) => a + Math.max(0, b), 0);
+    if (total <= 0) return null;
+    let r = Math.random() * total;
+    for (const [k, v] of Object.entries(w)) if ((r -= Math.max(0, v)) <= 0) return k;
+    return null;
+  }
+
+  addPickup(kind: string, lane: number, d: number, y = 1.0) {
+    this.pickups.push({ kind, d, x: this.laneX(lane), y, active: true, obj: this.meshes.pickup(kind) });
+  }
+
+  /** Coins high in the air for the flight power-up / headstart, switching lanes every few coins. */
+  addAirCoins(from: number, to: number, y: number) {
+    const sp = this.cfg.powerups.flightCoinSpacing;
+    let lane = Math.floor(Math.random() * 3);
+    let i = 0;
+    for (let d = from; d < to; d += sp, i++) {
+      if (i % 10 === 9) lane = Math.max(0, Math.min(2, lane + (Math.random() < 0.5 ? -1 : 1)));
+      this.coins.push({ d, x: this.laneX(lane), y, active: true });
+    }
+    this.coins.sort((a, b) => a.d - b.d);
+  }
+
+  /** Remove obstacles in [d0, d1] (safe landing), plus moving buses heading into that zone. */
+  clearRange(d0: number, d1: number) {
+    this.obstacles = this.obstacles.filter((o) => {
+      const inside = o.d1 >= d0 && o.d0 <= d1;
+      const incoming = o.moving && o.d0 <= d1 + 120;
+      if (!inside && !incoming) return true;
+      for (const m of o.objs) this.meshes.release(m);
+      return false;
+    });
+  }
+
+  removeObstacle(o: Obstacle) {
+    const i = this.obstacles.indexOf(o);
+    if (i < 0) return;
+    for (const m of o.objs) this.meshes.release(m);
+    this.obstacles.splice(i, 1);
   }
 
   private addObstacle(o: Omit<Obstacle, 'hit'>) {

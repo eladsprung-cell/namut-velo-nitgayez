@@ -30,6 +30,15 @@ export interface GameConfig {
   camera: { height: number; distance: number; lookAhead: number; fov: number; followSmoothing: number };
   render: { maxPixelRatio: number; viewDistance: number; fogStart: number; antialias: boolean };
   input: { swipeMinDistance: number; doubleTapMs: number };
+  powerups: {
+    spawnOddsPerRow: number; minMetersBetween: number; weights: Record<string, number>;
+    durations: Record<string, { base: number; perLevel: number }>; maxLevel: number;
+    superJumpHeightMultiplier: number; flightHeight: number; flightRiseSpeed: number; flightCoinSpacing: number;
+    landingClearDistance: number; landingInvulnerableSeconds: number; magnetRange: number; magnetPullSpeed: number;
+    currencyMultiplier: number; invulnerableAfterBoardBreak: number;
+  };
+  boosters: { scoreBoosterAdd: number; headstartDistance: number; headstartSpeedMultiplier: number; offerSeconds: number };
+  startingInventory: { skateboards: number; headstart: number; scoreBooster: number; currency: number; keys: number };
 }
 
 export interface LocalizedName { he: string; en: string }

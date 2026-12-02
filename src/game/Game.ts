@@ -1,21 +1,37 @@
-// Core run loop: player movement, physics, collisions, chaser, scoring.
+// Core run loop: player movement, physics, collisions, chaser, scoring, power-ups and boosters.
 import * as THREE from 'three';
 import { AllConfigs, GameConfig, MapDef } from '../core/config';
 import { InputAction } from '../core/Input';
 import { AudioManager } from '../core/Audio';
+import { SaveManager } from '../core/Save';
 import { Character } from './Character';
 import { Environment } from './Environment';
 import { MeshFactory } from './Meshes';
 import { Obstacle, Track } from './Track';
+import { POWERUPS, PowerType } from './powerups';
 
 export type GameState = 'menu' | 'running' | 'paused' | 'caught' | 'over';
 
-export interface RunResult { score: number; currency: number; distance: number }
+/** Per-run counters (used by missions/awards in stage 7). */
+export interface RunStats {
+  jumps: number; rolls: number; laneChanges: number; stumbles: number;
+  powerups: number; boardsUsed: number; coins: number; busRoofMeters: number;
+}
+
+export interface RunResult { score: number; currency: number; distance: number; stats: RunStats }
+
+export interface ActiveTimer { type: PowerType; left: number; total: number }
 
 export interface GameEvents {
   onHud(score: number, currency: number, multiplier: number): void;
+  onPowerups(timers: ActiveTimer[]): void;
+  onToast(text: string): void;
+  onRunStart(): void;
+  onBoards(count: number): void;
   onCaught(result: RunResult): void;
 }
+
+const newStats = (): RunStats => ({ jumps: 0, rolls: 0, laneChanges: 0, stumbles: 0, powerups: 0, boardsUsed: 0, coins: 0, busRoofMeters: 0 });
 
 export class Game {
   readonly renderer: THREE.WebGLRenderer;
@@ -31,6 +47,7 @@ export class Game {
   private chaser!: Character;
   private shadow: THREE.Mesh;
   private chaserShadow: THREE.Mesh;
+  private board: THREE.Group;
 
   // player state
   private lane = 1;
@@ -52,12 +69,21 @@ export class Game {
   private score = 0;
   private currency = 0;
   private multiplier = 1;
+  private scoreBoost = 0;
+  private stats = newStats();
+
+  // power-ups
+  private timers = new Map<PowerType, ActiveTimer>();
+  private invuln = 0;
+  private flight: 'none' | 'up' | 'cruise' | 'down' = 'none';
+  private headstartLeft = 0;
+
   private camX = 0;
   private chaserX = 0;
   private camY = 0;
   private clock = new THREE.Clock();
 
-  constructor(container: HTMLElement, private all: AllConfigs, private audio: AudioManager, private events: GameEvents) {
+  constructor(container: HTMLElement, private all: AllConfigs, private audio: AudioManager, private save: SaveManager, private events: GameEvents) {
     this.cfg = all.game;
     const r = this.cfg.render;
     this.renderer = new THREE.WebGLRenderer({ antialias: r.antialias, powerPreference: 'high-performance' });
@@ -81,6 +107,8 @@ export class Game {
     this.shadow.rotation.x = -Math.PI / 2;
     this.chaserShadow = this.shadow.clone();
     this.scene.add(this.shadow, this.chaserShadow);
+    this.board = this.meshes.skateboard();
+    this.board.visible = false;
   }
 
   async setup(map: MapDef, runnerId: string) {
@@ -94,6 +122,7 @@ export class Game {
     this.runner = await Character.create(runnerDef, 'runner', chars.animationClips);
     this.chaser = await Character.create(chars.chasers[0], 'chaser', chars.animationClips);
     this.runner.rollDuration = this.cfg.physics.rollDuration;
+    this.runner.root.add(this.board);
     this.scene.add(this.runner.root, this.chaser.root);
     this.toMenu();
   }
@@ -113,10 +142,22 @@ export class Game {
     this.stumbleTimer = 0; this.stumbleCooldown = 0;
     this.chaserDist = this.cfg.chaser.startDistance;
     this.score = 0; this.currency = 0;
-    this.multiplier = this.cfg.score.baseMultiplier;
+    this.scoreBoost = 0;
+    this.updateMultiplier();
+    this.stats = newStats();
+    this.timers.clear();
+    this.invuln = 0;
+    this.flight = 'none';
+    this.headstartLeft = 0;
+    this.board.visible = false;
     this.track.reset();
     this.env.reset();
     this.camX = 0; this.camY = 0;
+    this.events.onPowerups([]);
+  }
+
+  private updateMultiplier() {
+    this.multiplier = this.cfg.score.baseMultiplier + this.scoreBoost;
   }
 
   toMenu() {
@@ -135,11 +176,105 @@ export class Game {
     this.runner.play('run');
     this.chaser.play('run');
     this.audio.playMusic('run');
+    this.events.onRunStart();
+    this.events.onBoards(this.save.data.inventory.skateboards);
   }
 
   pause() { if (this.state === 'running') this.state = 'paused'; }
   resume() { if (this.state === 'paused') { this.state = 'running'; this.clock.getDelta(); } }
 
+  // ---------------------------------------------------------------- boosters
+  /** Score booster: adds to the multiplier for this run. */
+  useScoreBooster(): boolean {
+    const inv = this.save.data.inventory;
+    if (this.state !== 'running' || inv.scoreBooster <= 0 || this.scoreBoost > 0) return false;
+    inv.scoreBooster--;
+    this.save.save();
+    this.scoreBoost = this.cfg.boosters.scoreBoosterAdd;
+    this.updateMultiplier();
+    this.events.onToast(`+${this.scoreBoost} x`);
+    return true;
+  }
+
+  /** Headstart: fly ahead fast and land safely. */
+  useHeadstart(): boolean {
+    const inv = this.save.data.inventory;
+    if (this.state !== 'running' || inv.headstart <= 0 || this.headstartLeft > 0) return false;
+    inv.headstart--;
+    this.save.save();
+    this.headstartLeft = this.cfg.boosters.headstartDistance;
+    this.startFlight(this.headstartLeft + 20);
+    return true;
+  }
+
+  /** Double-tap: use an owned skateboard. */
+  useSkateboard(): boolean {
+    const inv = this.save.data.inventory;
+    if (this.state !== 'running' || this.timers.has('protekzia')) return false;
+    if (inv.skateboards <= 0) { this.events.onToast(this.all.strings.noBoards); return false; }
+    inv.skateboards--;
+    this.save.save();
+    this.stats.boardsUsed++;
+    this.activate('protekzia', false);
+    this.events.onBoards(inv.skateboards);
+    return true;
+  }
+
+  // ---------------------------------------------------------------- power-ups
+  duration(type: PowerType) {
+    const d = this.cfg.powerups.durations[type];
+    const level = Math.max(1, Math.min(this.cfg.powerups.maxLevel, this.save.data.upgrades[type] ?? 1));
+    return d.base + (level - 1) * d.perLevel;
+  }
+
+  /** Dev/testing helper. */
+  debugActivate(type: PowerType) { if (this.state === 'running') this.activate(type); }
+
+  private activate(type: PowerType, fromPickup = true) {
+    const total = this.duration(type);
+    this.timers.set(type, { type, left: total, total });
+    if (fromPickup) this.stats.powerups++;
+    this.events.onToast(this.all.strings['fx_' + type] ?? type);
+    this.audio.play('powerup');
+    if (type === 'protekzia') this.board.visible = true;
+    if (type === 'milner') this.startFlight(total * this.speed);
+  }
+
+  private startFlight(lengthMeters: number) {
+    const pu = this.cfg.powerups;
+    this.flight = 'up';
+    this.rolling = false;
+    this.grounded = false;
+    this.vy = 0;
+    this.runner.play('jump');
+    this.track.addAirCoins(this.playerD + 15, this.playerD + lengthMeters, pu.flightHeight + 0.9);
+  }
+
+  private endFlight() {
+    const pu = this.cfg.powerups;
+    this.flight = 'down';
+    this.vy = 0;
+    this.invuln = Math.max(this.invuln, pu.landingInvulnerableSeconds);
+    this.track.clearRange(this.playerD - 5, this.playerD + pu.landingClearDistance);
+  }
+
+  private tickPowerups(dt: number) {
+    let changed = false;
+    for (const t of this.timers.values()) {
+      if (t.type === 'milner' && this.headstartLeft > 0) continue; // paused under headstart
+      t.left -= dt;
+      if (t.left <= 0) {
+        this.timers.delete(t.type);
+        changed = true;
+        if (t.type === 'protekzia') this.board.visible = false;
+        if (t.type === 'milner' && this.headstartLeft <= 0) this.endFlight();
+      }
+    }
+    this.events.onPowerups([...this.timers.values()]);
+    return changed;
+  }
+
+  // ---------------------------------------------------------------- input
   handleInput(a: InputAction) {
     if (this.state !== 'running') return;
     const p = this.cfg.physics;
@@ -147,24 +282,27 @@ export class Game {
       case 'left':
       case 'right': {
         const nl = Math.max(0, Math.min(2, this.lane + (a === 'left' ? -1 : 1)));
-        if (nl !== this.lane) { this.prevLane = this.lane; this.lane = nl; this.audio.play('lane'); }
+        if (nl !== this.lane) { this.prevLane = this.lane; this.lane = nl; this.stats.laneChanges++; this.audio.play('lane'); }
         break;
       }
       case 'up':
-        if (this.grounded) {
-          this.vy = p.jumpVelocity;
+        if (this.grounded && this.flight === 'none') {
+          const mult = this.timers.has('shakshuka') ? Math.sqrt(this.cfg.powerups.superJumpHeightMultiplier) : 1;
+          this.vy = p.jumpVelocity * mult;
           this.grounded = false;
           this.rolling = false;
+          this.stats.jumps++;
           this.runner.play('jump');
           this.audio.play('jump');
         }
         break;
       case 'down':
+        if (this.flight !== 'none') break;
         if (!this.grounded) { this.vy = Math.min(this.vy, p.fastDropVelocity); this.dropRoll = true; }
         else this.startRoll();
         break;
       case 'doubleTap':
-        // stage 2: activate skateboard (פרוטקציה)
+        this.useSkateboard();
         break;
     }
   }
@@ -172,6 +310,7 @@ export class Game {
   private startRoll() {
     this.rolling = true;
     this.rollT = this.cfg.physics.rollDuration;
+    this.stats.rolls++;
     this.runner.play('roll');
     this.audio.play('roll');
   }
@@ -181,7 +320,7 @@ export class Game {
     if (this.state === 'running') this.step(dt);
     else if (this.state === 'caught') this.stepCaught(dt);
     if (this.state !== 'paused') {
-      this.runner.speedFactor = this.speed / this.cfg.speed.start;
+      this.runner.speedFactor = Math.min(2.5, this.speed / this.cfg.speed.start);
       this.chaser.speedFactor = this.runner.speedFactor;
       this.runner.update(dt);
       this.chaser.update(dt);
@@ -193,10 +332,19 @@ export class Game {
   private step(dt: number) {
     const c = this.cfg;
     const p = c.physics;
+    const pu = c.powerups;
     this.runTime += dt;
-    this.speed = Math.min(c.speed.max, c.speed.start + c.speed.increasePerSecond * this.runTime);
+    const baseSpeed = Math.min(c.speed.max, c.speed.start + c.speed.increasePerSecond * this.runTime);
+    this.speed = this.headstartLeft > 0 ? baseSpeed * c.boosters.headstartSpeedMultiplier : baseSpeed;
     const prevX = this.x;
-    this.playerD += this.speed * dt;
+    const moved = this.speed * dt;
+    this.playerD += moved;
+    if (this.headstartLeft > 0) {
+      this.headstartLeft -= moved;
+      if (this.headstartLeft <= 0) { this.headstartLeft = 0; if (!this.timers.has('milner')) this.endFlight(); }
+    }
+    this.invuln = Math.max(0, this.invuln - dt);
+    this.tickPowerups(dt);
 
     // lateral
     const tx = this.track.laneX(this.lane);
@@ -206,47 +354,78 @@ export class Game {
 
     // vertical
     const ground = this.track.groundHeight(this.x, this.playerD);
-    if (this.grounded) {
-      if (ground >= this.y - 0.001 && ground - this.y <= p.stepUp) this.y = ground; // follow ramps/roofs up
-      else if (ground < this.y - 0.05) { this.grounded = false; this.vy = 0; } // ran off an edge
-    }
-    if (!this.grounded) {
-      this.vy -= p.gravity * dt;
-      this.y += this.vy * dt;
-      if (this.y <= ground && ground - this.y <= p.stepUp + Math.abs(this.vy * dt)) {
-        this.y = ground; this.vy = 0; this.grounded = true;
-        if (this.dropRoll) { this.dropRoll = false; this.startRoll(); }
-        else if (this.runner.current === 'jump') this.runner.play('run');
+    if (this.flight === 'up' || this.flight === 'cruise') {
+      const target = pu.flightHeight;
+      this.y = Math.min(target, this.y + pu.flightRiseSpeed * dt);
+      this.flight = this.y >= target ? 'cruise' : 'up';
+      this.grounded = false;
+      this.vy = 0;
+    } else {
+      if (this.grounded) {
+        if (ground >= this.y - 0.001 && ground - this.y <= p.stepUp) this.y = ground; // follow ramps/roofs up
+        else if (ground < this.y - 0.05) { this.grounded = false; this.vy = 0; } // ran off an edge
+      }
+      if (!this.grounded) {
+        this.vy -= p.gravity * (this.flight === 'down' ? 0.6 : 1) * dt;
+        this.y += this.vy * dt;
+        if (this.y <= ground && ground - this.y <= p.stepUp + Math.abs(this.vy * dt)) {
+          this.y = ground; this.vy = 0; this.grounded = true;
+          if (this.flight === 'down') this.flight = 'none';
+          if (this.dropRoll) { this.dropRoll = false; this.startRoll(); }
+          else if (this.runner.current === 'jump') this.runner.play('run');
+        }
       }
     }
     if (this.rolling) {
       this.rollT -= dt;
       if (this.rollT <= 0) { this.rolling = false; if (this.grounded) this.runner.play('run'); }
     }
+    if (this.grounded && this.y > 2) this.stats.busRoofMeters += moved;
 
-    // collisions
+    // collisions (none while flying or invulnerable)
     this.stumbleCooldown -= dt;
     const h = this.rolling ? p.rollHeight : p.standHeight;
-    for (const o of this.track.obstacles) {
-      if (o.kind === 'ramp' || o.hit) continue;
-      if (!this.overlaps(o, this.x, h)) continue;
-      if (o.kind === 'bus' && this.y >= o.y1 - p.stepUp && this.vy <= 0) continue; // landing on the roof
-      const headOn = this.overlaps(o, prevX, h);
-      if (headOn) { o.hit = true; this.crash(); return; }
-      // side hit: bounce back to previous lane
-      this.lane = this.prevLane;
-      this.x = prevX;
-      if (this.stumbleCooldown <= 0) { this.stumble(); if (this.state !== 'running') return; }
+    if (this.flight === 'none' && this.invuln <= 0) {
+      for (const o of this.track.obstacles) {
+        if (o.kind === 'ramp' || o.hit) continue;
+        if (!this.overlaps(o, this.x, h)) continue;
+        if (o.kind === 'bus' && this.y >= o.y1 - p.stepUp && this.vy <= 0) continue; // landing on the roof
+        const headOn = this.overlaps(o, prevX, h);
+        if (headOn) { o.hit = true; this.crash(o); if (this.state !== 'running') return; break; }
+        // side hit: bounce back to previous lane
+        this.lane = this.prevLane;
+        this.x = prevX;
+        if (this.stumbleCooldown <= 0) { this.stumble(); if (this.state !== 'running') return; }
+      }
     }
 
-    // coins
+    // pickups
+    for (const pk of this.track.pickups) {
+      if (!pk.active || Math.abs(pk.d - this.playerD) > 1.0 || Math.abs(pk.x - this.x) > 1.0) continue;
+      if (pk.y < this.y - 0.6 || pk.y > this.y + h + 0.6) continue;
+      pk.active = false;
+      if ((POWERUPS as readonly string[]).includes(pk.kind)) this.activate(pk.kind as PowerType);
+    }
+
+    // coins (+ magnet)
     const cc = c.coins;
+    const magnet = this.timers.has('avera');
+    const reach = magnet ? pu.magnetRange : cc.collectRadius;
+    const value = cc.value * (this.timers.has('emun') ? pu.currencyMultiplier : 1);
     for (const coin of this.track.coins) {
-      if (coin.d > this.playerD + cc.collectRadius) break;
+      if (coin.d > this.playerD + reach) break;
       if (!coin.active || coin.d < this.playerD - cc.collectRadius) continue;
-      if (Math.abs(coin.x - this.x) < cc.collectRadius && coin.y > this.y - 0.5 && coin.y < this.y + h + 0.5) {
+      if (magnet) coin.pulled = true;
+      if (coin.pulled) {
+        const k = Math.min(1, (pu.magnetPullSpeed * dt) / Math.max(0.01, Math.hypot(coin.x - this.x, coin.y - this.y - 1, coin.d - this.playerD)));
+        coin.x += (this.x - coin.x) * k;
+        coin.y += (this.y + 1 - coin.y) * k;
+        coin.d += (this.playerD - coin.d) * k;
+      }
+      if (Math.abs(coin.d - this.playerD) < cc.collectRadius && Math.abs(coin.x - this.x) < cc.collectRadius && coin.y > this.y - 0.5 && coin.y < this.y + h + 0.5) {
         coin.active = false;
-        this.currency += cc.value;
+        this.currency += value;
+        this.stats.coins += value;
         this.audio.play('coin');
       }
     }
@@ -254,12 +433,12 @@ export class Game {
     // chaser
     if (this.stumbleTimer > 0) this.stumbleTimer -= dt;
     let target = c.chaser.farDistance;
-    if (this.runTime < c.chaser.startStayTime) target = c.chaser.startDistance;
+    if (this.runTime < c.chaser.startStayTime && this.headstartLeft <= 0) target = c.chaser.startDistance;
     else if (this.stumbleTimer > 0) target = c.chaser.stumbleDistance;
     const cd = target - this.chaserDist;
-    this.chaserDist += Math.sign(cd) * Math.min(Math.abs(cd), c.chaser.moveSpeed * dt * (cd < 0 ? 3 : 1));
+    this.chaserDist += Math.sign(cd) * Math.min(Math.abs(cd), c.chaser.moveSpeed * dt * (cd < 0 ? 3 : 1) * (this.headstartLeft > 0 ? 4 : 1));
 
-    this.score += this.speed * dt * c.score.pointsPerMeter * this.multiplier;
+    this.score += moved * c.score.pointsPerMeter * this.multiplier;
     this.track.update(dt, this.playerD, this.speed, this.playerD);
     this.env.update(this.playerD);
     this.events.onHud(Math.floor(this.score), this.currency, this.multiplier);
@@ -274,17 +453,33 @@ export class Game {
 
   private stumble() {
     this.stumbleCooldown = 0.6;
+    this.stats.stumbles++;
     this.audio.play('stumble');
-    if (this.stumbleTimer > 0) { this.crash(); return; }
+    if (this.stumbleTimer > 0) { this.crash(null); return; }
     this.stumbleTimer = this.cfg.chaser.stumbleWindow;
     this.runner.play('stumble');
     setTimeout(() => { if (this.state === 'running' && this.runner.current === 'stumble') this.runner.play(this.grounded ? 'run' : 'jump'); }, 450);
   }
 
-  private crash() {
+  private crash(o: Obstacle | null) {
+    // a skateboard (פרוטקציה) absorbs one crash
+    if (this.timers.has('protekzia')) {
+      this.timers.delete('protekzia');
+      this.board.visible = false;
+      this.invuln = this.cfg.powerups.invulnerableAfterBoardBreak;
+      if (o) this.track.removeObstacle(o);
+      this.stumbleTimer = 0;
+      this.audio.play('crash');
+      this.events.onToast(this.all.strings.boardBroke);
+      return;
+    }
     this.audio.play('crash');
     this.state = 'caught';
     this.caughtTimer = 0;
+    this.timers.clear();
+    this.board.visible = false;
+    this.flight = 'none';
+    this.events.onPowerups([]);
     this.runner.play('caught');
     this.chaser.play('caught');
     this.audio.stopMusic();
@@ -293,28 +488,35 @@ export class Game {
   private stepCaught(dt: number) {
     this.caughtTimer += dt;
     this.chaserDist = Math.max(0.9, this.chaserDist - 10 * dt);
-    if (this.y > 0) { this.vy -= this.cfg.physics.gravity * dt; this.y = Math.max(this.track.groundHeight(this.x, this.playerD), this.y + this.vy * dt); }
+    const g = this.track.groundHeight(this.x, this.playerD);
+    if (this.y > g) { this.vy -= this.cfg.physics.gravity * dt; this.y = Math.max(g, this.y + this.vy * dt); }
     if (this.caughtTimer >= this.cfg.chaser.caughtScreenDelay) {
       this.state = 'over';
-      this.events.onCaught({ score: Math.floor(this.score), currency: this.currency, distance: Math.floor(this.playerD) });
+      this.events.onCaught({ score: Math.floor(this.score), currency: this.currency, distance: Math.floor(this.playerD), stats: this.stats });
     }
   }
 
   private placeActors(dt: number) {
     const cam = this.cfg.camera;
-    this.runner.root.position.set(this.x, this.y, 0);
-    this.shadow.position.set(this.x, this.track.groundHeight(this.x, this.playerD) + 0.02, 0);
-    const chaserGround = 0;
+    const flying = this.flight !== 'none';
+    // blink while invulnerable
+    this.runner.root.visible = this.invuln <= 0 || flying || Math.floor(this.invuln * 12) % 2 === 0;
+    this.runner.root.position.set(this.x, this.y + (this.board.visible ? 0.14 : 0), 0);
+    this.board.position.y = -0.14;
+    this.board.rotation.z = (this.track.laneX(this.lane) - this.x) * -0.15;
+    const g = this.track.groundHeight(this.x, this.playerD);
+    this.shadow.position.set(this.x, g + 0.02, 0);
+    this.shadow.scale.setScalar(Math.max(0.4, 1 - (this.y - g) * 0.08));
     // offset the chaser sideways (toward the center) so he doesn't hide the runner
     const side = this.state === 'caught' ? 0 : (this.x > 0.1 ? -0.9 : 0.9);
     this.chaserX += (this.x + side - this.chaserX) * Math.min(1, dt * 6);
-    this.chaser.root.position.set(this.chaserX, chaserGround, this.chaserDist);
+    this.chaser.root.position.set(this.chaserX, 0, this.chaserDist);
     this.chaserShadow.position.set(this.chaserX, 0.02, this.chaserDist);
     this.chaser.root.visible = this.chaserShadow.visible = this.chaserDist < cam.distance + 2;
 
     const k = 1 - Math.exp(-cam.followSmoothing * dt);
     this.camX += (this.x * 0.7 - this.camX) * k;
-    this.camY += (this.y * 0.6 - this.camY) * k;
+    this.camY += (this.y * (flying ? 0.85 : 0.6) - this.camY) * k;
     this.camera.position.set(this.camX, cam.height + this.camY, cam.distance);
     this.camera.lookAt(this.camX, 1.2 + this.camY, -cam.lookAhead);
   }

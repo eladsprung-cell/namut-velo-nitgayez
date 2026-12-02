@@ -1,9 +1,13 @@
 // HTML overlay screens: main menu, HUD, pause, game over.
 import { t } from '../core/config';
 import { SaveManager } from '../core/Save';
-import { RunResult } from '../game/Game';
+import { ActiveTimer, RunResult } from '../game/Game';
+import { POWER_ICONS } from '../game/powerups';
 
-export interface UIActions { play(): void; pause(): void; resume(): void; quit(): void }
+export interface UIActions {
+  play(): void; pause(): void; resume(): void; quit(): void;
+  useBoard(): void; useHeadstart(): boolean; useScoreBooster(): boolean;
+}
 
 const coinIcon = '📖';
 
@@ -14,6 +18,13 @@ export class UI {
   private hudCoins!: HTMLElement;
   private hudMult!: HTMLElement;
   private last = { s: -1, c: -1, m: -1 };
+  private timersEl!: HTMLElement;
+  private timerRows = new Map<string, { row: HTMLElement; bar: HTMLElement }>();
+  private boardsEl!: HTMLElement;
+  private offerEl!: HTMLElement;
+  private offerTimeout = 0;
+  private toastEl!: HTMLElement;
+  private toastTimeout = 0;
 
   constructor(private save: SaveManager, private actions: UIActions) {
     this.root = document.getElementById('ui')!;
@@ -80,7 +91,20 @@ export class UI {
             <span class="pill"><span>${coinIcon}</span><span id="h-coins">0</span></span>
           </div>
         </div>
+        <div class="timers" id="h-timers"></div>
+        <div class="toast" id="h-toast"></div>
+        <div class="hud-bottom">
+          <button class="btn small board-btn" id="h-boards">🛹 <span>0</span></button>
+          <div class="offers" id="h-offers"></div>
+        </div>
       </div>`);
+    this.timersEl = s.querySelector('#h-timers')!;
+    this.toastEl = s.querySelector('#h-toast')!;
+    this.boardsEl = s.querySelector('#h-boards')!;
+    this.offerEl = s.querySelector('#h-offers')!;
+    const stop = (e: Event) => e.stopPropagation();
+    for (const b of [this.boardsEl]) { b.addEventListener('pointerdown', stop); b.addEventListener('pointerup', stop); }
+    this.boardsEl.addEventListener('click', (e) => { e.stopPropagation(); this.actions.useBoard(); });
     this.hudScore = s.querySelector('#h-score')!;
     this.hudCoins = s.querySelector('#h-coins')!;
     this.hudMult = s.querySelector('#h-mult')!;
@@ -93,6 +117,52 @@ export class UI {
     if (coins !== this.last.c) { this.hudCoins.textContent = String(coins); this.last.c = coins; }
     if (mult !== this.last.m) { this.hudMult.textContent = String(mult); this.last.m = mult; }
   }
+
+  hudTimers(timers: ActiveTimer[]) {
+    const seen = new Set<string>();
+    for (const tm of timers) {
+      seen.add(tm.type);
+      let r = this.timerRows.get(tm.type);
+      if (!r) {
+        const row = this.el(`<div class="timer"><span class="ti">${POWER_ICONS[tm.type]}</span><span class="tn">${t('pu_' + tm.type)}</span><div class="tb"><div></div></div></div>`);
+        this.timersEl.appendChild(row);
+        r = { row, bar: row.querySelector('.tb > div') as HTMLElement };
+        this.timerRows.set(tm.type, r);
+      }
+      r.bar.style.width = `${Math.max(0, (tm.left / tm.total) * 100).toFixed(1)}%`;
+    }
+    for (const [k, r] of this.timerRows) if (!seen.has(k)) { r.row.remove(); this.timerRows.delete(k); }
+  }
+
+  boards(count: number) {
+    this.boardsEl.querySelector('span')!.textContent = String(count);
+  }
+
+  toast(text: string) {
+    this.toastEl.textContent = text;
+    this.toastEl.style.opacity = '1';
+    clearTimeout(this.toastTimeout);
+    this.toastTimeout = window.setTimeout(() => (this.toastEl.style.opacity = '0'), 1400);
+  }
+
+  /** At the start of a run: offer owned boosters for a few seconds. */
+  offerBoosters(headstart: number, scoreBooster: number, seconds: number) {
+    this.offerEl.innerHTML = '';
+    clearTimeout(this.offerTimeout);
+    const mk = (label: string, count: number, use: () => boolean) => {
+      if (count <= 0) return;
+      const b = this.el(`<button class="btn small offer">${label} <b>(${count})</b></button>`);
+      b.addEventListener('pointerdown', (e) => e.stopPropagation());
+      b.addEventListener('pointerup', (e) => e.stopPropagation());
+      b.addEventListener('click', (e) => { e.stopPropagation(); if (use()) b.remove(); });
+      this.offerEl.appendChild(b);
+    };
+    mk(`🚀 ${t('headstart')}`, headstart, () => this.actions.useHeadstart());
+    mk(`⭐ ${t('scoreBooster')}`, scoreBooster, () => this.actions.useScoreBooster());
+    this.offerTimeout = window.setTimeout(() => (this.offerEl.innerHTML = ''), seconds * 1000);
+  }
+
+  clearOffers() { this.offerEl.innerHTML = ''; }
 
   private buildPause() {
     const s = this.add('pause', `

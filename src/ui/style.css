@@ -35,3 +35,16 @@ h2 { margin: 0; font-size: 28px; }
 #hud .btn { pointer-events: auto; }
 .mult { color: #ffd84a; }
 .toast { position: absolute; top: 30%; inset-inline: 0; text-align: center; font-size: 22px; font-weight: bold; text-shadow: 0 2px 0 #000; pointer-events: none; transition: opacity .4s; }
+
+.timers { display: flex; flex-direction: column; gap: 6px; align-items: flex-start; margin-top: 6px; }
+.timer { background: var(--bg); border-radius: 12px; padding: 4px 10px; display: grid; grid-template-columns: auto 1fr; grid-template-rows: auto auto; column-gap: 6px; min-width: 150px; max-width: 62vw; font-size: 13px; font-weight: bold; }
+.timer .ti { grid-row: span 2; font-size: 22px; align-self: center; }
+.timer .tn { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.timer .tb { height: 6px; background: rgba(255,255,255,.2); border-radius: 3px; overflow: hidden; margin-top: 3px; }
+.timer .tb > div { height: 100%; background: linear-gradient(90deg, #ffd84a, #ff8a3d); }
+.hud-bottom { position: absolute; bottom: max(18px, env(safe-area-inset-bottom)); inset-inline: 12px; display: flex; justify-content: space-between; align-items: flex-end; gap: 8px; }
+.board-btn { pointer-events: auto; background: #d9480f; font-size: 18px; }
+.offers { display: flex; flex-direction: column; gap: 8px; }
+.offer { pointer-events: auto; background: #6741d9; animation: pulse 0.8s infinite alternate; }
+@keyframes pulse { from { transform: scale(1); } to { transform: scale(1.06); } }
+.toast { opacity: 0; }

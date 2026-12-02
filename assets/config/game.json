@@ -1,7 +1,14 @@
 {
   "_doc": "All tunable gameplay numbers. Units: meters, seconds, meters/second. See docs/CONFIG.md",
-  "lanes": { "width": 2.4, "changeSpeed": 16 },
-  "speed": { "start": 13, "max": 30, "increasePerSecond": 0.12 },
+  "lanes": {
+    "width": 2.4,
+    "changeSpeed": 16
+  },
+  "speed": {
+    "start": 13,
+    "max": 30,
+    "increasePerSecond": 0.12
+  },
   "physics": {
     "gravity": 38,
     "jumpVelocity": 12.5,
@@ -36,7 +43,10 @@
     "highBarrierDepth": 0.5,
     "movingBusSpeed": 9,
     "movingBusAfterMeters": 300,
-    "busLines": ["360", "377"],
+    "busLines": [
+      "360",
+      "377"
+    ],
     "busDestination": "ירושלים אפרת"
   },
   "spawn": {
@@ -63,8 +73,85 @@
     "heightAboveGround": 0.9,
     "arcHeight": 1.5
   },
-  "score": { "pointsPerMeter": 1, "baseMultiplier": 1 },
-  "camera": { "height": 4.3, "distance": 6.8, "lookAhead": 9, "fov": 62, "followSmoothing": 8 },
-  "render": { "maxPixelRatio": 1.5, "viewDistance": 130, "fogStart": 55, "antialias": false },
-  "input": { "swipeMinDistance": 28, "doubleTapMs": 300 }
+  "score": {
+    "pointsPerMeter": 1,
+    "baseMultiplier": 1
+  },
+  "camera": {
+    "height": 4.3,
+    "distance": 6.8,
+    "lookAhead": 9,
+    "fov": 62,
+    "followSmoothing": 8
+  },
+  "render": {
+    "maxPixelRatio": 1.5,
+    "viewDistance": 130,
+    "fogStart": 55,
+    "antialias": false
+  },
+  "input": {
+    "swipeMinDistance": 28,
+    "doubleTapMs": 300
+  },
+  "powerups": {
+    "_doc": "Timed power-ups. duration = base + (level-1) * perLevel, level 1..maxLevel (bought in the shop).",
+    "spawnOddsPerRow": 0.08,
+    "minMetersBetween": 120,
+    "weights": {
+      "shakshuka": 1,
+      "milner": 0.8,
+      "protekzia": 0.9,
+      "emun": 1,
+      "avera": 1.2
+    },
+    "durations": {
+      "shakshuka": {
+        "base": 10,
+        "perLevel": 2.5
+      },
+      "milner": {
+        "base": 8,
+        "perLevel": 1.5
+      },
+      "protekzia": {
+        "base": 15,
+        "perLevel": 3
+      },
+      "emun": {
+        "base": 10,
+        "perLevel": 2.5
+      },
+      "avera": {
+        "base": 10,
+        "perLevel": 2.5
+      }
+    },
+    "maxLevel": 6,
+    "superJumpHeightMultiplier": 2.2,
+    "flightHeight": 5.5,
+    "flightRiseSpeed": 9,
+    "flightCoinSpacing": 2.6,
+    "landingClearDistance": 40,
+    "landingInvulnerableSeconds": 1.5,
+    "magnetRange": 10,
+    "magnetPullSpeed": 35,
+    "currencyMultiplier": 2,
+    "invulnerableAfterBoardBreak": 1.2
+  },
+  "boosters": {
+    "_doc": "Single-use boosters offered at the start of a run.",
+    "scoreBoosterAdd": 5,
+    "headstartDistance": 500,
+    "headstartSpeedMultiplier": 3.5,
+    "offerSeconds": 4
+  },
+  "startingInventory": {
+    "_doc": "What a brand-new player owns. Raised for testing; lower before release.",
+    "skateboards": 3,
+    "headstart": 2,
+    "scoreBooster": 2,
+    "currency": 0,
+    "keys": 0
+  }
 }
