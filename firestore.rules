@@ -1,0 +1,18 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Version info for the update system: anyone can read, only the publish script (admin) writes.
+    match /meta/{doc} {
+      allow read: if true;
+      allow write: if false;
+    }
+    match /versions/{doc} {
+      allow read: if true;
+      allow write: if false;
+    }
+    // Everything else is closed until stage 6 (accounts) adds its own rules.
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

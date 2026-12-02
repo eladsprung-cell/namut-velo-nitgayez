@@ -5,6 +5,7 @@ import { ActiveTimer, RunResult } from '../game/Game';
 import { POWER_ICONS } from '../game/powerups';
 
 export interface UIActions {
+  openUpdates(): void; openSettings(): void;
   play(): void; pause(): void; resume(): void; quit(): void;
   useBoard(): void; useHeadstart(): boolean; useScoreBooster(): boolean;
 }
@@ -34,18 +35,27 @@ export class UI {
     this.buildOver();
   }
 
-  private el(html: string): HTMLElement {
+  el(html: string): HTMLElement {
     const d = document.createElement('div');
     d.innerHTML = html.trim();
     return d.firstElementChild as HTMLElement;
   }
 
-  private add(name: string, html: string) {
+  add(name: string, html: string) {
     const s = this.el(html);
     this.root.appendChild(s);
     this.screens[name] = s;
     return s;
   }
+
+  setUpdateBadge(on: boolean) {
+    for (const id of ['#m-badge', '#st-badge']) {
+      const b = this.root.querySelector(id) as HTMLElement | null;
+      if (b) b.hidden = !on;
+    }
+  }
+
+  get current() { return Object.entries(this.screens).find(([, s]) => s.classList.contains('show'))?.[0] ?? ''; }
 
   show(name: string) {
     for (const [k, s] of Object.entries(this.screens)) s.classList.toggle('show', k === name);
@@ -57,6 +67,10 @@ export class UI {
       <div class="screen" id="menu">
         <div class="menu-top">
           <span class="pill"><span>${coinIcon}</span><span id="m-coins">0</span></span>
+          <span class="menu-icons">
+            <button class="btn small gray icon-btn" id="m-updates" aria-label="${t('updates')}">⬇️<span class="badge" id="m-badge" hidden>!</span></button>
+            <button class="btn small gray icon-btn" id="m-settings" aria-label="${t('settings')}">⚙️</button>
+          </span>
           <span class="pill"><span>🔑</span><span id="m-keys">0</span></span>
         </div>
         <div class="menu-title"><h1>${t('title')}</h1></div>
@@ -68,6 +82,8 @@ export class UI {
         </div>
       </div>`);
     s.querySelector('#m-play')!.addEventListener('click', () => this.actions.play());
+    s.querySelector('#m-updates')!.addEventListener('click', () => this.actions.openUpdates());
+    s.querySelector('#m-settings')!.addEventListener('click', () => this.actions.openSettings());
   }
 
   refreshMenu(mapName = '') {

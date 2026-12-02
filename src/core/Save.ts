@@ -16,6 +16,8 @@ export interface SaveData {
   upgrades: Record<string, number>;
   inventory: Inventory;
   settings: { sfx: boolean; music: boolean; language: 'he' | 'en' | null };
+  /** one-time flags, e.g. notifAsked */
+  flags: Record<string, boolean>;
 }
 
 const KEY = 'nvln_save_v1';
@@ -30,6 +32,7 @@ export class SaveManager {
       upgrades: Object.fromEntries(POWERUPS.map((p) => [p, 1])),
       inventory: { skateboards: si.skateboards, headstart: si.headstart, scoreBooster: si.scoreBooster },
       settings: { sfx: true, music: true, language: null },
+      flags: {},
     };
     try {
       const raw = localStorage.getItem(KEY);
@@ -37,6 +40,7 @@ export class SaveManager {
         const saved = JSON.parse(raw);
         Object.assign(d, saved);
         d.upgrades = { ...Object.fromEntries(POWERUPS.map((p) => [p, 1])), ...(saved.upgrades || {}) };
+        d.flags = { ...(saved.flags || {}) };
         d.inventory = { skateboards: si.skateboards, headstart: si.headstart, scoreBooster: si.scoreBooster, ...(saved.inventory || {}) };
       }
     } catch { /* storage unavailable: keep defaults */ }

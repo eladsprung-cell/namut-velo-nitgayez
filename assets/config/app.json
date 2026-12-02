@@ -1,0 +1,7 @@
+{
+  "_doc": "App-level settings for updates and notifications.",
+  "firebaseProjectId": "namut-velo-nitgayez",
+  "versionDocPath": "meta/latestVersion",
+  "updatesTopic": "updates",
+  "askNotificationsAfterRuns": 2
+}

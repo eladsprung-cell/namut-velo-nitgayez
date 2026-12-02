@@ -3,17 +3,22 @@ import { loadConfigs } from './core/config';
 import { Input } from './core/Input';
 import { AudioManager } from './core/Audio';
 import { SaveManager } from './core/Save';
+import { Updates, consumeLaunchScreen } from './core/Updates';
+import { Push } from './core/Push';
 import { Game } from './game/Game';
 import { UI } from './ui/UI';
+import { UpdatesUI } from './ui/UpdatesUI';
 
 async function boot() {
-  const cfg = await loadConfigs();
+  const [cfg, appCfg] = await Promise.all([loadConfigs(), Updates.loadConfig()]);
   const save = new SaveManager(cfg.game);
   const audio = new AudioManager(cfg.audio);
   audio.sfxOn = save.data.settings.sfx;
   audio.musicOn = save.data.settings.music;
+  const updates = new Updates(appCfg);
 
   let ui!: UI;
+  let updUI!: UpdatesUI;
   const game = new Game(document.getElementById('game')!, cfg, audio, save, {
     onHud: (s, c, m) => ui.hud(s, c, m),
     onPowerups: (list) => ui.hudTimers(list),
@@ -32,18 +37,32 @@ async function boot() {
       save.save();
       ui.clearOffers();
       ui.showGameOver(r, isNewHigh);
+      updUI.maybeAskNotifications(appCfg.askNotificationsAfterRuns, 'over');
     },
   });
 
+  const toMenu = () => { ui.clearOffers(); game.toMenu(); ui.show('menu'); audio.playMusic('menu'); };
   ui = new UI(save, {
-    play: () => { game.start(); ui.show('hud'); },
+    play: () => {
+      // a required update blocks playing
+      if (updates.status.available && updates.status.latest?.required) { updUI.open('menu'); return; }
+      game.start(); ui.show('hud');
+    },
     pause: () => { game.pause(); ui.show('pause'); },
     resume: () => { ui.show('hud'); game.resume(); },
     useBoard: () => { game.useSkateboard(); },
     useHeadstart: () => game.useHeadstart(),
     useScoreBooster: () => game.useScoreBooster(),
-    quit: () => { ui.clearOffers(); game.toMenu(); ui.show('menu'); audio.playMusic('menu'); },
+    quit: toMenu,
+    openUpdates: () => updUI.open('menu'),
+    openSettings: () => updUI.openSettings(),
   });
+
+  const push = new Push(appCfg.updatesTopic, () => {
+    if (game.state === 'running') game.pause();
+    updUI.open('menu');
+  }, () => updates.check());
+  updUI = new UpdatesUI(ui, updates, push, save, audio);
 
   const map = cfg.maps.find((m) => m.id === save.data.selectedMap) ?? cfg.maps[0];
   await game.setup(map, save.data.selectedRunner);
@@ -51,23 +70,38 @@ async function boot() {
   ui.refreshMenu(map.name.he);
   audio.playMusic('menu');
 
+  // The game booted fine: confirm this (live-updated) bundle so it isn't rolled back.
+  await updates.markAppReady();
+  push.init();
+  updates.check().then((st) => {
+    if (st.available && st.latest?.required) updUI.open('menu');
+  });
+  consumeLaunchScreen().then((screen) => { if (screen === 'updates') updUI.open('menu'); });
+
   const input = new Input(document.body, cfg.game.input.swipeMinDistance, cfg.game.input.doubleTapMs);
   input.on((a) => game.handleInput(a));
 
   const pauseIfRunning = () => { if (game.state === 'running') { game.pause(); ui.show('pause'); } };
   document.addEventListener('visibilitychange', () => { if (document.hidden) pauseIfRunning(); });
   CapApp.addListener('pause', pauseIfRunning).catch(() => {});
+  CapApp.addListener('resume', () => {
+    updUI.onResume();
+    if (game.state !== 'running') updates.check();
+  }).catch(() => {});
   CapApp.addListener('backButton', () => {
+    const screen = ui.current;
     if (game.state === 'running') pauseIfRunning();
     else if (game.state === 'paused') { ui.show('hud'); game.resume(); }
-    else if (game.state === 'over') { game.toMenu(); ui.show('menu'); }
+    else if (screen === 'updates' || screen === 'settings' || screen === 'notif') {
+      if (!(updates.status.available && updates.status.latest?.required)) ui.show(screen === 'notif' ? 'over' : 'menu');
+    }
+    else if (game.state === 'over') toMenu();
     else CapApp.exitApp();
   }).catch(() => {});
 
   if (import.meta.env.DEV) (window as any).game = game;
   const loop = () => { game.frame(); requestAnimationFrame(loop); };
   loop();
-  document.getElementById('loading')?.remove();
 }
 
 boot().catch((e) => {

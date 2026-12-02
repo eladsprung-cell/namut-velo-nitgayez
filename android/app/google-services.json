@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "1094542322236",
+    "project_id": "namut-velo-nitgayez",
+    "storage_bucket": "namut-velo-nitgayez.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:1094542322236:android:fc3570ac1171052dc5b139",
+        "android_client_info": {
+          "package_name": "com.namutvelonitgayez.game"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyD9Law5XhSG8FJ-KmZ4JtXLV4HcP4h97XE"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

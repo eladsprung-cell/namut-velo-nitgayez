@@ -1,0 +1,84 @@
+name: Publish update
+
+# Run from GitHub: Actions -> "Publish update" -> Run workflow, type the release notes.
+# Or from a computer: npm run publish-update
+on:
+  workflow_dispatch:
+    inputs:
+      notes_he:
+        description: "מה חדש (עברית)"
+        required: true
+      notes_en:
+        description: "What's new (English, optional)"
+        required: false
+        default: ""
+      required:
+        description: "עדכון חובה? (שחקנים לא יוכלו לשחק בלי לעדכן)"
+        type: boolean
+        default: false
+      notify:
+        description: "לשלוח התראה לכל השחקנים"
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+env:
+  RELEASES_REPO: ${{ github.repository_owner }}/namut-velo-nitgayez-releases
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - name: Version info
+        run: |
+          echo "BUILD_NUMBER=$(( $(date +%s) / 60 ))" >> $GITHUB_ENV
+          echo "VERSION_NAME=$(node -p "require('./version.json').versionName")" >> $GITHUB_ENV
+          echo "NATIVE_VERSION=$(node -p "require('./version.json').nativeVersion")" >> $GITHUB_ENV
+      - run: npm ci
+      - name: Build web bundle
+        run: npm run build
+      - name: Zip live-update bundle
+        run: cd dist && zip -qr ../bundle-${BUILD_NUMBER}.zip .
+      - name: Build APK
+        run: |
+          npx cap sync android
+          cd android && chmod +x gradlew && ./gradlew assembleRelease --no-daemon
+          cp app/build/outputs/apk/release/app-release.apk ../namut-velo-nitgayez.apk
+      - name: Upload to the public releases repo
+        env:
+          GH_TOKEN: ${{ secrets.RELEASES_TOKEN }}
+          NOTES_HE: ${{ inputs.notes_he }}
+          NOTES_EN: ${{ inputs.notes_en }}
+        run: |
+          TAG="v${VERSION_NAME}-${BUILD_NUMBER}"
+          printf '%s\n\n%s\n' "$NOTES_HE" "$NOTES_EN" > notes.txt
+          gh release create "$TAG" -R "$RELEASES_REPO" --title "$VERSION_NAME ($BUILD_NUMBER)" --notes-file notes.txt \
+            namut-velo-nitgayez.apk "bundle-${BUILD_NUMBER}.zip"
+          echo "APK_URL=https://github.com/${RELEASES_REPO}/releases/download/${TAG}/namut-velo-nitgayez.apk" >> $GITHUB_ENV
+          echo "BUNDLE_URL=https://github.com/${RELEASES_REPO}/releases/download/${TAG}/bundle-${BUILD_NUMBER}.zip" >> $GITHUB_ENV
+      - name: Update Firestore + send notification
+        env:
+          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+          NOTES_HE: ${{ inputs.notes_he }}
+          NOTES_EN: ${{ inputs.notes_en }}
+          REQUIRED: ${{ inputs.required }}
+          NOTIFY: ${{ inputs.notify }}
+        run: |
+          npm i --no-save firebase-admin@13
+          node scripts/publish-to-firestore.mjs
+      - name: Summary
+        run: |
+          echo "### ✅ פורסם: ${VERSION_NAME} (${BUILD_NUMBER})" >> $GITHUB_STEP_SUMMARY
+          echo "- APK: ${APK_URL}" >> $GITHUB_STEP_SUMMARY
+          echo "- קישור קבוע להורדה לשחקנים חדשים: https://github.com/${RELEASES_REPO}/releases/latest/download/namut-velo-nitgayez.apk" >> $GITHUB_STEP_SUMMARY

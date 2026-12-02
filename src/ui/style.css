@@ -48,3 +48,15 @@ h2 { margin: 0; font-size: 28px; }
 .offer { pointer-events: auto; background: #6741d9; animation: pulse 0.8s infinite alternate; }
 @keyframes pulse { from { transform: scale(1); } to { transform: scale(1.06); } }
 .toast { opacity: 0; }
+
+.menu-icons { display: flex; gap: 8px; }
+.icon-btn { position: relative; font-size: 20px; width: 44px; height: 44px; padding: 0; }
+.badge { position: absolute; top: -6px; inset-inline-start: -6px; background: var(--danger); color: #fff; border-radius: 999px; min-width: 22px; height: 22px; font-size: 14px; line-height: 22px; text-align: center; box-shadow: 0 0 0 2px #fff; }
+.btn .badge { inset-inline-start: auto; inset-inline-end: -6px; }
+.notes { text-align: start; white-space: pre-wrap; background: rgba(255,255,255,.08); border-radius: 10px; padding: 10px; max-height: 32vh; overflow: auto; font-size: 16px; user-select: text; }
+.progress { height: 14px; background: rgba(255,255,255,.15); border-radius: 7px; overflow: hidden; }
+.progress > div { height: 100%; width: 0; background: linear-gradient(90deg, #2e8b3e, #8ce99a); transition: width .2s; }
+.steps { text-align: start; line-height: 1.7; font-size: 16px; }
+.toggle-row { display: flex; justify-content: space-between; align-items: center; font-size: 18px; }
+.toggle-row .btn { min-width: 90px; }
+.err { color: #ffb4a8; font-size: 15px; }
