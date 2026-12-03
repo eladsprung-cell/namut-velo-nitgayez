@@ -25,7 +25,7 @@ export interface Obstacle {
 
 export interface Coin { d: number; x: number; y: number; active: boolean; pulled?: boolean }
 
-export interface Pickup { kind: string; d: number; x: number; y: number; active: boolean; obj: THREE.Object3D }
+export interface Pickup { kind: string; d: number; x: number; y: number; active: boolean; letter?: string; obj: THREE.Object3D }
 
 type LaneUse = 'free' | 'low' | 'high' | 'bus' | 'ramp';
 
@@ -35,8 +35,13 @@ export class Track {
   obstacles: Obstacle[] = [];
   coins: Coin[] = [];
   pickups: Pickup[] = [];
-  /** Extra pickups that can spawn (e.g. mystery boxes later), kind -> weight. */
   private lastPickupD = 0;
+  private lastBoxD = 0;
+  /** day-event multipliers for power-up and mystery box chances */
+  odds = { powerup: 1, box: 1 };
+  /** daily word: the letter to place next (null = none) and the distance from which it may appear */
+  letter: string | null = null;
+  letterAt = Infinity;
   private cursor = 0;
   private pendingMoving: { lane: number; at: number } | null = null;
   private coinMesh: THREE.InstancedMesh;
@@ -61,6 +66,7 @@ export class Track {
     for (const pk of this.pickups) this.meshes.release(pk.obj);
     this.pickups = [];
     this.lastPickupD = 0;
+    this.lastBoxD = 0;
     this.pendingMoving = null;
     this.cursor = this.cfg.spawn.firstObstacleDistance;
     // a starter line of coins
@@ -239,9 +245,17 @@ export class Track {
     // maybe a power-up in the gap after this row (all obstacles of the row have ended there)
     const pu = this.cfg.powerups;
     const pd = start + length + gap * 0.5;
-    if (pd - this.lastPickupD > pu.minMetersBetween && Math.random() < pu.spawnOddsPerRow) {
+    const bx = this.cfg.boxes;
+    if (this.letter && pd >= this.letterAt) {
+      // daily-word letter (always in a free gap, so it can be reached)
+      this.addPickup('letter', this.pick(lanes), pd, 1.0, this.letter);
+      this.letterAt = Infinity;
+    } else if (pd - this.lastPickupD > pu.minMetersBetween && Math.random() < pu.spawnOddsPerRow * this.odds.powerup) {
       const kind = this.weighted(pu.weights);
       if (kind) { this.addPickup(kind, this.pick(lanes), pd); this.lastPickupD = pd; }
+    } else if (pd - this.lastBoxD > bx.minMetersBetween && Math.random() < bx.oddsPerRow * this.odds.box) {
+      this.addPickup(Math.random() < bx.superShare ? 'superBox' : 'box', this.pick(lanes), pd);
+      this.lastBoxD = pd;
     }
     this.cursor = start + length + gap;
   }
@@ -254,8 +268,8 @@ export class Track {
     return null;
   }
 
-  addPickup(kind: string, lane: number, d: number, y = 1.0) {
-    this.pickups.push({ kind, d, x: this.laneX(lane), y, active: true, obj: this.meshes.pickup(kind) });
+  addPickup(kind: string, lane: number, d: number, y = 1.0, letter = '') {
+    this.pickups.push({ kind, d, x: this.laneX(lane), y, active: true, letter, obj: this.meshes.pickup(kind === 'letter' ? 'letter_' + letter : kind) });
   }
 
   /** Coins high in the air for the flight power-up / headstart, switching lanes every few coins. */

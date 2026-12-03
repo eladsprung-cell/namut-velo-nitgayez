@@ -15,6 +15,10 @@ import { Cloud, type CloudConfig } from './core/Cloud';
 import { AccountUI } from './ui/AccountUI';
 import { assetUrl } from './core/config';
 import type { RunResult } from './game/Game';
+import { Calendar } from './core/Calendar';
+import { Progress } from './core/Progress';
+import { Leaderboard } from './core/Leaderboard';
+import { MetaUI } from './ui/MetaUI';
 
 async function boot() {
   const [cfg, appCfg, cloudCfg] = await Promise.all([
@@ -35,6 +39,8 @@ async function boot() {
   audio.musicOn = save.data.settings.music;
   const updates = new Updates(appCfg);
   const eco = new Economy(cfg, save);
+  const cal = new Calendar(cfg.events);
+  const progress = new Progress(cfg, save, eco, cal, t);
 
   let ui!: UI;
   let updUI!: UpdatesUI;
@@ -53,7 +59,35 @@ async function boot() {
       ui.clearOffers();
       ui.showRevive(cost, save.data.keys, cfg.economy.revive.offerSeconds);
     },
+    onBox: (kind) => progress.trackBox(kind),
+    onLetter: () => progress.collectLetter(),
   });
+  progress.onToast = (text) => ui.toast(text);
+
+  /** Day event + mission multiplier + today's word letter, applied before every run. */
+  const applyMods = () => {
+    const ev = cal.todayEvent()?.mods ?? {};
+    game.setMods({
+      currencyMultiplier: ev.currencyMultiplier ?? 1,
+      powerupOdds: ev.powerupOdds ?? 1,
+      boxOdds: ev.boxOdds ?? 1,
+      multiplierAdd: progress.missionMultiplier() - 1 + (ev.multiplierAdd ?? 0),
+      freeHeadstart: !!ev.freeHeadstart,
+    });
+    game.setLetter(progress.nextLetter());
+  };
+
+  /** Shabbat / blocked periods: show the closed screen (never in the middle of a run). */
+  const checkBlock = (): boolean => {
+    const b = cal.block();
+    const midRun = game.state === 'running' || game.state === 'paused' || game.state === 'caught';
+    if (b.blocked) {
+      if (!midRun && ui.current !== 'reward') meta.showBlocked(b.until, b.reason);
+      return true;
+    }
+    if (ui.current === 'shabbat') { game.toMenu(); ui.show('menu'); }
+    return false;
+  };
 
   let pendingResult: RunResult | null = null;
   let reloadWhenIdle = false;
@@ -66,18 +100,30 @@ async function boot() {
       const isNewHigh = r.score > d.highScore;
       d.highScore = Math.max(d.highScore, r.score);
       d.currency += r.currency;
+      progress.commitRun({ stats: r.stats, score: r.score, distance: r.distance });
       d.totalRuns++;
       save.save();
+      lb.report(r.score);
       ui.showGameOver(r, isNewHigh);
-      updUI.maybeAskNotifications(appCfg.askNotificationsAfterRuns, 'over');
+      // rewards earned during the run (mission sets, daily word, boxes), then maybe the notification prompt
+      meta.showPending(() => {
+        ui.show('over');
+        if (!checkBlock()) updUI.maybeAskNotifications(appCfg.askNotificationsAfterRuns, 'over');
+      });
     }
   };
 
-  const toMenu = () => { if (reloadWhenIdle) { location.reload(); return; } ui.clearOffers(); game.toMenu(); ui.show('menu'); audio.playMusic('menu'); };
+  const toMenu = () => {
+    if (reloadWhenIdle) { location.reload(); return; }
+    ui.clearOffers(); game.toMenu(); ui.show('menu'); audio.playMusic('menu');
+    checkBlock();
+  };
   ui = new UI(save, {
     play: () => {
       // a required update blocks playing
       if (updates.status.available && updates.status.latest?.required) { updUI.open('menu'); return; }
+      if (checkBlock()) return;
+      applyMods();
       game.start(); ui.show('hud');
     },
     pause: () => { game.pause(); ui.show('pause'); },
@@ -130,6 +176,15 @@ async function boot() {
     location.reload();
   });
   let shop!: ShopUI;
+  const lb = new Leaderboard(cfg.leaderboard, cloud, save, cal, (uid) => {
+    const first = cloud.info().name.split(' ')[0];
+    return first || `${t('guest')} ${uid.slice(-4).toUpperCase()}`;
+  });
+  const meta = new MetaUI(ui, cfg, progress, lb, cal, audio);
+  ui.onShow = (name) => {
+    if (name === 'menu') meta.refreshMenu();
+    if (name === 'pause') meta.refreshPause(game.liveRun());
+  };
   const account = new AccountUI(ui, cloud, cloudCfg, audio, () => updUI.openSettings());
 
   const map = cfg.maps.find((m) => m.id === save.data.selectedMap) ?? cfg.maps[0];
@@ -138,11 +193,14 @@ async function boot() {
   ui.show('menu');
   ui.refreshMenu(L(map.name));
   audio.playMusic('menu');
+  applyMods();
+  checkBlock();
+  setInterval(checkBlock, 20000);
 
   // The game booted fine: confirm this (live-updated) bundle so it isn't rolled back.
   await updates.markAppReady();
   push.init();
-  cloud.init();
+  cloud.init().then(() => lb.flush());
   updates.check().then((st) => {
     if (st.available && st.latest?.required) updUI.open('menu');
   });
@@ -156,11 +214,13 @@ async function boot() {
   CapApp.addListener('pause', pauseIfRunning).catch(() => {});
   CapApp.addListener('resume', () => {
     updUI.onResume();
-    if (game.state !== 'running') { updates.check(); cloud.init(); }
+    if (game.state !== 'running') { updates.check(); cloud.init(); checkBlock(); }
   }).catch(() => {});
   CapApp.addListener('backButton', () => {
     const screen = ui.current;
-    if (game.state === 'running') pauseIfRunning();
+    if (screen === 'shabbat') CapApp.exitApp();
+    else if (meta.back()) { /* handled */ }
+    else if (game.state === 'running') pauseIfRunning();
     else if (game.state === 'paused') { ui.show('hud'); game.resume(); }
     else if (screen === 'shop') { shop['close'](); }
     else if (screen === 'maps') ui.show('menu');
@@ -173,8 +233,15 @@ async function boot() {
     else CapApp.exitApp();
   }).catch(() => {});
 
-  if (import.meta.env.DEV) Object.assign(window as any, { game, cloud, save });
-  const loop = () => { game.frame(); requestAnimationFrame(loop); };
+  if (import.meta.env.DEV) Object.assign(window as any, { game, cloud, save, cal, progress, lb, meta, checkBlock });
+  // missions are checked twice a second during a run (toast as soon as one is done)
+  let missionTimer = 0;
+  const loop = () => {
+    game.frame();
+    const now = performance.now();
+    if (game.state === 'running' && now - missionTimer > 500) { missionTimer = now; progress.checkMissions(game.liveRun()); }
+    requestAnimationFrame(loop);
+  };
   loop();
 }
 

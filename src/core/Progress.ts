@@ -1,0 +1,256 @@
+// Missions, awards and the daily word hunt. Pure game logic; the screens live in ui/MetaUI.ts.
+import { AllConfigs, AwardDef, MissionDef, Prize, Reward, lang } from './config';
+import { Calendar } from './Calendar';
+import { Economy } from './Economy';
+import { SaveManager } from './Save';
+import type { RunStats } from '../game/Game';
+
+/** What the game reports while running (polled) and at the end of a run. */
+export interface LiveRun { stats: RunStats; score: number; distance: number }
+
+/** A reward that was granted and should be shown to the player. */
+export interface Granted { title: string; prize: Prize; box?: 'normal' | 'super' }
+
+export interface MissionView { def: MissionDef; progress: number; done: boolean }
+
+/** Lifetime counters fed by each run. */
+const RUN_TO_LIFETIME: Record<string, (r: LiveRun) => number> = {
+  coins: (r) => r.stats.coins,
+  jumps: (r) => r.stats.jumps,
+  rolls: (r) => r.stats.rolls,
+  distance: (r) => r.distance,
+  powerups: (r) => r.stats.powerups,
+  boards: (r) => r.stats.boardsUsed,
+  boxes: (r) => r.stats.boxes,
+  stumbles: (r) => r.stats.stumbles,
+  busRoof: (r) => Math.floor(r.stats.busRoofMeters),
+  laneChanges: (r) => r.stats.laneChanges,
+  letters: (r) => r.stats.letters,
+};
+
+/** Missions that must be done within one run. */
+const IN_RUN: Record<string, (r: LiveRun) => number> = {
+  coinsInRun: (r) => r.stats.coins,
+  distanceInRun: (r) => r.distance,
+  scoreInRun: (r) => r.score,
+  jumpsInRun: (r) => r.stats.jumps,
+  rollsInRun: (r) => r.stats.rolls,
+  powerupsInRun: (r) => r.stats.powerups,
+  busRoofInRun: (r) => Math.floor(r.stats.busRoofMeters),
+};
+
+export class Progress {
+  /** called when something worth a toast happens mid-run (mission done, letter collected) */
+  onToast: (text: string) => void = () => {};
+  /** rewards waiting to be shown (box reveals etc.) */
+  pending: Granted[] = [];
+
+  constructor(private cfg: AllConfigs, private save: SaveManager, private eco: Economy, private cal: Calendar,
+    private tr: (key: string) => string) {
+    this.ensureMissionBase();
+  }
+
+  private get d() { return this.save.data; }
+  lifetime(stat: string): number {
+    if (stat === 'highScore') return this.d.highScore;
+    if (stat === 'runs') return this.d.lifetime.runs ?? this.d.totalRuns;
+    return this.d.lifetime[stat] ?? 0;
+  }
+
+  // ================================================================ missions
+  /** Permanent score multiplier from completed mission sets (1 = none yet). */
+  missionMultiplier(): number {
+    return Math.min(this.cfg.missions.maxMultiplier, 1 + this.d.missions.set);
+  }
+
+  /** Mission definitions of set number i (sets repeat with growing targets after the last one). */
+  setDefs(i: number): MissionDef[] {
+    const sets = this.cfg.missions.sets;
+    const round = Math.floor(i / sets.length);
+    const k = Math.pow(this.cfg.missions.growthAfterLast, round);
+    return sets[i % sets.length].map((m) => ({ type: m.type, n: Math.round(m.n * k) }));
+  }
+
+  private isInRun(type: string) { return type in IN_RUN; }
+
+  private ensureMissionBase() {
+    const m = this.d.missions;
+    if (!m.base || m.base.length !== 3) m.base = [0, 0, 0];
+    if (!m.done || m.done.length !== 3) m.done = [false, false, false];
+  }
+
+  missions(live: LiveRun | null = null): MissionView[] {
+    const m = this.d.missions;
+    return this.setDefs(m.set).map((def, i) => {
+      let progress: number;
+      if (m.done[i]) progress = def.n;
+      else if (this.isInRun(def.type)) progress = live ? IN_RUN[def.type](live) : 0;
+      else progress = this.lifetime(def.type) + (live && RUN_TO_LIFETIME[def.type] ? RUN_TO_LIFETIME[def.type](live) : 0) - m.base[i];
+      return { def, progress: Math.max(0, Math.min(def.n, progress)), done: m.done[i] };
+    });
+  }
+
+  missionText(def: MissionDef): string {
+    return this.tr('mis_' + def.type).replace('{n}', def.n.toLocaleString());
+  }
+
+  /** Check missions (during a run with live data, or after it). */
+  checkMissions(live: LiveRun | null) {
+    const m = this.d.missions;
+    let changed = false;
+    this.missions(live).forEach((v, i) => {
+      if (!m.done[i] && v.progress >= v.def.n) {
+        m.done[i] = true;
+        changed = true;
+        this.onToast(`🎯 ${this.tr('missionDone')}: ${this.missionText(v.def)}`);
+      }
+    });
+    if (m.done.every(Boolean)) { this.completeSet(live); changed = true; }
+    if (changed) this.save.save();
+  }
+
+  private completeSet(live: LiveRun | null) {
+    const m = this.d.missions;
+    m.set++;
+    this.d.lifetime.missionSets = (this.d.lifetime.missionSets ?? 0) + 1;
+    m.done = [false, false, false];
+    // cumulative missions of the new set start counting from now (including the rest of this run)
+    m.base = this.setDefs(m.set).map((def) =>
+      this.isInRun(def.type) ? 0 : this.lifetime(def.type) + (live && RUN_TO_LIFETIME[def.type] ? RUN_TO_LIFETIME[def.type](live) : 0));
+    this.onToast(`⭐ ${this.tr('setDone').replace('{m}', String(this.missionMultiplier()))}`);
+    this.grant({ type: 'box', amount: this.cfg.missions.setReward.box === 'super' ? 0 : 1 }, this.tr('setDoneTitle').replace('{m}', String(this.missionMultiplier())),
+      this.cfg.missions.setReward.box);
+  }
+
+  skipCost() { return this.cfg.missions.skipKeyPrice; }
+
+  skipMission(i: number): boolean {
+    const m = this.d.missions;
+    if (m.done[i] || !this.eco.spend('keys', this.skipCost())) return false;
+    m.done[i] = true;
+    this.save.save();
+    this.checkMissions(null);
+    return true;
+  }
+
+  // ================================================================ end of run
+  /** Add the run to lifetime counters, then re-check missions and the word. */
+  commitRun(r: LiveRun) {
+    const lt = this.d.lifetime;
+    lt.runs = this.lifetime('runs') + 1;
+    for (const [k, f] of Object.entries(RUN_TO_LIFETIME)) lt[k] = (lt[k] ?? 0) + f(r);
+    this.save.save();
+    this.checkMissions(null);
+  }
+
+  // ================================================================ awards
+  awards(): { def: AwardDef; claimed: number; value: number; next: number | null; claimable: boolean }[] {
+    return this.cfg.awards.map((def) => {
+      const claimed = this.d.awardsClaimed[def.id] ?? 0;
+      const value = this.lifetime(def.stat);
+      const next = claimed < def.tiers.length ? def.tiers[claimed] : null;
+      return { def, claimed, value, next, claimable: next !== null && value >= next };
+    });
+  }
+
+  claimableAwards() { return this.awards().filter((a) => a.claimable).length; }
+
+  claimAward(id: string): Granted | null {
+    const a = this.awards().find((x) => x.def.id === id);
+    if (!a || !a.claimable) return null;
+    this.d.awardsClaimed[id] = a.claimed + 1;
+    return this.grant(a.def.rewards[a.claimed] ?? a.def.rewards[a.def.rewards.length - 1], this.tr('aw_' + id), undefined, false);
+  }
+
+  // ================================================================ daily word
+  private todayKey() { return this.cal.dateKey(); }
+
+  /** Today's word as an array of letters. */
+  word(): string[] {
+    const w = this.cfg.words;
+    const key = this.todayKey();
+    const entry = w.byDate[key] ?? w.words[((Calendar.dayNumber(key) - Calendar.dayNumber('2026-01-01')) % w.words.length + w.words.length) % w.words.length];
+    const text = (lang === 'en' && entry.en ? entry.en : entry.he).replace(/\s+/g, '');
+    return Array.from(text);
+  }
+
+  private wordState() {
+    const st = this.d.word;
+    if (st.date !== this.todayKey()) { st.date = this.todayKey(); st.got = 0; }
+    st.got = Math.min(st.got, this.word().length);
+    return st;
+  }
+
+  wordGot(): number { return this.wordState().got; }
+  wordDone(): boolean { return this.wordState().got >= this.word().length; }
+
+  /** The letter to place on the track next, or null when today's word is complete. */
+  nextLetter(): string | null {
+    const st = this.wordState();
+    const w = this.word();
+    return st.got < w.length ? w[st.got] : null;
+  }
+
+  /** The streak the player will be on if they finish today (for showing today's reward). */
+  wordStreakIfDone(): number {
+    const st = this.d.word;
+    if (st.lastDone === this.todayKey()) return st.streak;
+    return st.lastDone === Calendar.addDays(this.todayKey(), -1) ? st.streak + 1 : 1;
+  }
+
+  /** Current streak: including today if today's word is done. */
+  wordStreak(): number {
+    return this.wordDone() ? this.d.word.streak : this.wordStreakIfDone() - 1;
+  }
+
+  wordReward(streak = this.wordStreakIfDone()): Reward {
+    const r = this.cfg.words.streakRewards;
+    return r[Math.min(streak, r.length) - 1];
+  }
+
+  /** A letter was collected on the track. Returns the next letter (or null). */
+  collectLetter(): string | null {
+    const st = this.wordState();
+    const w = this.word();
+    if (st.got >= w.length) return null;
+    const letter = w[st.got];
+    st.got++;
+    if (st.got >= w.length) {
+      st.streak = this.wordStreakIfDone();
+      st.lastDone = this.todayKey();
+      this.d.lifetime.words = (this.d.lifetime.words ?? 0) + 1;
+      this.onToast(`🔤 ${this.tr('wordDone')}`);
+      this.grant(this.wordReward(st.streak), this.tr('wordDoneTitle').replace('{n}', String(st.streak)));
+    } else {
+      this.onToast(`🔤 ${letter}  (${st.got}/${w.length})`);
+    }
+    this.save.save();
+    return this.nextLetter();
+  }
+
+  // ================================================================ rewards
+  /** Grant a reward and queue it for display. Boxes are opened right away. */
+  grant(r: Reward, title: string, box?: 'normal' | 'super', queue = true): Granted {
+    let g: Granted;
+    if (r.type === 'box' || r.type === 'superBox' || box) {
+      const kind = box ?? (r.type === 'superBox' ? 'super' : 'normal');
+      g = { title, prize: this.eco.openBox(kind, false)!, box: kind };
+    } else {
+      this.eco.grant({ type: r.type, amount: r.amount });
+      g = { title, prize: { type: r.type, amount: r.amount, weight: 0 } };
+    }
+    if (queue) this.pending.push(g);
+    return g;
+  }
+
+  /** A mystery box picked up on the track (opened at the end of the run). */
+  trackBox(kind: 'normal' | 'super') {
+    this.grant({ type: kind === 'super' ? 'superBox' : 'box', amount: 1 }, this.tr(kind === 'super' ? 'superMysteryBox' : 'mysteryBox'));
+  }
+
+  takePending(): Granted[] {
+    const p = this.pending;
+    this.pending = [];
+    return p;
+  }
+}

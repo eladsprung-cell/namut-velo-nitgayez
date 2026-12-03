@@ -200,6 +200,12 @@ export class Cloud {
     this.onProgressReplaced();
   }
 
+  /** Firestore access for other modules (leaderboard). Signs in as a guest if needed. */
+  async firestore() {
+    await this.requireReady();
+    return { fs: this.fb.fs, db: this.db, uid: this.user!.uid };
+  }
+
   // ------------------------------------------------------------------ internals
   private async requireReady() {
     await this.init();

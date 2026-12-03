@@ -124,3 +124,48 @@ h2 { margin: 0; font-size: 28px; }
 .conflict-card { flex: 1; display: flex; flex-direction: column; gap: 4px; padding: 12px 8px; border-radius: 14px; border: 2px solid rgba(255,255,255,.2); background: rgba(255,255,255,.08); color: #fff; font: 14px var(--font); cursor: pointer; }
 .conflict-card b { font-size: 17px; color: var(--gold); }
 .conflict-card:active { border-color: var(--gold); }
+
+/* ---------- stage 7: menu side buttons, missions, awards, word, leaderboard, shabbat ---------- */
+.menu-side { position: absolute; inset-inline-end: 12px; top: calc(max(16px, env(safe-area-inset-top)) + 200px); display: flex; flex-direction: column; gap: 8px; }
+.side-btn { position: relative; width: 54px; height: 54px; padding: 0; font-size: 24px; display: flex; flex-direction: column; align-items: center; justify-content: center; line-height: 1; }
+.side-lbl { font-size: 11px; margin-top: 2px; }
+.event-pill { margin-top: 8px; border: none; color: #fff; font-family: var(--font); cursor: pointer; pointer-events: auto; font-size: 15px; max-width: 70vw; }
+.panel.tall { max-height: calc(100vh - 60px); }
+.scroll-list { overflow-y: auto; display: flex; flex-direction: column; gap: 8px; min-height: 0; flex: 1; text-align: start; }
+.mission-list { display: flex; flex-direction: column; gap: 8px; text-align: start; }
+.mission { background: rgba(255,255,255,.07); border-radius: 12px; padding: 10px; display: flex; flex-direction: column; gap: 6px; }
+.mission.done { opacity: .7; }
+.mission-list.compact .mission { padding: 6px 8px; gap: 4px; font-size: 14px; }
+.m-text { font-weight: bold; }
+.m-bar { height: 8px; border-radius: 99px; background: rgba(255,255,255,.15); overflow: hidden; }
+.m-bar i { display: block; height: 100%; background: var(--gold); border-radius: 99px; }
+.m-foot { display: flex; justify-content: space-between; align-items: center; font-size: 13px; opacity: .85; }
+.award { display: flex; gap: 10px; align-items: center; background: rgba(255,255,255,.07); border-radius: 12px; padding: 8px 10px; }
+.award.ready { border: 2px solid var(--gold); }
+.aw-icon { font-size: 32px; }
+.aw-info { flex: 1; display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.aw-info .sub { font-size: 12px; opacity: .8; }
+.aw-act .btn { font-size: 13px; padding: 6px 10px; line-height: 1.2; }
+.word-tiles { display: flex; justify-content: center; gap: 6px; flex-wrap: wrap; }
+.word-tiles .tile { width: 30px; height: 36px; border-radius: 8px; display: grid; place-items: center; background: rgba(255,255,255,.12); font-weight: bold; font-size: 20px; color: rgba(255,255,255,.5); }
+.word-tiles .tile.on { background: #1d4fa8; color: #fff; box-shadow: 0 0 0 2px #ffe680 inset; }
+.word-tiles.big .tile { width: 40px; height: 48px; font-size: 26px; }
+.streak-row { display: flex; justify-content: center; gap: 6px; }
+.streak-row .day { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 6px 8px; border-radius: 10px; background: rgba(255,255,255,.08); font-size: 20px; }
+.streak-row .day small { font-size: 11px; opacity: .8; }
+.streak-row .day.got { background: var(--accent); }
+.streak-row .day.now { box-shadow: 0 0 0 2px var(--gold) inset; }
+.lb-me { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: 15px; }
+.lb-edit { display: flex; gap: 8px; }
+.lb-edit[hidden] { display: none; }
+.lb-list { gap: 4px; }
+.lb-row { display: flex; gap: 10px; align-items: center; padding: 6px 10px; border-radius: 10px; background: rgba(255,255,255,.06); }
+.lb-row.me { background: rgba(232,194,82,.25); }
+.lb-row .rank { width: 28px; text-align: center; font-weight: bold; }
+.lb-row .nm { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lb-mine { font-weight: bold; color: var(--gold); }
+.screen.shabbat { background: radial-gradient(circle at 50% 35%, #3b2a12, #0b0a14 70%); text-align: center; }
+.shabbat .candles { font-size: 72px; filter: drop-shadow(0 0 18px #ffb703); }
+.shabbat h1 { margin: 0; color: var(--gold); }
+.sb-body { font-size: 20px; max-width: 320px; }
+.pause-info { display: flex; flex-direction: column; gap: 8px; }

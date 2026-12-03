@@ -1,0 +1,17 @@
+{
+  "_doc": "Missions come in sets of 3. Finishing a whole set raises the permanent score multiplier by 1 (up to maxMultiplier) and gives a free mystery box. Types ending in 'InRun' must be done in ONE run; the others add up across runs. After the last set, sets repeat with targets x growthAfterLast each round. skipKeyPrice: keys to skip one mission.",
+  "maxMultiplier": 30,
+  "growthAfterLast": 1.5,
+  "skipKeyPrice": 3,
+  "setReward": { "box": "normal" },
+  "sets": [
+    [ { "type": "coinsInRun", "n": 50 }, { "type": "jumps", "n": 10 }, { "type": "rolls", "n": 5 } ],
+    [ { "type": "distanceInRun", "n": 500 }, { "type": "powerups", "n": 2 }, { "type": "laneChanges", "n": 40 } ],
+    [ { "type": "scoreInRun", "n": 3000 }, { "type": "coins", "n": 400 }, { "type": "busRoofInRun", "n": 50 } ],
+    [ { "type": "jumpsInRun", "n": 15 }, { "type": "boards", "n": 2 }, { "type": "runs", "n": 5 } ],
+    [ { "type": "coinsInRun", "n": 200 }, { "type": "rollsInRun", "n": 15 }, { "type": "boxes", "n": 1 } ],
+    [ { "type": "distanceInRun", "n": 1500 }, { "type": "powerupsInRun", "n": 4 }, { "type": "stumbles", "n": 10 } ],
+    [ { "type": "scoreInRun", "n": 15000 }, { "type": "coins", "n": 2000 }, { "type": "letters", "n": 3 } ],
+    [ { "type": "busRoofInRun", "n": 300 }, { "type": "boards", "n": 5 }, { "type": "jumps", "n": 200 } ]
+  ]
+}

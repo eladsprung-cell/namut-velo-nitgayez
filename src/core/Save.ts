@@ -23,6 +23,17 @@ export interface SaveData {
   settings: { sfx: boolean; music: boolean; language: 'he' | 'en' | null };
   /** one-time flags, e.g. notifAsked */
   flags: Record<string, boolean>;
+  /** missions: index of the current set (= sets completed), cumulative baselines, done flags */
+  missions: { set: number; base: number[]; done: boolean[] };
+  /** lifetime counters for awards and cumulative missions */
+  lifetime: Record<string, number>;
+  /** awards: id -> number of tiers already claimed */
+  awardsClaimed: Record<string, number>;
+  /** daily word hunt: date = Israel date key; got = letters collected today; lastDone = last completed date */
+  word: { date: string; got: number; streak: number; lastDone: string };
+  /** leaderboard nickname ('' = automatic) and this week's best submitted score */
+  nickname: string;
+  weekBest: { week: string; score: number; sent: boolean };
   /** ms timestamp of the last change, used to decide whether local or cloud is newer */
   savedAt: number;
   /** Firebase uid this progress belongs to ('' = not synced yet) */
@@ -55,6 +66,10 @@ export class SaveManager {
       settings: { sfx: true, music: true, language: null },
       flags: {},
       savedAt: 0, ownerUid: '',
+      missions: { set: 0, base: [0, 0, 0], done: [false, false, false] },
+      lifetime: {}, awardsClaimed: {},
+      word: { date: '', got: 0, streak: 0, lastDone: '' },
+      nickname: '', weekBest: { week: '', score: 0, sent: true },
     };
     return d;
   }

@@ -1,0 +1,18 @@
+{
+  "_doc": "Awards (achievements) count over the player's whole life. Each award has tiers; reaching a tier lets the player claim its reward. stat: coins, jumps, rolls, distance, runs, powerups, boards, boxes, words, missionSets, stumbles, busRoof, highScore. reward type: currency | keys.",
+  "awards": [
+    { "id": "siddur", "icon": "📖", "stat": "coins", "tiers": [500, 5000, 25000, 100000, 500000], "rewards": [{ "type": "currency", "amount": 250 }, { "type": "currency", "amount": 1000 }, { "type": "keys", "amount": 2 }, { "type": "keys", "amount": 5 }, { "type": "keys", "amount": 10 }] },
+    { "id": "runner", "icon": "🏃", "stat": "distance", "tiers": [2000, 20000, 100000, 500000, 2000000], "rewards": [{ "type": "currency", "amount": 250 }, { "type": "currency", "amount": 1000 }, { "type": "keys", "amount": 2 }, { "type": "keys", "amount": 5 }, { "type": "keys", "amount": 10 }] },
+    { "id": "jumper", "icon": "🦘", "stat": "jumps", "tiers": [100, 1000, 5000, 20000], "rewards": [{ "type": "currency", "amount": 300 }, { "type": "currency", "amount": 1500 }, { "type": "keys", "amount": 3 }, { "type": "keys", "amount": 8 }] },
+    { "id": "roller", "icon": "🌀", "stat": "rolls", "tiers": [50, 500, 2500, 10000], "rewards": [{ "type": "currency", "amount": 300 }, { "type": "currency", "amount": 1500 }, { "type": "keys", "amount": 3 }, { "type": "keys", "amount": 8 }] },
+    { "id": "regular", "icon": "📅", "stat": "runs", "tiers": [10, 100, 500, 2000], "rewards": [{ "type": "currency", "amount": 300 }, { "type": "keys", "amount": 2 }, { "type": "keys", "amount": 5 }, { "type": "keys", "amount": 15 }] },
+    { "id": "powered", "icon": "🍳", "stat": "powerups", "tiers": [20, 200, 1000], "rewards": [{ "type": "currency", "amount": 500 }, { "type": "keys", "amount": 3 }, { "type": "keys", "amount": 8 }] },
+    { "id": "protekzia", "icon": "🛹", "stat": "boards", "tiers": [10, 100, 500], "rewards": [{ "type": "currency", "amount": 500 }, { "type": "keys", "amount": 3 }, { "type": "keys", "amount": 8 }] },
+    { "id": "boxes", "icon": "🎁", "stat": "boxes", "tiers": [5, 50, 250], "rewards": [{ "type": "currency", "amount": 500 }, { "type": "keys", "amount": 3 }, { "type": "keys", "amount": 8 }] },
+    { "id": "words", "icon": "🔤", "stat": "words", "tiers": [1, 7, 30, 100], "rewards": [{ "type": "currency", "amount": 500 }, { "type": "keys", "amount": 3 }, { "type": "keys", "amount": 8 }, { "type": "keys", "amount": 20 }] },
+    { "id": "missions", "icon": "🎯", "stat": "missionSets", "tiers": [3, 10, 29], "rewards": [{ "type": "keys", "amount": 2 }, { "type": "keys", "amount": 5 }, { "type": "keys", "amount": 20 }] },
+    { "id": "clumsy", "icon": "🤕", "stat": "stumbles", "tiers": [50, 500], "rewards": [{ "type": "currency", "amount": 300 }, { "type": "keys", "amount": 3 }] },
+    { "id": "roof", "icon": "🚌", "stat": "busRoof", "tiers": [1000, 10000, 50000], "rewards": [{ "type": "currency", "amount": 500 }, { "type": "keys", "amount": 3 }, { "type": "keys", "amount": 8 }] },
+    { "id": "champion", "icon": "🏆", "stat": "highScore", "tiers": [10000, 50000, 200000, 1000000], "rewards": [{ "type": "currency", "amount": 500 }, { "type": "keys", "amount": 3 }, { "type": "keys", "amount": 8 }, { "type": "keys", "amount": 20 }] }
+  ]
+}

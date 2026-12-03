@@ -153,5 +153,11 @@
     "scoreBooster": 2,
     "currency": 5000,
     "keys": 10
+  },
+  "boxes": {
+    "_doc": "Mystery boxes on the track. oddsPerRow: chance per obstacle row; superShare: share of them that are super boxes. Opened at the end of the run.",
+    "oddsPerRow": 0.02,
+    "minMetersBetween": 350,
+    "superShare": 0.15
   }
 }

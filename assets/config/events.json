@@ -1,0 +1,21 @@
+{
+  "_doc": "Day-of-week events (Israel time). day: 0=Sunday ... 6=Saturday. Saturday's event starts only after Shabbat ends. mods: currencyMultiplier (x coins), powerupOdds (x chance of power-ups), boxOdds (x chance of mystery boxes), multiplierAdd (+ score multiplier), freeHeadstart (one free headstart per run). shabbat: the game is blocked from candle lighting (candleLightingMinutes before Friday sunset) until havdalah (havdalahMinutes after Saturday sunset). Sunset is calculated for lat/lon. extraBlocked: more blocked periods (e.g. holidays) as ISO times with offset.",
+  "timezone": "Asia/Jerusalem",
+  "shabbat": {
+    "enabled": true,
+    "lat": 31.778,
+    "lon": 35.235,
+    "candleLightingMinutes": 40,
+    "havdalahMinutes": 40,
+    "extraBlocked": []
+  },
+  "days": [
+    { "day": 0, "id": "sunday", "icon": "📖", "name": { "he": "יום ראשון: סדר כפול", "en": "Sunday: Double Seder" }, "desc": { "he": "פי 2 'הגעת לתפילה'", "en": "x2 Prayer Attendance" }, "mods": { "currencyMultiplier": 2 } },
+    { "day": 1, "id": "monday", "icon": "🍳", "name": { "he": "יום שני: יום שקשוקה", "en": "Monday: Shakshuka Day" }, "desc": { "he": "הרבה יותר כוחות על המסלול", "en": "Many more power-ups on the track" }, "mods": { "powerupOdds": 2 } },
+    { "day": 2, "id": "tuesday", "icon": "🎁", "name": { "he": "יום שלישי: פעמיים כי טוב", "en": "Tuesday: Twice as Good" }, "desc": { "he": "פי 3 תיבות הפתעה במסלול", "en": "x3 mystery boxes on the track" }, "mods": { "boxOdds": 3 } },
+    { "day": 3, "id": "wednesday", "icon": "⭐", "name": { "he": "יום רביעי: אמצע השבוע", "en": "Wednesday: Midweek" }, "desc": { "he": "+2 למכפיל הניקוד", "en": "+2 score multiplier" }, "mods": { "multiplierAdd": 2 } },
+    { "day": 4, "id": "thursday", "icon": "🚀", "name": { "he": "יום חמישי: ליל שישי", "en": "Thursday: Night Seder" }, "desc": { "he": "זינוק חינם בכל ריצה", "en": "A free headstart every run" }, "mods": { "freeHeadstart": true } },
+    { "day": 5, "id": "friday", "icon": "🕯️", "name": { "he": "ערב שבת: מהר לפני השבת!", "en": "Friday: Hurry before Shabbat!" }, "desc": { "he": "פי 2 'הגעת לתפילה' ו+1 למכפיל", "en": "x2 Prayer Attendance and +1 multiplier" }, "mods": { "currencyMultiplier": 2, "multiplierAdd": 1 } },
+    { "day": 6, "id": "motzash", "icon": "🎶", "name": { "he": "מוצאי שבת: מלווה מלכה", "en": "Saturday night: Melave Malka" }, "desc": { "he": "הכול כפול: מטבעות, כוחות ותיבות", "en": "Everything doubled: coins, power-ups and boxes" }, "mods": { "currencyMultiplier": 2, "powerupOdds": 2, "boxOdds": 2 } }
+  ]
+}

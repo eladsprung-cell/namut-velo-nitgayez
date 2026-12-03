@@ -207,7 +207,38 @@ export class MeshFactory {
       const ring = new THREE.Mesh(new THREE.TorusGeometry(0.62, 0.05, 6, 24), new THREE.MeshBasicMaterial({ color: '#fff3a0', transparent: true, opacity: 0.75 }));
       ring.name = 'ring';
       g.add(ring);
+      if (type.startsWith('letter_')) {
+        // daily word letter: a glowing tile with the letter on both sides
+        const ch = type.slice(7);
+        const tex = canvasTexture(128, 128, (ctx) => {
+          ctx.fillStyle = '#1d4fa8'; ctx.fillRect(0, 0, 128, 128);
+          ctx.strokeStyle = '#ffe680'; ctx.lineWidth = 10; ctx.strokeRect(5, 5, 118, 118);
+          hebrewText(ctx, ch, 64, 70, 88, '#ffffff');
+        });
+        const face = lambert('#ffffff', { map: tex, emissive: '#1a2a55' });
+        const edge = lambert('#ffe680', { emissive: '#554400' });
+        item.add(new THREE.Mesh(new THREE.BoxGeometry(0.85, 0.85, 0.12), [edge, edge, edge, edge, face, face]));
+        return g;
+      }
       switch (type) {
+        case 'box':
+        case 'superBox': {
+          const sup = type === 'superBox';
+          const body = lambert(sup ? '#e8c252' : '#7b2cbf', { emissive: sup ? '#4a3a00' : '#1e0033' });
+          const rib = lambert(sup ? '#c0281b' : '#ffd60a', { emissive: '#332200' });
+          const cube = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.6, 0.7), body);
+          const lid = new THREE.Mesh(new THREE.BoxGeometry(0.78, 0.16, 0.78), body);
+          lid.position.y = 0.36;
+          const r1 = new THREE.Mesh(new THREE.BoxGeometry(0.72, 0.78, 0.14), rib);
+          const r2 = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.78, 0.72), rib);
+          r1.position.y = r2.position.y = 0.05;
+          const q = canvasTexture(64, 64, (ctx) => { hebrewText(ctx, '?', 32, 36, 52, sup ? '#c0281b' : '#ffd60a'); });
+          const qm = new THREE.Mesh(new THREE.PlaneGeometry(0.4, 0.4), new THREE.MeshBasicMaterial({ map: q, transparent: true }));
+          qm.position.set(0, 0.62, 0);
+          item.add(cube, lid, r1, r2, qm);
+          item.position.y = -0.1;
+          break;
+        }
         case 'shakshuka': {
           const pan = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.38, 0.14, 18), lambert('#2b2b2b'));
           const sauce = new THREE.Mesh(new THREE.CylinderGeometry(0.4, 0.4, 0.03, 18), lambert('#c0281b'));

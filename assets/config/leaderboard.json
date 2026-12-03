@@ -1,0 +1,8 @@
+{
+  "_doc": "Weekly leaderboard. Resets every Sunday 00:00 Israel time (a new week = a new list). Each player's best score of the week is kept. topCount: how many rows the screen shows. cacheSeconds: don't reload the list more often than this (saves Firestore reads). maxPlausibleScore: higher scores are not submitted (basic cheat filter).",
+  "collection": "leaderboards",
+  "topCount": 50,
+  "cacheSeconds": 120,
+  "maxPlausibleScore": 50000000,
+  "nameMaxLength": 16
+}

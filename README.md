@@ -50,6 +50,7 @@ npm run dev
 | `assets/characters/characters.json` | דמויות: שם, קובץ מודל, גודל, מחיר |
 | `assets/audio/audio.json` | קבצי צליל ומוזיקה |
 | `assets/i18n/he.json` | כל הטקסטים במשחק בעברית |
+| `assets/config/missions.json`, `awards.json`, `words.json`, `events.json`, `leaderboard.json` | משימות, פרסים, מילה יומית, אירועים ושבת, טבלת תוצאות (ראו docs/PROGRESSION.md) |
 | `assets/config/cloud.json` | חשבונות ושמירה בענן (ראו docs/SETUP-ACCOUNTS.md) |
 | `assets/i18n/en.json` | כל הטקסטים במשחק באנגלית (אותם מפתחות; מפתח חסר מוצג בעברית) |
 

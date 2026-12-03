@@ -62,7 +62,11 @@ export class UI {
   show(name: string) {
     for (const [k, s] of Object.entries(this.screens)) s.classList.toggle('show', k === name);
     if (name === 'menu') this.refreshMenu();
+    this.onShow?.(name);
   }
+
+  /** called after a screen is shown (other modules refresh their parts of it) */
+  onShow: ((name: string) => void) | null = null;
 
   private buildMenu() {
     const s = this.add('menu', `

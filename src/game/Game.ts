@@ -12,10 +12,19 @@ import { POWERUPS, PowerType } from './powerups';
 
 export type GameState = 'menu' | 'running' | 'paused' | 'caught' | 'over';
 
-/** Per-run counters (used by missions/awards in stage 7). */
+/** Per-run counters (used by missions and awards). */
 export interface RunStats {
   jumps: number; rolls: number; laneChanges: number; stumbles: number;
   powerups: number; boardsUsed: number; coins: number; busRoofMeters: number;
+  boxes: number; letters: number;
+}
+
+/** Modifiers from day events and missions, applied to every run. */
+export interface RunMods {
+  currencyMultiplier: number; powerupOdds: number; boxOdds: number;
+  /** added to the score multiplier (mission sets + day event) */
+  multiplierAdd: number;
+  freeHeadstart: boolean;
 }
 
 export interface RunResult { score: number; currency: number; distance: number; stats: RunStats }
@@ -29,9 +38,13 @@ export interface GameEvents {
   onRunStart(): void;
   onBoards(count: number): void;
   onCaught(result: RunResult): void;
+  /** a mystery box was picked up on the track */
+  onBox(kind: 'normal' | 'super'): void;
+  /** a daily-word letter was picked up; returns the next letter to place (or null) */
+  onLetter(): string | null;
 }
 
-const newStats = (): RunStats => ({ jumps: 0, rolls: 0, laneChanges: 0, stumbles: 0, powerups: 0, boardsUsed: 0, coins: 0, busRoofMeters: 0 });
+const newStats = (): RunStats => ({ jumps: 0, rolls: 0, laneChanges: 0, stumbles: 0, powerups: 0, boardsUsed: 0, coins: 0, busRoofMeters: 0, boxes: 0, letters: 0 });
 
 export class Game {
   readonly renderer: THREE.WebGLRenderer;
@@ -204,8 +217,29 @@ export class Game {
   }
 
   private updateMultiplier() {
-    this.multiplier = this.cfg.score.baseMultiplier + this.scoreBoost;
+    this.multiplier = this.cfg.score.baseMultiplier + this.mods.multiplierAdd + this.scoreBoost;
   }
+
+  mods: RunMods = { currencyMultiplier: 1, powerupOdds: 1, boxOdds: 1, multiplierAdd: 0, freeHeadstart: false };
+  private letter: string | null = null;
+
+  /** Set day-event / mission modifiers (applied from the next run). */
+  setMods(m: RunMods) {
+    this.mods = m;
+    this.track.odds = { powerup: m.powerupOdds, box: m.boxOdds };
+    this.updateMultiplier();
+  }
+
+  /** Daily word: the letter to place on the track (null = word done). */
+  setLetter(letter: string | null, firstRange?: [number, number]) {
+    this.letter = letter;
+    this.track.letter = letter;
+    const r = firstRange ?? this.all.words.letterGapMeters;
+    this.track.letterAt = letter ? this.playerD + r[0] + Math.random() * (r[1] - r[0]) : Infinity;
+  }
+
+  /** Current run numbers for missions (polled during the run). */
+  liveRun() { return { stats: this.stats, score: Math.floor(this.score), distance: Math.floor(this.playerD) }; }
 
   toMenu() {
     this.resetRun();
@@ -223,8 +257,13 @@ export class Game {
     this.runner.play('run');
     this.chaser.play('run');
     this.audio.playMusic('run');
+    this.setLetter(this.letter, this.all.words.firstLetterAfterMeters);
     this.events.onRunStart();
     this.events.onBoards(this.save.data.inventory.skateboards);
+    if (this.mods.freeHeadstart) {
+      this.headstartLeft = this.cfg.boosters.headstartDistance;
+      this.startFlight(this.headstartLeft + 20);
+    }
   }
 
   pause() { if (this.state === 'running') this.state = 'paused'; }
@@ -470,13 +509,22 @@ export class Game {
       if (pk.y < this.y - 0.6 || pk.y > this.y + h + 0.6) continue;
       pk.active = false;
       if ((POWERUPS as readonly string[]).includes(pk.kind)) this.activate(pk.kind as PowerType);
+      else if (pk.kind === 'box' || pk.kind === 'superBox') {
+        this.stats.boxes++;
+        this.audio.play('powerup');
+        this.events.onBox(pk.kind === 'superBox' ? 'super' : 'normal');
+      } else if (pk.kind === 'letter') {
+        this.stats.letters++;
+        this.audio.play('powerup');
+        this.setLetter(this.events.onLetter());
+      }
     }
 
     // coins (+ magnet)
     const cc = c.coins;
     const magnet = this.timers.has('avera');
     const reach = magnet ? pu.magnetRange : cc.collectRadius;
-    const value = cc.value * (this.timers.has('emun') ? pu.currencyMultiplier : 1);
+    const value = cc.value * (this.timers.has('emun') ? pu.currencyMultiplier : 1) * this.mods.currencyMultiplier;
     for (const coin of this.track.coins) {
       if (coin.d > this.playerD + reach) break;
       if (!coin.active || coin.d < this.playerD - cc.collectRadius) continue;

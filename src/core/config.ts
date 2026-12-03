@@ -39,7 +39,30 @@ export interface GameConfig {
   };
   boosters: { scoreBoosterAdd: number; headstartDistance: number; headstartSpeedMultiplier: number; offerSeconds: number };
   startingInventory: { skateboards: number; headstart: number; scoreBooster: number; currency: number; keys: number };
+  boxes: { oddsPerRow: number; minMetersBetween: number; superShare: number };
 }
+
+export interface MissionDef { type: string; n: number }
+export interface MissionsConfig {
+  maxMultiplier: number; growthAfterLast: number; skipKeyPrice: number;
+  setReward: { box: 'normal' | 'super' };
+  sets: MissionDef[][];
+}
+export interface Reward { type: 'currency' | 'keys' | 'box' | 'superBox'; amount: number }
+export interface AwardDef { id: string; icon: string; stat: string; tiers: number[]; rewards: Reward[] }
+export interface WordsConfig {
+  firstLetterAfterMeters: [number, number]; letterGapMeters: [number, number];
+  streakRewards: Reward[]; byDate: Record<string, { he: string; en?: string }>;
+  words: { he: string; en?: string }[];
+}
+export interface EventMods { currencyMultiplier?: number; powerupOdds?: number; boxOdds?: number; multiplierAdd?: number; freeHeadstart?: boolean }
+export interface DayEvent { day: number; id: string; icon: string; name: LocalizedName; desc: LocalizedName; mods: EventMods }
+export interface EventsConfig {
+  timezone: string;
+  shabbat: { enabled: boolean; lat: number; lon: number; candleLightingMinutes: number; havdalahMinutes: number; extraBlocked: { from: string; to: string }[] };
+  days: DayEvent[];
+}
+export interface LeaderboardConfig { collection: string; topCount: number; cacheSeconds: number; maxPlausibleScore: number; nameMaxLength: number }
 
 export interface LocalizedName { he: string; en: string }
 
@@ -114,6 +137,11 @@ export interface AllConfigs {
   characters: CharactersConfig;
   maps: MapDef[];
   audio: AudioConfig;
+  missions: MissionsConfig;
+  awards: AwardDef[];
+  words: WordsConfig;
+  events: EventsConfig;
+  leaderboard: LeaderboardConfig;
   strings: Record<string, string>;
   stringsByLang: Record<Lang, Record<string, string>>;
 }
@@ -135,7 +163,7 @@ async function fetchJson<T>(path: string): Promise<T> {
 export let CFG: AllConfigs;
 
 export async function loadConfigs(): Promise<AllConfigs> {
-  const [game, characters, maps, audio, he, en, economy, boards] = await Promise.all([
+  const [game, characters, maps, audio, he, en, economy, boards, missions, awards, words, events, leaderboard] = await Promise.all([
     fetchJson<GameConfig>('config/game.json'),
     fetchJson<CharactersConfig>('characters/characters.json'),
     fetchJson<{ maps: MapDef[] }>('config/maps.json'),
@@ -144,8 +172,16 @@ export async function loadConfigs(): Promise<AllConfigs> {
     fetchJson<Record<string, string>>('i18n/en.json'),
     fetchJson<EconomyConfig>('config/economy.json'),
     fetchJson<BoardsConfig>('config/skateboards.json'),
+    fetchJson<MissionsConfig>('config/missions.json'),
+    fetchJson<{ awards: AwardDef[] }>('config/awards.json'),
+    fetchJson<WordsConfig>('config/words.json'),
+    fetchJson<EventsConfig>('config/events.json'),
+    fetchJson<LeaderboardConfig>('config/leaderboard.json'),
   ]);
-  CFG = { game, characters, maps: maps.maps, audio, strings: he, stringsByLang: { he, en }, economy, boards };
+  CFG = {
+    game, characters, maps: maps.maps, audio, strings: he, stringsByLang: { he, en }, economy, boards,
+    missions, awards: awards.awards, words, events, leaderboard,
+  };
   return CFG;
 }
 

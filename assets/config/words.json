@@ -1,0 +1,25 @@
+{
+  "_doc": "Daily word hunt. Each day (Israel time) has one word; its letters appear on the track one at a time, in order. Collect all of them that day for a reward. Doing it on consecutive days raises the reward (streakRewards: day 1, day 2, ...; the last one repeats). The word of the day = words[days since 2026-01-01 % words.length], unless the date is listed in 'byDate'. 'en' is used when the game is in English (if missing, the Hebrew word is used). PLACEHOLDER LIST - replace with your own.",
+  "firstLetterAfterMeters": [150, 400],
+  "letterGapMeters": [500, 1000],
+  "streakRewards": [
+    { "type": "currency", "amount": 500 },
+    { "type": "currency", "amount": 1000 },
+    { "type": "keys", "amount": 1 },
+    { "type": "box", "amount": 1 },
+    { "type": "superBox", "amount": 1 }
+  ],
+  "byDate": {},
+  "words": [
+    { "he": "גמרא", "en": "TALMUD" },
+    { "he": "שחרית", "en": "PRAYER" },
+    { "he": "ישיבה", "en": "YESHIVA" },
+    { "he": "שטנדר", "en": "LECTERN" },
+    { "he": "חברותא", "en": "BUDDY" },
+    { "he": "שקשוקה", "en": "EGGS" },
+    { "he": "אפרת", "en": "EFRAT" },
+    { "he": "ירושלים", "en": "JERUSALEM" },
+    { "he": "מנחה", "en": "MINCHA" },
+    { "he": "מפתח", "en": "KEY" }
+  ]
+}
