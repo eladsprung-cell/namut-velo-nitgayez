@@ -9,9 +9,11 @@
     "preview": "vite preview --host",
     "android:sync": "npm run build && npx cap sync android",
     "android:apk": "npm run android:sync && cd android && ./gradlew assembleDebug",
-    "publish-update": "node scripts/publish-update.mjs"
+    "publish-update": "node scripts/publish-update.mjs",
+    "emulators": "firebase emulators:start --only auth,firestore --project namut-velo-nitgayez"
   },
   "dependencies": {
+    "@capacitor-firebase/authentication": "^7.5.0",
     "@capacitor-firebase/messaging": "^7.5.0",
     "@capacitor/android": "^7.6.11",
     "@capacitor/app": "^7.1.2",
@@ -23,6 +25,7 @@
   "devDependencies": {
     "@capacitor/cli": "^7.6.11",
     "@types/three": "^0.171.0",
+    "firebase-tools": "^13.35.1",
     "typescript": "^5.9.3",
     "vite": "^6.4.6"
   }

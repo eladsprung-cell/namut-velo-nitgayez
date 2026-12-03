@@ -185,14 +185,14 @@ export class UpdatesUI {
       music.textContent = d.music ? t('on') : t('off');
       music.classList.toggle('gray', !d.music);
     };
-    sfx.addEventListener('click', () => { d.sfx = !d.sfx; this.audio.sfxOn = d.sfx; this.save.save(); paint(); });
+    sfx.addEventListener('click', () => { d.sfx = !d.sfx; this.audio.sfxOn = d.sfx; this.save.save(false); paint(); });
     music.addEventListener('click', () => {
-      d.music = !d.music; this.audio.musicOn = d.music; this.save.save(); paint();
+      d.music = !d.music; this.audio.musicOn = d.music; this.save.save(false); paint();
       if (d.music) this.audio.playMusic('menu'); else this.audio.stopMusic();
     });
     s.querySelector('#st-notif')!.addEventListener('click', async () => {
       this.save.data.flags.notifAsked = true;
-      this.save.save();
+      this.save.save(false);
       await this.push.requestPermission();
       this.paintNotif();
     });
@@ -246,7 +246,7 @@ export class UpdatesUI {
     if (!isNative() || this.save.data.flags.notifAsked || this.save.data.totalRuns < afterRuns) return false;
     if ((await this.push.permissionState()) === 'granted') return false;
     this.save.data.flags.notifAsked = true;
-    this.save.save();
+    this.save.save(false);
     this.back = returnTo;
     this.ui.show('notif');
     return true;

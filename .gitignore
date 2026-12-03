@@ -9,3 +9,5 @@ android/capacitor-cordova-android-plugins/
 *.log
 .DS_Store
 *.apk
+firebase-debug.log
+firestore-debug.log

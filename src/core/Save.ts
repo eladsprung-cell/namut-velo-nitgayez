@@ -1,4 +1,4 @@
-// Local save. Later stages sync the same data to Firestore.
+// Local save (localStorage). Cloud.ts syncs the progress part to Firestore.
 import { GameConfig } from './config';
 import { POWERUPS } from '../game/powerups';
 
@@ -23,13 +23,28 @@ export interface SaveData {
   settings: { sfx: boolean; music: boolean; language: 'he' | 'en' | null };
   /** one-time flags, e.g. notifAsked */
   flags: Record<string, boolean>;
+  /** ms timestamp of the last change, used to decide whether local or cloud is newer */
+  savedAt: number;
+  /** Firebase uid this progress belongs to ('' = not synced yet) */
+  ownerUid: string;
 }
+
+/** Fields that stay on this device and are never synced (language, sound, one-time prompts). */
+export const LOCAL_ONLY: (keyof SaveData)[] = ['settings', 'flags', 'ownerUid', 'version'];
 
 const KEY = 'nvln_save_v1';
 
 export class SaveManager {
   data: SaveData;
-  constructor(cfg: GameConfig) {
+  /** called after every save (Cloud uses it to schedule an upload) */
+  onChange: (() => void) | null = null;
+  constructor(private cfg: GameConfig) {
+    this.data = this.load();
+  }
+
+  /** Default progress for a brand-new player. */
+  defaults(): SaveData {
+    const cfg = this.cfg;
     const si = cfg.startingInventory;
     const d: SaveData = {
       version: 1, currency: si.currency, keys: si.keys, highScore: 0, totalRuns: 0,
@@ -39,7 +54,14 @@ export class SaveManager {
       ownedRunners: ['student_a'], ownedBoards: ['classic'], boardExtras: [], selectedBoard: 'classic',
       settings: { sfx: true, music: true, language: null },
       flags: {},
+      savedAt: 0, ownerUid: '',
     };
+    return d;
+  }
+
+  private load(): SaveData {
+    const si = this.cfg.startingInventory;
+    const d = this.defaults();
     try {
       const raw = localStorage.getItem(KEY);
       if (raw) {
@@ -50,9 +72,39 @@ export class SaveManager {
         d.inventory = { skateboards: si.skateboards, headstart: si.headstart, scoreBooster: si.scoreBooster, ...(saved.inventory || {}) };
       }
     } catch { /* storage unavailable: keep defaults */ }
-    this.data = d;
+    return d;
   }
-  save() {
+
+  /** Persist locally. `touch` = this is a progress change (bumps savedAt and triggers a cloud upload). */
+  save(touch = true) {
+    if (touch) this.data.savedAt = Date.now();
     try { localStorage.setItem(KEY, JSON.stringify(this.data)); } catch { /* ignore */ }
+    if (touch) this.onChange?.();
+  }
+
+  /** The synced part of the save. */
+  progress(): Record<string, unknown> {
+    const out: Record<string, unknown> = {};
+    for (const [k, v] of Object.entries(this.data)) if (!LOCAL_ONLY.includes(k as keyof SaveData)) out[k] = v;
+    return out;
+  }
+
+  /** Replace progress with data from the cloud (or defaults), keeping device-only settings. */
+  replaceProgress(progress: Partial<SaveData> | null, ownerUid: string) {
+    const keep = { settings: this.data.settings, flags: this.data.flags };
+    const d = this.defaults();
+    if (progress) {
+      for (const [k, v] of Object.entries(progress)) if (!LOCAL_ONLY.includes(k as keyof SaveData)) (d as any)[k] = v;
+      d.upgrades = { ...this.defaults().upgrades, ...(progress.upgrades || {}) };
+      d.inventory = { ...this.defaults().inventory, ...(progress.inventory || {}) };
+    }
+    this.data = { ...d, ...keep, ownerUid };
+    this.save(false);
+  }
+
+  /** Has this player done anything worth keeping? */
+  hasProgress(): boolean {
+    const d = this.data;
+    return d.totalRuns > 0 || d.ownedRunners.length > 1 || d.ownedBoards.length > 1;
   }
 }

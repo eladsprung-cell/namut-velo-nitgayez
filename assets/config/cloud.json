@@ -1,0 +1,12 @@
+{
+  "_doc": "Firebase accounts and cloud save. The apiKey is public by design (it only identifies the project; security comes from firestore.rules). providers: turn a sign-in method on/off in the app. Phone sign-in needs the paid Blaze plan (SMS costs money), so it stays off.",
+  "firebase": {
+    "apiKey": "AIzaSyD9Law5XhSG8FJ-KmZ4JtXLV4HcP4h97XE",
+    "authDomain": "namut-velo-nitgayez.firebaseapp.com",
+    "projectId": "namut-velo-nitgayez"
+  },
+  "usersCollection": "users",
+  "uploadDelayMs": 4000,
+  "minUploadIntervalMs": 20000,
+  "providers": { "google": true, "email": true, "phone": false }
+}

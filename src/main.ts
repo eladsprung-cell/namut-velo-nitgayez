@@ -11,16 +11,22 @@ import { UI } from './ui/UI';
 import { UpdatesUI } from './ui/UpdatesUI';
 import { ShopUI } from './ui/ShopUI';
 import { Economy } from './core/Economy';
+import { Cloud, type CloudConfig } from './core/Cloud';
+import { AccountUI } from './ui/AccountUI';
+import { assetUrl } from './core/config';
 import type { RunResult } from './game/Game';
 
 async function boot() {
-  const [cfg, appCfg] = await Promise.all([loadConfigs(), Updates.loadConfig()]);
+  const [cfg, appCfg, cloudCfg] = await Promise.all([
+    loadConfigs(), Updates.loadConfig(),
+    fetch(assetUrl('config/cloud.json')).then((r) => r.json() as Promise<CloudConfig>),
+  ]);
   const save = new SaveManager(cfg.game);
   // Language: chosen once on first launch, changeable in settings (which reloads the page).
   if (!save.data.settings.language) {
     document.documentElement.dir = 'ltr';
     save.data.settings.language = await pickLanguage(document.getElementById('ui')!);
-    save.save();
+    save.save(false);
   }
   setLang(save.data.settings.language);
   document.title = t('title');
@@ -50,6 +56,7 @@ async function boot() {
   });
 
   let pendingResult: RunResult | null = null;
+  let reloadWhenIdle = false;
   const finishRun = () => {
     const r = pendingResult;
     if (!r) return;
@@ -66,7 +73,7 @@ async function boot() {
     }
   };
 
-  const toMenu = () => { ui.clearOffers(); game.toMenu(); ui.show('menu'); audio.playMusic('menu'); };
+  const toMenu = () => { if (reloadWhenIdle) { location.reload(); return; } ui.clearOffers(); game.toMenu(); ui.show('menu'); audio.playMusic('menu'); };
   ui = new UI(save, {
     play: () => {
       // a required update blocks playing
@@ -109,13 +116,21 @@ async function boot() {
     if (game.state === 'running') game.pause();
     updUI.open('menu');
   }, () => updates.check());
+  const cloud = new Cloud(cloudCfg, save);
+  // Progress was replaced (newer cloud copy / switched account): reload so every screen shows it,
+  // but never in the middle of a run.
+  cloud.onProgressReplaced = () => {
+    if (game.state === 'running' || game.state === 'paused') reloadWhenIdle = true;
+    else location.reload();
+  };
   updUI = new UpdatesUI(ui, updates, push, save, audio, async (l) => {
     save.data.settings.language = l;
-    save.save();
+    save.save(false);
     await push.setLanguage(l);
     location.reload();
   });
   let shop!: ShopUI;
+  const account = new AccountUI(ui, cloud, cloudCfg, audio, () => updUI.openSettings());
 
   const map = cfg.maps.find((m) => m.id === save.data.selectedMap) ?? cfg.maps[0];
   await game.setup(map, save.data.selectedRunner);
@@ -127,6 +142,7 @@ async function boot() {
   // The game booted fine: confirm this (live-updated) bundle so it isn't rolled back.
   await updates.markAppReady();
   push.init();
+  cloud.init();
   updates.check().then((st) => {
     if (st.available && st.latest?.required) updUI.open('menu');
   });
@@ -140,7 +156,7 @@ async function boot() {
   CapApp.addListener('pause', pauseIfRunning).catch(() => {});
   CapApp.addListener('resume', () => {
     updUI.onResume();
-    if (game.state !== 'running') updates.check();
+    if (game.state !== 'running') { updates.check(); cloud.init(); }
   }).catch(() => {});
   CapApp.addListener('backButton', () => {
     const screen = ui.current;
@@ -148,6 +164,7 @@ async function boot() {
     else if (game.state === 'paused') { ui.show('hud'); game.resume(); }
     else if (screen === 'shop') { shop['close'](); }
     else if (screen === 'maps') ui.show('menu');
+    else if (account.back()) { /* handled */ }
     else if (screen === 'revive') ui.actions.skipRevive();
     else if (screen === 'updates' || screen === 'settings' || screen === 'notif') {
       if (!(updates.status.available && updates.status.latest?.required)) ui.show(screen === 'notif' ? 'over' : 'menu');
@@ -156,7 +173,7 @@ async function boot() {
     else CapApp.exitApp();
   }).catch(() => {});
 
-  if (import.meta.env.DEV) (window as any).game = game;
+  if (import.meta.env.DEV) Object.assign(window as any, { game, cloud, save });
   const loop = () => { game.frame(); requestAnimationFrame(loop); };
   loop();
 }

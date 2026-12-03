@@ -40,6 +40,8 @@ export class Input {
     el.addEventListener('pointercancel', () => (this.active = false));
 
     window.addEventListener('keydown', (e) => {
+      const tag = (e.target as HTMLElement)?.tagName;
+      if (tag === 'INPUT' || tag === 'TEXTAREA') return; // typing in a form, not playing
       const map: Record<string, InputAction> = {
         ArrowLeft: 'left', KeyA: 'left', ArrowRight: 'right', KeyD: 'right',
         ArrowUp: 'up', KeyW: 'up', ArrowDown: 'down', KeyS: 'down', Space: 'doubleTap',

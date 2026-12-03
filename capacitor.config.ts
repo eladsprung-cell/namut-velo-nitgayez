@@ -14,6 +14,12 @@ const config: CapacitorConfig = {
       statsUrl: '',
       channelUrl: '',
     },
+    // Google sign-in runs natively only to get a Google token; the actual Firebase session
+    // lives in the JS SDK (src/core/Cloud.ts), which links it to the guest account.
+    FirebaseAuthentication: {
+      skipNativeAuth: true,
+      providers: ['google.com'],
+    },
     FirebaseMessaging: {
       presentationOptions: ['alert', 'sound'],
     },

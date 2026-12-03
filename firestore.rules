@@ -10,7 +10,22 @@ service cloud.firestore {
       allow read: if true;
       allow write: if false;
     }
-    // Everything else is closed until stage 6 (accounts) adds its own rules.
+
+    // Player progress (cloud save). Each player (guest or signed in) can only touch their own document.
+    match /users/{uid} {
+      allow read, delete: if request.auth != null && request.auth.uid == uid;
+      allow create, update: if request.auth != null && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(['v', 'savedAt', 'updatedAt', 'data'])
+        && request.resource.data.v is int
+        && request.resource.data.savedAt is number
+        && request.resource.data.updatedAt == request.time
+        && request.resource.data.data is map
+        && request.resource.data.data.currency is number && request.resource.data.data.currency >= 0
+        && request.resource.data.data.keys is number && request.resource.data.data.keys >= 0
+        && request.resource.data.data.highScore is number && request.resource.data.data.highScore >= 0;
+    }
+
+    // Everything else is closed.
     match /{document=**} {
       allow read, write: if false;
     }
