@@ -1,5 +1,5 @@
 // HTML overlay screens: main menu, HUD, pause, game over.
-import { t } from '../core/config';
+import { APP_NAME, t } from '../core/config';
 import { SaveManager } from '../core/Save';
 import { ActiveTimer, RunResult } from '../game/Game';
 import { POWER_ICONS } from '../game/powerups';
@@ -79,7 +79,7 @@ export class UI {
           </span>
           <span class="pill"><span>🔑</span><span id="m-keys">0</span></span>
         </div>
-        <div class="menu-title"><h1>${t('title')}</h1></div>
+        <div class="menu-title"><h1 dir="rtl" lang="he">${APP_NAME}</h1></div>
         <div class="menu-bottom">
           <div class="pill">${t('highScore')}: <span id="m-high">0</span></div>
           <button class="pill map-pill" id="m-mapbtn">🗺️ ${t('map')}: <span id="m-map"></span> <span class="muted">▾</span></button>

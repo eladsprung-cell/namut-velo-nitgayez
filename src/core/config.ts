@@ -17,6 +17,7 @@ export interface GameConfig {
     rampLength: number; lowBarrierHeight: number; lowBarrierDepth: number;
     highBarrierGap: number; highBarrierTop: number; highBarrierDepth: number;
     movingBusSpeed: number; movingBusAfterMeters: number; busLines: string[]; busDestination: string;
+    shtenderNamesFile: string; shtenderDefaultName: string;
   };
   spawn: {
     aheadDistance: number; despawnBehind: number; firstObstacleDistance: number;
@@ -40,6 +41,12 @@ export interface GameConfig {
   boosters: { scoreBoosterAdd: number; headstartDistance: number; headstartSpeedMultiplier: number; offerSeconds: number };
   startingInventory: { skateboards: number; headstart: number; scoreBooster: number; currency: number; keys: number };
   boxes: { oddsPerRow: number; minMetersBetween: number; superShare: number };
+  police: {
+    joinEverySeconds: number; max: number;
+    perOfficer: { stumbleWindowMultiplier: number; stumbleDistanceMultiplier: number; chaseSpeedMultiplier: number };
+    minStumbleWindow: number; minStumbleDistance: number; showOnJoinSeconds: number; showDistance: number;
+    formation: [number, number][];
+  };
 }
 
 export interface MissionDef { type: string; n: number }
@@ -82,6 +89,7 @@ export interface CharactersConfig {
   animationClips: Record<string, string[]>;
   runners: CharacterDef[];
   chasers: CharacterDef[];
+  police?: CharacterDef[];
 }
 
 export interface MapDef {
@@ -145,6 +153,11 @@ export interface AllConfigs {
   strings: Record<string, string>;
   stringsByLang: Record<Lang, Record<string, string>>;
 }
+
+/** The game's name. Always Hebrew, in every language. */
+export const APP_NAME = 'נמות ולא נתגייז';
+/** The name as HTML that renders right-to-left with the correct letter order even inside English screens. */
+export const APP_NAME_HTML = `<bdi dir="rtl" lang="he">${APP_NAME}</bdi>`;
 
 export type Lang = 'he' | 'en';
 export const LANGS: Lang[] = ['he', 'en'];

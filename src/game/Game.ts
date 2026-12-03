@@ -130,6 +130,62 @@ export class Game {
     this.board.visible = false;
   }
 
+  // ---------------------------------------------------------------- police officers
+  /** officers chasing in this run (characters are reused between runs, per skin) */
+  private officers: { c: Character; shadow: THREE.Mesh; skin: string }[] = [];
+  private officerPool = new Map<string, { c: Character; shadow: THREE.Mesh; skin: string }[]>();
+  private officersWanted = 0;
+  private policeShowT = 0;
+
+  /** chase settings, made harder by each officer */
+  private chase() {
+    const c = this.cfg.chaser, pol = this.cfg.police, n = this.officersWanted, k = pol.perOfficer;
+    return {
+      stumbleWindow: Math.max(Math.min(pol.minStumbleWindow, c.stumbleWindow), c.stumbleWindow * Math.pow(k.stumbleWindowMultiplier, n)),
+      stumbleDistance: Math.max(Math.min(pol.minStumbleDistance, c.stumbleDistance), c.stumbleDistance * Math.pow(k.stumbleDistanceMultiplier, n)),
+      moveSpeed: c.moveSpeed * Math.pow(k.chaseSpeedMultiplier, n),
+    };
+  }
+
+  get policeCount() { return this.officersWanted; }
+
+  /** One more officer joins (random skin). */
+  private addOfficer() {
+    const skins = this.all.characters.police ?? [];
+    this.officersWanted++;
+    this.policeShowT = this.cfg.police.showOnJoinSeconds;
+    this.audio.play('police');
+    this.events.onToast(`🚓 ${t('policeJoined')}${this.officersWanted > 1 ? ` (${this.officersWanted})` : ''}`);
+    if (!skins.length) return;
+    const def = skins[Math.floor(Math.random() * skins.length)];
+    const pooled = this.officerPool.get(def.id)?.pop();
+    const ready = (o: { c: Character; shadow: THREE.Mesh; skin: string }) => {
+      if (this.officers.length >= this.officersWanted) { this.releaseOfficer(o); return; } // run ended meanwhile
+      o.c.play(this.state === 'caught' ? 'caught' : 'run');
+      this.officers.push(o);
+    };
+    if (pooled) { ready(pooled); return; }
+    Character.create(def, 'police', this.all.characters.animationClips).then((c) => {
+      const shadow = this.chaserShadow.clone();
+      this.scene.add(c.root, shadow);
+      ready({ c, shadow, skin: def.id });
+    });
+  }
+
+  private releaseOfficer(o: { c: Character; shadow: THREE.Mesh; skin: string }) {
+    o.c.root.visible = o.shadow.visible = false;
+    let pool = this.officerPool.get(o.skin);
+    if (!pool) { pool = []; this.officerPool.set(o.skin, pool); }
+    pool.push(o);
+  }
+
+  private clearOfficers() {
+    for (const o of this.officers) this.releaseOfficer(o);
+    this.officers = [];
+    this.officersWanted = 0;
+    this.policeShowT = 0;
+  }
+
   async setup(map: MapDef, runnerId: string) {
     this.setMap(map, false);
     const chars = this.all.characters;
@@ -141,6 +197,7 @@ export class Game {
     this.runner.rollDuration = this.cfg.physics.rollDuration;
     this.runner.root.add(this.board);
     this.scene.add(this.runner.root, this.chaser.root);
+    for (const d of chars.police ?? []) Character.preload(d); // so an officer can join without a hitch
     this.setBoard(this.save.data.selectedBoard);
     this.toMenu();
   }
@@ -199,6 +256,7 @@ export class Game {
     this.speed = this.cfg.speed.start;
     this.stumbleTimer = 0; this.stumbleCooldown = 0;
     this.chaserDist = this.cfg.chaser.startDistance;
+    this.clearOfficers();
     this.score = 0; this.currency = 0;
     this.scoreBoost = 0;
     this.updateMultiplier();
@@ -238,6 +296,9 @@ export class Game {
     this.track.letterAt = letter ? this.playerD + r[0] + Math.random() * (r[1] - r[0]) : Infinity;
   }
 
+  /** Rabbi names for the shtender plates. */
+  setNames(picker: { next(): string }) { this.track.names = picker; }
+
   /** Current run numbers for missions (polled during the run). */
   liveRun() { return { stats: this.stats, score: Math.floor(this.score), distance: Math.floor(this.playerD) }; }
 
@@ -256,6 +317,7 @@ export class Game {
     this.state = 'running';
     this.runner.play('run');
     this.chaser.play('run');
+    for (const o of this.officers) o.c.play('run');
     this.audio.playMusic('run');
     this.setLetter(this.letter, this.all.words.firstLetterAfterMeters);
     this.events.onRunStart();
@@ -373,6 +435,7 @@ export class Game {
       }
       case 'up':
         if (this.flight !== 'none') break;
+        this.dropRoll = false; // a jump always cancels a pending "drop into a roll"
         if (!this.grounded && this.hasAbility('doubleJump') && this.airJumps === 0) {
           this.airJumps = 1;
           this.vy = p.jumpVelocity * 0.9;
@@ -386,7 +449,8 @@ export class Game {
           this.airJumps = 0;
           this.vy = p.jumpVelocity * mult;
           this.grounded = false;
-          this.rolling = false;
+          this.rolling = false; // jumping cancels the roll (back to full height)
+          this.rollT = 0;
           this.stats.jumps++;
           this.runner.play('jump');
           this.audio.play('jump');
@@ -401,6 +465,18 @@ export class Game {
         this.useSkateboard();
         break;
     }
+  }
+
+  /**
+   * Keep the runner's pose in line with the physics state, every frame.
+   * (The pose used to be switched only by events; a roll that ended in the air - e.g. after rolling
+   * off a bus roof - never switched back, so the roll pose stayed until the next swipe.)
+   */
+  private syncAnim(force = false) {
+    const cur = this.runner.current;
+    if (!force && (cur === 'stumble' || cur === 'caught')) return;
+    const want = this.rolling ? 'roll' : this.grounded && this.flight === 'none' ? 'run' : 'jump';
+    if (cur !== want) this.runner.play(want);
   }
 
   private startRoll() {
@@ -420,6 +496,8 @@ export class Game {
       this.chaser.speedFactor = this.runner.speedFactor;
       this.runner.update(dt);
       this.chaser.update(dt);
+      // officers: animate only when on screen (they're usually far behind and hidden)
+      for (const o of this.officers) if (o.c.root.visible) { o.c.speedFactor = this.runner.speedFactor; o.c.update(dt); }
     }
     this.placeActors(dt);
     this.renderer.render(this.scene, this.camera);
@@ -467,11 +545,13 @@ export class Game {
         const slow = this.vy < 0 && this.hasAbility('slowFall') ? av.slowFall : 1;
         this.vy -= p.gravity * (this.flight === 'down' ? 0.6 : 1) * slow * dt;
         this.y += this.vy * dt;
-        if (this.y <= ground && ground - this.y <= p.stepUp + Math.abs(this.vy * dt)) {
-          this.y = ground; this.vy = 0; this.grounded = true; this.airJumps = 0;
+        // land on the ground/roof below; the y <= 0 check is a safety net for when the runner is inside
+        // an obstacle (passing through a bus while invulnerable), so he can never fall through the world
+        const landOn = this.y <= ground && ground - this.y <= p.stepUp + Math.abs(this.vy * dt) ? ground : this.y <= 0 ? 0 : null;
+        if (landOn !== null) {
+          this.y = landOn; this.vy = 0; this.grounded = true; this.airJumps = 0;
           if (this.flight === 'down') this.flight = 'none';
           if (this.dropRoll) { this.dropRoll = false; this.startRoll(); }
-          else if (this.runner.current === 'jump') this.runner.play('run');
         }
       }
     }
@@ -482,8 +562,9 @@ export class Game {
     }
     if (this.rolling) {
       this.rollT -= dt;
-      if (this.rollT <= 0) { this.rolling = false; if (this.grounded) this.runner.play('run'); }
+      if (this.rollT <= 0) { this.rolling = false; this.rollT = 0; }
     }
+    this.syncAnim();
     if (this.grounded && this.y > 2) this.stats.busRoofMeters += moved;
 
     // collisions (none while flying or invulnerable)
@@ -543,13 +624,21 @@ export class Game {
       }
     }
 
-    // chaser
+    // police: one more officer every joinEverySeconds of this run
+    const pol = c.police;
+    const due = Math.min(pol.max, Math.floor(this.runTime / pol.joinEverySeconds));
+    if (this.officersWanted < due) this.addOfficer();
+    if (this.policeShowT > 0) this.policeShowT -= dt;
+
+    // chaser (+ officers)
+    const ch = this.chase();
     if (this.stumbleTimer > 0) this.stumbleTimer -= dt;
     let target = c.chaser.farDistance;
     if (this.runTime < c.chaser.startStayTime && this.headstartLeft <= 0) target = c.chaser.startDistance;
-    else if (this.stumbleTimer > 0) target = c.chaser.stumbleDistance;
+    else if (this.stumbleTimer > 0) target = ch.stumbleDistance;
+    else if (this.policeShowT > 0 && this.headstartLeft <= 0) target = pol.showDistance; // show the new officer
     const cd = target - this.chaserDist;
-    this.chaserDist += Math.sign(cd) * Math.min(Math.abs(cd), c.chaser.moveSpeed * dt * (cd < 0 ? 3 : 1) * (this.headstartLeft > 0 ? 4 : 1));
+    this.chaserDist += Math.sign(cd) * Math.min(Math.abs(cd), ch.moveSpeed * dt * (cd < 0 ? 3 : 1) * (this.headstartLeft > 0 ? 4 : 1));
 
     this.score += moved * c.score.pointsPerMeter * this.multiplier;
     this.track.update(dt, this.playerD, this.speed, this.playerD);
@@ -569,9 +658,9 @@ export class Game {
     this.stats.stumbles++;
     this.audio.play('stumble');
     if (this.stumbleTimer > 0) { this.crash(null); return; }
-    this.stumbleTimer = this.cfg.chaser.stumbleWindow;
+    this.stumbleTimer = this.chase().stumbleWindow;
     this.runner.play('stumble');
-    setTimeout(() => { if (this.state === 'running' && this.runner.current === 'stumble') this.runner.play(this.grounded ? 'run' : 'jump'); }, 450);
+    setTimeout(() => { if (this.state === 'running' && this.runner.current === 'stumble') this.syncAnim(true); }, 450);
   }
 
   private crash(o: Obstacle | null) {
@@ -595,6 +684,7 @@ export class Game {
     this.events.onPowerups([]);
     this.runner.play('caught');
     this.chaser.play('caught');
+    for (const o of this.officers) o.c.play('caught');
     this.audio.stopMusic();
   }
 
@@ -645,6 +735,15 @@ export class Game {
     this.chaser.root.position.set(this.chaserX, 0, this.chaserDist);
     this.chaserShadow.position.set(this.chaserX, 0.02, this.chaserDist);
     this.chaser.root.visible = this.chaserShadow.visible = this.chaserDist < cam.distance + 2;
+    const form = this.cfg.police.formation;
+    this.officers.forEach((o, i) => {
+      const [ox, oz] = form[i % form.length];
+      const z = this.chaserDist + oz + Math.floor(i / form.length) * 1.2;
+      const x = Math.max(-this.cfg.lanes.width * 1.3, Math.min(this.cfg.lanes.width * 1.3, this.chaserX + ox));
+      o.c.root.position.set(x, 0, z);
+      o.shadow.position.set(x, 0.02, z);
+      o.c.root.visible = o.shadow.visible = z < cam.distance + 2 && this.state !== 'menu';
+    });
 
     if (this.showcase && this.state === 'menu') {
       this.chaser.root.visible = this.chaserShadow.visible = false;

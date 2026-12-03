@@ -27,6 +27,38 @@ export function hebrewText(ctx: CanvasRenderingContext2D, text: string, x: numbe
   ctx.restore();
 }
 
+/** Hebrew text shrunk to fit a box; long names wrap to two lines. */
+export function fitHebrew(ctx: CanvasRenderingContext2D, text: string, cx: number, cy: number, maxW: number, maxH: number, color: string) {
+  ctx.save();
+  ctx.direction = 'rtl';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillStyle = color;
+  const fits = (lines: string[], size: number) => {
+    ctx.font = `bold ${size}px ${FONT}`;
+    return lines.every((l) => ctx.measureText(l).width <= maxW) && lines.length * size * 1.12 <= maxH;
+  };
+  let lines = [text];
+  let size = 96;
+  while (size > 44 && !fits(lines, size)) size -= 2;
+  if (!fits(lines, size)) {
+    // split at the space closest to the middle
+    const words = text.split(' ');
+    let best = 1, bestDiff = Infinity;
+    for (let i = 1; i < words.length; i++) {
+      const d = Math.abs(words.slice(0, i).join(' ').length - words.slice(i).join(' ').length);
+      if (d < bestDiff) { bestDiff = d; best = i; }
+    }
+    if (words.length > 1) lines = [words.slice(0, best).join(' '), words.slice(best).join(' ')];
+    size = 80;
+    while (size > 18 && !fits(lines, size)) size -= 2;
+  }
+  ctx.font = `bold ${size}px ${FONT}`;
+  const lh = size * 1.12;
+  lines.forEach((l, i) => ctx.fillText(l, cx, cy + (i - (lines.length - 1) / 2) * lh, maxW));
+  ctx.restore();
+}
+
 const lambert = (color: string | number, extra: THREE.MeshLambertMaterialParameters = {}) => new THREE.MeshLambertMaterial({ color, ...extra });
 
 export class MeshFactory {
@@ -116,6 +148,11 @@ export class MeshFactory {
     const book = new THREE.Mesh(new THREE.BoxGeometry(1.3, 0.75, 0.06), [woodDark, woodDark, woodDark, woodDark, lambert('#ffffff', { map: bookTex }), woodDark]);
     book.position.set(0, gap + 0.55, 0.12);
     book.rotation.x = -0.28;
+    // name plate (a rabbi's name) on the front of the shtender, above the book
+    const plaque = new THREE.Mesh(new THREE.PlaneGeometry(hw * 1.96, 0.8), this.nameMaterial(cfg.obstacles.shtenderDefaultName));
+    plaque.name = 'plaque';
+    plaque.position.set(0, 0.42, 0.075); // on the slanted board's front, upper part
+    slant.add(plaque);
     this.highTemplate.add(slant, ledge, book);
     for (const x of [-hw + 0.08, hw - 0.08]) {
       const leg = new THREE.Mesh(new THREE.BoxGeometry(0.14, top - 0.3, 0.14), woodDark);
@@ -168,7 +205,37 @@ export class MeshFactory {
   }
   ramp() { return this.fromPool('ramp', () => this.rampTemplate.clone()); }
   low() { return this.fromPool('low', () => this.lowTemplate.clone()); }
-  high() { return this.fromPool('high', () => this.highTemplate.clone()); }
+  /** Shtender with a name on its plate. */
+  high(name?: string) {
+    const obj = this.fromPool('high', () => this.highTemplate.clone());
+    const plaque = obj.getObjectByName('plaque') as THREE.Mesh | undefined;
+    if (plaque) plaque.material = this.nameMaterial(name || this.cfg.obstacles.shtenderDefaultName);
+    return obj;
+  }
+
+  private nameMats = new Map<string, THREE.MeshBasicMaterial>();
+
+  /** Name plate texture (cached; old ones are freed so GPU memory stays small). Always Hebrew, right-to-left. */
+  private nameMaterial(name: string): THREE.MeshBasicMaterial {
+    let m = this.nameMats.get(name);
+    if (m) { this.nameMats.delete(name); this.nameMats.set(name, m); return m; } // mark as recently used
+    const tex = canvasTexture(512, 192, (ctx) => {
+      ctx.fillStyle = '#f6ecd0'; ctx.fillRect(0, 0, 512, 192);
+      ctx.strokeStyle = '#7a4a24'; ctx.lineWidth = 10; ctx.strokeRect(5, 5, 502, 182);
+      ctx.strokeStyle = '#c9a030'; ctx.lineWidth = 3; ctx.strokeRect(14, 14, 484, 164);
+      fitHebrew(ctx, name, 256, 96, 476, 168, '#2a1608');
+    });
+    m = new THREE.MeshBasicMaterial({ map: tex });
+    this.nameMats.set(name, m);
+    if (this.nameMats.size > 40) {
+      // free the least recently used plate (far behind / not on screen any more)
+      const [oldName, old] = this.nameMats.entries().next().value as [string, THREE.MeshBasicMaterial];
+      this.nameMats.delete(oldName);
+      old.map?.dispose();
+      old.dispose();
+    }
+    return m;
+  }
 
   /** Skateboard ("פרוטקציה") — used both as a pickup and under the player's feet. */
   skateboard(look?: { deck: string; deck2: string; text: string; wheels: string }): THREE.Group {

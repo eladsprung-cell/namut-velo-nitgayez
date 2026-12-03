@@ -1,5 +1,5 @@
 {
-  "title": "Namut VeLo Nitgayez",
+  "title": "נמות ולא נתגייז",
   "play": "Play",
   "highScore": "Best",
   "score": "Score",
@@ -265,5 +265,6 @@
   "rewards": "Rewards",
   "next": "Next",
   "holidayTitle": "Chag Sameach!",
-  "holidayBody": "The game is closed on the holiday. See you after the holiday!"
+  "holidayBody": "The game is closed on the holiday. See you after the holiday!",
+  "policeJoined": "A police officer joined!"
 }

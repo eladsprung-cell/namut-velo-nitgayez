@@ -1,5 +1,5 @@
 // First-launch language picker (shown before the rest of the UI is built).
-import { LANGS, deviceLang, type Lang } from '../core/config';
+import { APP_NAME_HTML, LANGS, deviceLang, type Lang } from '../core/config';
 
 const LABELS: Record<Lang, { name: string; title: string }> = {
   he: { name: 'עברית', title: 'בחר שפה' },
@@ -15,6 +15,7 @@ export function pickLanguage(root: HTMLElement): Promise<Lang> {
   el.innerHTML = `
     <div class="panel lang-panel">
       <div class="lang-logo">🏃‍♂️</div>
+      <h1 class="lang-title">${APP_NAME_HTML}</h1>
       <h2 dir="rtl">${LABELS.he.title}</h2>
       <h2 dir="ltr">${LABELS.en.title}</h2>
       ${order.map((l) => `<button class="btn big" data-lang="${l}" dir="${l === 'he' ? 'rtl' : 'ltr'}">${LABELS[l].name}</button>`).join('')}

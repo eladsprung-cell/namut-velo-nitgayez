@@ -42,6 +42,8 @@ export class Track {
   /** daily word: the letter to place next (null = none) and the distance from which it may appear */
   letter: string | null = null;
   letterAt = Infinity;
+  /** rabbi names for the shtenders */
+  names: { next(): string } | null = null;
   private cursor = 0;
   private pendingMoving: { lane: number; at: number } | null = null;
   private coinMesh: THREE.InstancedMesh;
@@ -336,7 +338,7 @@ export class Track {
     this.addObstacle({
       kind, lane, x: this.laneX(lane), d0: d - depth / 2, d1: d + depth / 2, halfW: this.cfg.lanes.width * 0.45,
       y0: kind === 'low' ? 0 : o.highBarrierGap, y1: kind === 'low' ? o.lowBarrierHeight : o.highBarrierTop,
-      moving: false, speed: 0, objs: [kind === 'low' ? this.meshes.low() : this.meshes.high()], offsets: [depth / 2],
+      moving: false, speed: 0, objs: [kind === 'low' ? this.meshes.low() : this.meshes.high(this.names?.next())], offsets: [depth / 2],
     });
   }
 

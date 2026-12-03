@@ -169,3 +169,15 @@ h2 { margin: 0; font-size: 28px; }
 .shabbat h1 { margin: 0; color: var(--gold); }
 .sb-body { font-size: 20px; max-width: 320px; }
 .pause-info { display: flex; flex-direction: column; gap: 8px; }
+
+/* app name (always Hebrew) */
+#splash { position: fixed; inset: 0; z-index: 50; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 18px; background: linear-gradient(#1d2b53, #0b1020); color: #fff; font-family: var(--font); }
+.splash-name { font-size: 38px; font-weight: bold; text-shadow: 0 3px 0 rgba(0,0,0,.4); unicode-bidi: isolate; direction: rtl; }
+.splash-dots { display: flex; gap: 8px; }
+.splash-dots i { width: 10px; height: 10px; border-radius: 50%; background: var(--gold); animation: splashDot 1s infinite ease-in-out; }
+.splash-dots i:nth-child(2) { animation-delay: .15s; }
+.splash-dots i:nth-child(3) { animation-delay: .3s; }
+@keyframes splashDot { 0%, 100% { opacity: .3; transform: translateY(0); } 50% { opacity: 1; transform: translateY(-6px); } }
+.lang-title { margin: 0; font-size: 30px; }
+.st-about { display: flex; flex-direction: column; gap: 2px; }
+.menu-title h1, .lang-title, .st-about bdi { unicode-bidi: isolate; }

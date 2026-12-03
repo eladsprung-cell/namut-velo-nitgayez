@@ -1,5 +1,5 @@
 import { App as CapApp } from '@capacitor/app';
-import { L, loadConfigs, setLang, t } from './core/config';
+import { APP_NAME, L, loadConfigs, setLang, t } from './core/config';
 import { pickLanguage } from './ui/LanguagePicker';
 import { Input } from './core/Input';
 import { AudioManager } from './core/Audio';
@@ -19,12 +19,14 @@ import { Calendar } from './core/Calendar';
 import { Progress } from './core/Progress';
 import { Leaderboard } from './core/Leaderboard';
 import { MetaUI } from './ui/MetaUI';
+import { NamePicker, loadNames } from './core/Names';
 
 async function boot() {
   const [cfg, appCfg, cloudCfg] = await Promise.all([
     loadConfigs(), Updates.loadConfig(),
     fetch(assetUrl('config/cloud.json')).then((r) => r.json() as Promise<CloudConfig>),
   ]);
+  document.getElementById('splash')?.remove();
   const save = new SaveManager(cfg.game);
   // Language: chosen once on first launch, changeable in settings (which reloads the page).
   if (!save.data.settings.language) {
@@ -33,7 +35,7 @@ async function boot() {
     save.save(false);
   }
   setLang(save.data.settings.language);
-  document.title = t('title');
+  document.title = APP_NAME;
   const audio = new AudioManager(cfg.audio);
   audio.sfxOn = save.data.settings.sfx;
   audio.musicOn = save.data.settings.music;
@@ -187,6 +189,8 @@ async function boot() {
   };
   const account = new AccountUI(ui, cloud, cloudCfg, audio, () => updUI.openSettings());
 
+  const rabbis = await loadNames(cfg.game.obstacles.shtenderNamesFile);
+  game.setNames(new NamePicker(rabbis, cfg.game.obstacles.shtenderDefaultName));
   const map = cfg.maps.find((m) => m.id === save.data.selectedMap) ?? cfg.maps[0];
   await game.setup(map, save.data.selectedRunner);
   shop = new ShopUI(ui, cfg, eco, save, game, audio, () => { ui.show('menu'); ui.refreshMenu(); });

@@ -48,7 +48,7 @@ export class Character {
     this.pivot.position.y = PIVOT_H;
   }
 
-  static async create(def: CharacterDef, kind: 'runner' | 'chaser', clipAliases: Record<string, string[]>): Promise<Character> {
+  static async create(def: CharacterDef, kind: 'runner' | 'chaser' | 'police', clipAliases: Record<string, string[]>): Promise<Character> {
     const c = new Character();
     const gltf = await loadGltf('characters/' + def.model);
     let model: THREE.Object3D;
@@ -62,7 +62,7 @@ export class Character {
       }
       if (gltf.animations.length && !c.actions.size) console.warn(`[${def.id}] no animation clip names matched`, gltf.animations.map((a) => a.name));
     } else {
-      const built = kind === 'runner' ? buildStudent(def.placeholder) : buildStaff(def.placeholder);
+      const built = kind === 'runner' ? buildStudent(def.placeholder) : kind === 'police' ? buildPolice(def.placeholder) : buildStaff(def.placeholder);
       model = built.group;
       c.parts = built.parts;
     }
@@ -75,6 +75,9 @@ export class Character {
   }
 
   get isPlaceholder() { return !this.mixer; }
+
+  /** Start downloading a model early (e.g. police skins) so it's ready when needed. */
+  static preload(def: CharacterDef) { loadGltf('characters/' + def.model); }
 
   play(name: AnimName) {
     if (this.anim === name && name !== 'stumble' && name !== 'roll' && name !== 'jump') return;
@@ -233,5 +236,18 @@ function buildStaff(c: Record<string, string>) {
   const beard = box(0.28, 0.22, 0.12, c.beard, 1.66); beard.position.z = -0.1;
   const glasses = box(0.3, 0.05, 0.02, '#111111', 1.8); glasses.position.z = -0.17;
   b.body.add(hat, brim, beard, glasses);
+  return { group: b.group, parts: b };
+}
+
+function buildPolice(c: Record<string, string>) {
+  const b = buildBase(c, c.uniform);
+  const shirt = box(0.2, 0.5, 0.02, c.shirt, 1.3); shirt.position.z = -0.15; b.body.add(shirt);
+  const belt = box(0.54, 0.08, 0.3, '#111111', 0.93); b.body.add(belt);
+  const badge = box(0.08, 0.1, 0.02, c.badge, 1.42); badge.position.set(0.13, 1.42, -0.15); b.body.add(badge);
+  const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.17, 0.18, 0.13, 12), mat(c.cap));
+  cap.position.y = 1.93;
+  const visor = box(0.26, 0.03, 0.14, '#111111', 1.88); visor.position.z = -0.18;
+  const capBadge = box(0.07, 0.06, 0.02, c.badge, 1.95); capBadge.position.z = -0.18;
+  b.body.add(cap, visor, capBadge);
   return { group: b.group, parts: b };
 }

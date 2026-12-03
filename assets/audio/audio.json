@@ -8,7 +8,8 @@
     "stumble": "stumble.mp3",
     "crash": "crash.mp3",
     "button": "button.mp3",
-    "powerup": "powerup.mp3"
+    "powerup": "powerup.mp3",
+    "police": "police.mp3"
   },
   "music": {
     "menu": "music_menu.mp3",

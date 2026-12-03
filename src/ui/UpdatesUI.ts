@@ -1,5 +1,5 @@
 // "Available updates" screen, settings screen, and the notification permission prompt.
-import { Lang, LANGS, lang, t } from '../core/config';
+import { APP_NAME_HTML, Lang, LANGS, lang, t } from '../core/config';
 import { SaveManager } from '../core/Save';
 import { Updates, UpdateStatus, isNative } from '../core/Updates';
 import { Push } from '../core/Push';
@@ -172,7 +172,7 @@ export class UpdatesUI {
           <div class="toggle-row"><span>${t('music')}</span><button class="btn small" id="st-music"></button></div>
           <div class="toggle-row"><span>${t('notifications')}</span><button class="btn small" id="st-notif"></button></div>
           <button class="btn" id="st-updates" style="position:relative">${t('updates')}<span class="badge" id="st-badge" hidden>!</span></button>
-          <div class="muted" id="st-version"></div>
+          <div class="st-about"><b>${APP_NAME_HTML}</b><div class="muted" id="st-version"></div></div>
           <button class="btn gray" id="st-back">${t('back')}</button>
         </div>
       </div>`);

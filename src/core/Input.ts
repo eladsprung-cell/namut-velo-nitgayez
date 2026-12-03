@@ -9,25 +9,28 @@ export class Input {
   private swiped = false;
   private lastTap = 0;
 
+  /** the finger we're tracking (other fingers are ignored) */
+  private pointerId = -1;
+
   constructor(el: HTMLElement, private swipeMin: number, private doubleTapMs: number) {
     el.style.touchAction = 'none';
     el.addEventListener('pointerdown', (e) => {
+      // a new touch always starts fresh, even if the previous one never got its "up" event
+      if (this.active && e.pointerId !== this.pointerId && e.isPrimary === false) return; // ignore a 2nd finger
       this.active = true;
       this.swiped = false;
+      this.pointerId = e.pointerId;
       this.sx = e.clientX;
       this.sy = e.clientY;
     });
     el.addEventListener('pointermove', (e) => {
-      if (!this.active || this.swiped) return;
-      const dx = e.clientX - this.sx;
-      const dy = e.clientY - this.sy;
-      if (Math.max(Math.abs(dx), Math.abs(dy)) < this.swipeMin) return;
-      this.swiped = true;
-      if (Math.abs(dx) > Math.abs(dy)) this.emit(dx > 0 ? 'right' : 'left');
-      else this.emit(dy > 0 ? 'down' : 'up');
+      if (!this.active || this.swiped || e.pointerId !== this.pointerId) return;
+      this.trySwipe(e.clientX, e.clientY);
     });
-    const end = () => {
-      if (!this.active) return;
+    el.addEventListener('pointerup', (e) => {
+      if (!this.active || e.pointerId !== this.pointerId) return;
+      // a very fast flick may deliver no move events at all: detect the swipe from the end point
+      if (!this.swiped) this.trySwipe(e.clientX, e.clientY);
       this.active = false;
       if (this.swiped) return;
       const now = performance.now();
@@ -35,9 +38,12 @@ export class Input {
         this.lastTap = 0;
         this.emit('doubleTap');
       } else this.lastTap = now;
-    };
-    el.addEventListener('pointerup', end);
-    el.addEventListener('pointercancel', () => (this.active = false));
+    });
+    // touch interrupted (system gesture, notification shade...): forget it, never a tap
+    const cancel = (e: PointerEvent) => { if (e.pointerId === this.pointerId) this.active = false; };
+    el.addEventListener('pointercancel', cancel);
+    el.addEventListener('lostpointercapture', cancel);
+    window.addEventListener('blur', () => { this.active = false; });
 
     window.addEventListener('keydown', (e) => {
       const tag = (e.target as HTMLElement)?.tagName;
@@ -49,6 +55,15 @@ export class Input {
       const a = map[e.code];
       if (a) { e.preventDefault(); this.emit(a); }
     });
+  }
+
+  private trySwipe(x: number, y: number) {
+    const dx = x - this.sx;
+    const dy = y - this.sy;
+    if (Math.max(Math.abs(dx), Math.abs(dy)) < this.swipeMin) return;
+    this.swiped = true;
+    if (Math.abs(dx) > Math.abs(dy)) this.emit(dx > 0 ? 'right' : 'left');
+    else this.emit(dy > 0 ? 'down' : 'up');
   }
 
   on(fn: (a: InputAction) => void) { this.listeners.push(fn); }

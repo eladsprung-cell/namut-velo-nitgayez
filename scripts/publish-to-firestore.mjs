@@ -49,15 +49,17 @@ if (env('NOTIFY', 'true') === 'true') {
   // English devices are subscribed to "<topic>_en"; everyone else (Hebrew, and older app
   // versions that only know the base topic) gets the Hebrew message.
   const base = app.updatesTopic;
+  // the game's name is always Hebrew, also in the English notification
+  const APP_NAME = '\u2067נמות ולא נתגייז\u2069'; // wrapped in RTL isolate marks so it renders correctly in English text
   const common = {
     data: { type: 'update', screen: 'updates', build: String(info.build) },
     android: { priority: 'high', notification: { tag: 'update' } },
   };
   const messages = [
     { condition: `'${base}' in topics && !('${base}_en' in topics)`,
-      notification: { title: 'יש עדכון חדש! 🎉', body: `גרסה ${info.versionName} — לחצו לעדכון` } },
+      notification: { title: `${APP_NAME} – יש עדכון חדש! 🎉`, body: `גרסה ${info.versionName} — לחצו לעדכון` } },
     { topic: `${base}_en`,
-      notification: { title: 'A new update is out! 🎉', body: `Version ${info.versionName} — tap to update` } },
+      notification: { title: `${APP_NAME}: a new update is out! 🎉`, body: `Version ${info.versionName} — tap to update` } },
   ];
   for (const m of messages) {
     const id = await getMessaging().send({ ...m, ...common });

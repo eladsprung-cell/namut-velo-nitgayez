@@ -1,5 +1,5 @@
 {
-  "_doc": "Put .glb files in runners/ and chasers/. 'model' is relative to assets/characters/. If the file is missing, a placeholder is used. rotationY is in degrees (most .glb files face +Z; the game needs them facing away from the camera, so 180 is the usual value). See docs/CHARACTERS.md price = cost in הגעת לתפילה; keyPrice (optional) = cost in keys instead.",
+  "_doc": "Put .glb files in runners/ and chasers/. 'model' is relative to assets/characters/. If the file is missing, a placeholder is used. rotationY is in degrees (most .glb files face +Z; the game needs them facing away from the camera, so 180 is the usual value). See docs/CHARACTERS.md price = cost in הגעת לתפילה; keyPrice (optional) = cost in keys instead. police/: skins for the police officers who join the chase (one is picked at random for each officer). Add as many as you like.",
   "animationClips": {
     "run": [
       "run",
@@ -132,6 +132,65 @@
         "suit": "#1a1a1a",
         "hat": "#0d0d0d",
         "beard": "#3a2a1a"
+      }
+    }
+  ],
+  "police": [
+    {
+      "id": "police_1",
+      "name": {
+        "he": "שוטר",
+        "en": "Police officer"
+      },
+      "model": "police/police_1.glb",
+      "scale": 1.05,
+      "rotationY": 180,
+      "price": 0,
+      "placeholder": {
+        "uniform": "#1f3a68",
+        "shirt": "#7fa7d9",
+        "pants": "#16294a",
+        "skin": "#d8a982",
+        "cap": "#0f1f3a",
+        "badge": "#e8c252"
+      }
+    },
+    {
+      "id": "police_2",
+      "name": {
+        "he": "שוטרת",
+        "en": "Police officer"
+      },
+      "model": "police/police_2.glb",
+      "scale": 1.0,
+      "rotationY": 180,
+      "price": 0,
+      "placeholder": {
+        "uniform": "#24457a",
+        "shirt": "#8db4e2",
+        "pants": "#1a2f52",
+        "skin": "#c89670",
+        "cap": "#0f1f3a",
+        "badge": "#e8c252"
+      }
+    },
+    {
+      "id": "police_3",
+      "name": {
+        "he": "שוטר סיור",
+        "en": "Patrol officer"
+      },
+      "model": "police/police_3.glb",
+      "scale": 1.08,
+      "rotationY": 180,
+      "price": 0,
+      "placeholder": {
+        "uniform": "#1b3159",
+        "shirt": "#6f97c9",
+        "pants": "#121f38",
+        "skin": "#f0c8a0",
+        "cap": "#0a1426",
+        "badge": "#e8c252"
       }
     }
   ]

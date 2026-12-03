@@ -47,7 +47,9 @@
       "360",
       "377"
     ],
-    "busDestination": "ירושלים אפרת"
+    "busDestination": "ירושלים אפרת",
+    "shtenderNamesFile": "data/rabbis.txt",
+    "shtenderDefaultName": "ראש הישיבה"
   },
   "spawn": {
     "aheadDistance": 140,
@@ -159,5 +161,41 @@
     "oddsPerRow": 0.02,
     "minMetersBetween": 350,
     "superShare": 0.15
+  },
+  "police": {
+    "_doc": "Police officers join the chase during a run: one more every joinEverySeconds of running (600 = 10 min), up to max. The timer starts over every run. Each officer multiplies the chase settings below (2 officers = multiplier squared): stumbleWindowMultiplier < 1 = less time to recover before a 2nd stumble catches you; stumbleDistanceMultiplier < 1 = chasers come closer after a stumble; chaseSpeedMultiplier > 1 = chasers close in faster. minStumbleWindow / minStumbleDistance = limits. When an officer joins, the chasers come into view for showOnJoinSeconds at showDistance. formation = [sideways offset, extra distance behind] for officer 1, 2, 3...",
+    "joinEverySeconds": 600,
+    "max": 3,
+    "perOfficer": {
+      "stumbleWindowMultiplier": 0.8,
+      "stumbleDistanceMultiplier": 0.88,
+      "chaseSpeedMultiplier": 1.2
+    },
+    "minStumbleWindow": 1.5,
+    "minStumbleDistance": 1.4,
+    "showOnJoinSeconds": 3,
+    "showDistance": 2.6,
+    "formation": [
+      [
+        -1.35,
+        0.25
+      ],
+      [
+        1.35,
+        0.25
+      ],
+      [
+        -2.4,
+        0.7
+      ],
+      [
+        2.4,
+        0.7
+      ],
+      [
+        0,
+        1.0
+      ]
+    ]
   }
 }
