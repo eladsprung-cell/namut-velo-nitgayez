@@ -19,6 +19,8 @@ export interface LatestVersion {
   notes: { he: string; en: string };
   apkUrl: string;
   bundleUrl: string;
+  /** SHA-256 of the bundle zip (the live updater requires it) */
+  bundleChecksum: string;
   required: boolean;
 }
 
@@ -95,7 +97,7 @@ export class Updates {
     }
     const l = this.status.latest;
     this.status.available = !!l && l.build > this.status.current.build;
-    this.status.method = l && l.nativeVersion > this.installedNative ? 'apk' : 'live';
+    this.status.method = l && (l.nativeVersion > this.installedNative || !l.bundleChecksum) ? 'apk' : 'live';
     let pending: number | null = null;
     try { pending = Number(localStorage.getItem(PENDING_KEY)) || null; } catch { /* ignore */ }
     this.status.pendingRestart = !!l && pending === l.build && this.status.method === 'live';
@@ -110,7 +112,7 @@ export class Updates {
     const l = this.status.latest!;
     const sub = await CapacitorUpdater.addListener('download', (e) => onProgress(e.percent));
     try {
-      const bundle = await CapacitorUpdater.download({ url: l.bundleUrl, version: String(l.build) });
+      const bundle = await CapacitorUpdater.download({ url: l.bundleUrl, version: String(l.build), checksum: l.bundleChecksum });
       await CapacitorUpdater.next({ id: bundle.id });
       this.liveBundleId = bundle.id;
       try { localStorage.setItem(PENDING_KEY, String(l.build)); } catch { /* ignore */ }
@@ -154,6 +156,7 @@ function parseDoc(doc: any): LatestVersion | null {
     notes: { he: s('notesHe'), en: s('notesEn') },
     apkUrl: s('apkUrl'),
     bundleUrl: s('bundleUrl'),
+    bundleChecksum: s('bundleChecksum'),
     required: !!f.required?.booleanValue,
   };
 }

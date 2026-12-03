@@ -103,7 +103,11 @@ export class UpdatesUI {
   private fail(e: unknown) {
     console.error(e);
     const err = this.s.querySelector('#u-err');
-    if (err) err.textContent = t('updateFailed');
+    if (err) {
+      // short technical reason under the message, so a screenshot tells us what went wrong
+      const why = String((e as { message?: string })?.message ?? e).slice(0, 120);
+      err.innerHTML = `${t('updateFailed')}<div class="muted" dir="ltr" style="font-size:11px;margin-top:4px">${why.replace(/[&<>]/g, '')}</div>`;
+    }
     this.setButtons(false);
   }
 

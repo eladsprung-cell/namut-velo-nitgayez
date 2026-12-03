@@ -26,6 +26,7 @@ const info = {
   notesEn: env('NOTES_EN', ''),
   apkUrl: env('APK_URL'),
   bundleUrl: env('BUNDLE_URL'),
+  bundleChecksum: env('BUNDLE_SHA256'),
   required: env('REQUIRED', 'false') === 'true',
   publishedAt: FieldValue.serverTimestamp(),
 };

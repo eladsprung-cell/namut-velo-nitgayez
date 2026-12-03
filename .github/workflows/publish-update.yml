@@ -49,7 +49,10 @@ jobs:
       - name: Build web bundle
         run: npm run build
       - name: Zip live-update bundle
-        run: cd dist && zip -qr ../bundle-${BUILD_NUMBER}.zip .
+        run: |
+          cd dist && zip -qr ../bundle-${BUILD_NUMBER}.zip . && cd ..
+          # the live updater refuses a bundle without its SHA-256 checksum
+          echo "BUNDLE_SHA256=$(sha256sum bundle-${BUILD_NUMBER}.zip | cut -d' ' -f1)" >> $GITHUB_ENV
       - name: Build APK
         run: |
           npx cap sync android
