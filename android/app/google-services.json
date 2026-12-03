@@ -12,7 +12,20 @@
           "package_name": "com.namutvelonitgayez.game"
         }
       },
-      "oauth_client": [],
+      "oauth_client": [
+        {
+          "client_id": "1094542322236-2g0iekibj8091sb5v0tthfkhcjrsr308.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.namutvelonitgayez.game",
+            "certificate_hash": "9a662a805f6d940f4bad34014011f98366286e2e"
+          }
+        },
+        {
+          "client_id": "1094542322236-7uso4f8dt7ep2n861dgl5qt2cv1f0106.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
       "api_key": [
         {
           "current_key": "AIzaSyD9Law5XhSG8FJ-KmZ4JtXLV4HcP4h97XE"
@@ -20,7 +33,12 @@
       ],
       "services": {
         "appinvite_service": {
-          "other_platform_oauth_client": []
+          "other_platform_oauth_client": [
+            {
+              "client_id": "1094542322236-7uso4f8dt7ep2n861dgl5qt2cv1f0106.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
         }
       }
     }
