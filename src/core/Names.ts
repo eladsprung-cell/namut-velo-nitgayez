@@ -1,5 +1,6 @@
 // Rabbi names shown on the shtender obstacles (assets/data/rabbis.txt).
 // The file is forgiving: one name per line, or names separated by commas/semicolons/tabs, a JSON array,
+// a title line at the top (a first line followed by a blank line, e.g. "רשימת מורים לסטנדרים"),
 // numbering ("1. ", "2) "), bullets ("- ", "* ", "• "), quotes, blank lines, "#" comments, Windows line
 // endings and a UTF-8 BOM are all accepted. Duplicates are removed.
 import { assetUrl } from './config';
@@ -15,7 +16,10 @@ export function parseNames(raw: string): string[] {
     } catch { /* not JSON: treat as text */ }
   }
   if (!items) {
-    const lines = text.split(/\r\n|\r|\n/).filter((l) => l.trim() && !l.trim().startsWith('#'));
+    let all = text.split(/\r\n|\r|\n/).filter((l) => !l.trim().startsWith('#'));
+    // a title: a first line like "רשימת מורים..." / "שמות..." / "List of..." / ending with ":", then a blank line
+    if (all.length >= 3 && !all[1].trim() && /רשימ|שמות|list|names|:\s*$/i.test(all[0])) all = all.slice(1);
+    const lines = all.filter((l) => l.trim());
     // several lines: one name per line (a comma inside a line stays part of the name);
     // a single line: names separated by commas / semicolons / tabs
     items = lines.length === 1 ? lines[0].split(/[,;\t]+/) : lines;
