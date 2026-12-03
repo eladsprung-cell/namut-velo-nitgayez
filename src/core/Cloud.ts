@@ -33,14 +33,15 @@ export interface AccountInfo {
   email: string;
   uid: string;
 }
-export type SyncState = 'off' | 'syncing' | 'synced' | 'offline' | 'error';
+export type SyncState = 'off' | 'local' | 'syncing' | 'synced' | 'offline' | 'error';
 
 export interface ProgressSummary { highScore: number; currency: number; keys: number; totalRuns: number }
 /** Asked when a guest signs in to an account that already has progress. true = keep the account's. */
 export type ConflictResolver = (device: ProgressSummary, account: ProgressSummary) => Promise<boolean>;
 
 export class CloudError extends Error {
-  constructor(readonly code: string) { super(code); }
+  /** detail = short technical reason, shown in small text under the message */
+  constructor(readonly code: string, readonly detail = '') { super(code); }
 }
 
 type FB = {
@@ -76,25 +77,44 @@ export class Cloud {
     return this.ready;
   }
 
+  private started = false;
+
   private async start() {
-    const [app, auth, fs] = await Promise.all([import('firebase/app'), import('firebase/auth'), import('firebase/firestore')]);
-    this.fb = { auth, fs };
-    const fbApp = app.getApps()[0] ?? app.initializeApp(this.cfg.firebase);
-    this.auth = auth.initializeAuth(fbApp, {
-      persistence: [auth.indexedDBLocalPersistence, auth.browserLocalPersistence],
-      popupRedirectResolver: isNative() ? undefined : auth.browserPopupRedirectResolver,
-    });
-    this.db = fs.getFirestore(fbApp);
-    // Dev only: http://localhost:5173/?emu  -> use the local Firebase emulators (npm run emulators)
-    if (import.meta.env.DEV && new URLSearchParams(location.search).has('emu')) {
-      auth.connectAuthEmulator(this.auth, 'http://127.0.0.1:9099', { disableWarnings: true });
-      fs.connectFirestoreEmulator(this.db, '127.0.0.1', 8080);
+    if (!this.auth) {
+      // Firebase itself is set up only once (initializeAuth throws if called twice), even if a later step failed
+      const [app, auth, fs] = await Promise.all([import('firebase/app'), import('firebase/auth'), import('firebase/firestore')]);
+      this.fb = { auth, fs };
+      const fbApp = app.getApps()[0] ?? app.initializeApp(this.cfg.firebase);
+      this.auth = auth.initializeAuth(fbApp, {
+        persistence: [auth.indexedDBLocalPersistence, auth.browserLocalPersistence],
+        popupRedirectResolver: isNative() ? undefined : auth.browserPopupRedirectResolver,
+      });
+      this.db = fs.getFirestore(fbApp);
+      // Dev only: http://localhost:5173/?emu  -> use the local Firebase emulators (npm run emulators)
+      if (import.meta.env.DEV && new URLSearchParams(location.search).has('emu')) {
+        auth.connectAuthEmulator(this.auth, 'http://127.0.0.1:9099', { disableWarnings: true });
+        fs.connectFirestoreEmulator(this.db, '127.0.0.1', 8080);
+      }
     }
     await this.auth.authStateReady();
-    if (!this.auth.currentUser) await auth.signInAnonymously(this.auth);
-    this.save.onChange = () => this.scheduleUpload();
+    if (!this.started) {
+      this.started = true;
+      this.save.onChange = () => this.scheduleUpload();
+      document.addEventListener('visibilitychange', () => { if (document.hidden) this.flush(); });
+    }
+    if (!this.auth.currentUser) {
+      try {
+        await this.fb.auth.signInAnonymously(this.auth);
+      } catch (e) {
+        // guest accounts turned off in Firebase (or offline): play locally; Google / email sign-in still work
+        console.warn('guest sign-in failed', e);
+        this.setSync(isOffline(e) ? 'offline' : 'local');
+        this.onChange();
+        if (isOffline(e)) throw e; // retry later
+        return;
+      }
+    }
     await this.syncOnStart();
-    document.addEventListener('visibilitychange', () => { if (document.hidden) this.flush(); });
     this.onChange();
   }
 
@@ -111,11 +131,15 @@ export class Cloud {
 
   // ------------------------------------------------------------------ sign in
   async signInWithGoogle() {
-    await this.requireReady();
+    await this.requireAuth();
     const { auth } = this.fb;
     if (!isNative()) {
       // dev in a browser: popup flow
       const provider = new auth.GoogleAuthProvider();
+      if (!this.user) {
+        try { await this.switchTo(null, () => auth.signInWithPopup(this.auth, provider)); } catch (e) { throw toCloudError(e); }
+        return;
+      }
       await this.linkOrSwitch(
         () => auth.linkWithPopup(this.user!, provider),
         (e) => auth.GoogleAuthProvider.credentialFromError(e as any),
@@ -130,35 +154,42 @@ export class Cloud {
     } catch (e: any) {
       const msg = String(e?.message ?? e);
       if (/cancel/i.test(msg)) throw new CloudError('cancelled');
-      throw new CloudError(/network/i.test(msg) ? 'network' : 'google-failed');
+      throw new CloudError(/network/i.test(msg) ? 'network' : 'google-failed', msg.slice(0, 140));
     }
     if (!idToken) throw new CloudError('google-failed');
     const cred = auth.GoogleAuthProvider.credential(idToken);
+    if (!this.user) { await this.switchTo(cred); return; }
     await this.linkOrSwitch(() => auth.linkWithCredential(this.user!, cred), () => cred);
   }
 
   /** Create a new email account from the current guest. */
   async signUpWithEmail(email: string, password: string) {
-    await this.requireReady();
+    await this.requireAuth();
     const { auth } = this.fb;
     const cred = auth.EmailAuthProvider.credential(email.trim(), password);
     try {
-      await auth.linkWithCredential(this.user!, cred);
+      if (this.user) await auth.linkWithCredential(this.user, cred);
+      else {
+        // no guest account: create the account directly and keep this device's progress in it
+        const u = (await auth.createUserWithEmailAndPassword(this.auth, email.trim(), password)).user;
+        this.save.data.ownerUid = u.uid;
+        this.save.save(false);
+      }
     } catch (e) { throw toCloudError(e); }
-    await this.uploadNow();
+    await this.uploadNow(true).catch(() => {});
     this.onChange();
   }
 
   /** Sign in to an existing email account. */
   async signInWithEmail(email: string, password: string) {
-    await this.requireReady();
+    await this.requireAuth();
     const { auth } = this.fb;
     const cred = auth.EmailAuthProvider.credential(email.trim(), password);
     await this.switchTo(cred);
   }
 
   async resetPassword(email: string) {
-    await this.requireReady();
+    await this.requireAuth();
     try { await this.fb.auth.sendPasswordResetEmail(this.auth, email.trim()); } catch (e) { throw toCloudError(e); }
   }
 
@@ -173,11 +204,16 @@ export class Cloud {
         const { FirebaseAuthentication } = await import('@capacitor-firebase/authentication');
         await FirebaseAuthentication.signOut().catch(() => {});
       }
-      const r = await this.fb.auth.signInAnonymously(this.auth);
-      this.save.replaceProgress(null, r.user.uid);
-      await this.uploadNow(true);
+      await this.startFresh();
     } finally { this.busy = false; }
     this.onProgressReplaced();
+  }
+
+  /** After sign-out / delete: a new guest (or no account if guests are off) with fresh progress. */
+  private async startFresh() {
+    const r = await this.fb.auth.signInAnonymously(this.auth).catch(() => null);
+    this.save.replaceProgress(null, r?.user.uid ?? '');
+    if (r) await this.uploadNow(true).catch(() => {});
   }
 
   /** Delete the account and its cloud progress. The device starts over as a new guest. */
@@ -193,9 +229,7 @@ export class Cloud {
       throw toCloudError(e);
     }
     try {
-      const r = await this.fb.auth.signInAnonymously(this.auth);
-      this.save.replaceProgress(null, r.user.uid);
-      await this.uploadNow(true);
+      await this.startFresh();
     } finally { this.busy = false; }
     this.onProgressReplaced();
   }
@@ -207,9 +241,16 @@ export class Cloud {
   }
 
   // ------------------------------------------------------------------ internals
+  /** Firebase is up and there is a signed-in user (guest or real). */
   private async requireReady() {
+    await this.requireAuth();
+    if (!this.user) throw new CloudError('not-signed-in');
+  }
+
+  /** Firebase is up (a user may or may not be signed in): enough for signing in. */
+  private async requireAuth() {
     await this.init();
-    if (!this.user) throw new CloudError(this.sync === 'offline' ? 'network' : 'not-ready');
+    if (!this.auth) throw new CloudError(this.sync === 'offline' || !navigator.onLine ? 'network' : 'not-ready');
   }
 
   /** Link the credential to the guest; if the account already exists, switch to it. */
@@ -231,7 +272,7 @@ export class Cloud {
   }
 
   /** Sign in to an existing account and decide which progress to keep. */
-  private async switchTo(cred: AuthCredential) {
+  private async switchTo(cred: AuthCredential | null, signIn?: () => Promise<{ user: User }>) {
     const { auth, fs } = this.fb;
     const guestHadProgress = this.save.hasProgress();
     const deviceSummary = summary(this.save.data);
@@ -239,7 +280,7 @@ export class Cloud {
     let reload = false;
     try {
       let user: User;
-      try { user = (await auth.signInWithCredential(this.auth, cred)).user; } catch (e) { throw toCloudError(e); }
+      try { user = (await (signIn ? signIn() : auth.signInWithCredential(this.auth, cred!))).user; } catch (e) { throw toCloudError(e); }
       const snap = await fs.getDoc(this.userDoc(user.uid));
       const cloud = snap.exists() ? (snap.data().data as Partial<SaveData>) : null;
       let keepAccount = true;
@@ -354,8 +395,9 @@ function toCloudError(e: unknown): CloudError {
     'popup-closed-by-user': 'cancelled',
     'cancelled-popup-request': 'cancelled',
     'requires-recent-login': 'recent-login',
+    'account-exists-with-different-credential': 'other-method',
     unavailable: 'network',
   };
   console.warn('cloud error', e);
-  return new CloudError(map[code] ?? 'unknown');
+  return new CloudError(map[code] ?? 'unknown', map[code] ? '' : String((e as any)?.code || (e as any)?.message || e).slice(0, 140));
 }

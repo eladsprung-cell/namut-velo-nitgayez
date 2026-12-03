@@ -313,7 +313,7 @@ export class MetaUI {
       mine.textContent = v.myRank ? `${t('yourRank')}: ${v.myRank} · ${fmt(v.myScore)}` : t('playToRank');
     } catch (e) {
       console.warn(e);
-      list.innerHTML = `<div class="muted">${t('lbOffline')}</div>`;
+      list.innerHTML = `<div class="muted">${t((e as { code?: string })?.code === 'not-signed-in' ? 'lbSignIn' : 'lbOffline')}</div>`;
     } finally {
       this.lbBusy = false;
     }

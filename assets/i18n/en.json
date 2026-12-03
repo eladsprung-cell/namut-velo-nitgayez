@@ -275,5 +275,9 @@
   "weekReward": "Reward",
   "weekEnds": "Ends in",
   "daysHours": "{d} days {h} h",
-  "hoursOnly": "{h} hours"
+  "hoursOnly": "{h} hours",
+  "sync_local": "Not signed in – progress is saved on this device only",
+  "err_not-signed-in": "You need to sign in for this",
+  "err_other-method": "This email is registered with another sign-in method. Try that one",
+  "lbSignIn": "Sign in (Settings → Account) to join the leaderboard"
 }

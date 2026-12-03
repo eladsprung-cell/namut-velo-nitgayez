@@ -168,7 +168,14 @@ export class AccountUI {
     } catch (e) {
       const code = e instanceof CloudError ? e.code : 'unknown';
       err.classList.remove('muted');
+      const detail = e instanceof CloudError ? e.detail : String((e as any)?.message ?? e).slice(0, 140);
       err.textContent = code === 'cancelled' ? '' : t('err_' + code);
+      if (code !== 'cancelled' && detail) {
+        const d = document.createElement('div');
+        d.className = 'muted'; d.dir = 'ltr'; d.style.fontSize = '11px'; d.style.marginTop = '4px';
+        d.textContent = detail;
+        err.appendChild(d);
+      }
     } finally {
       buttons.forEach((b, i) => { b.disabled = was[i]; });
     }
