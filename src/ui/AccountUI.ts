@@ -55,7 +55,7 @@ export class AccountUI {
           <div id="ac-guest" class="ac-col">
             ${p.google ? `<button class="btn ac-google" id="ac-google"><span class="g-logo">G</span> ${t('signInGoogle')}</button>` : ''}
             ${p.email ? `<button class="btn" id="ac-email">✉️ ${t('signInEmail')}</button>` : ''}
-            <button class="btn gray" id="ac-phone" ${p.phone ? '' : 'disabled'}>📱 ${t('signInPhone')}${p.phone ? '' : ` · ${t('phoneSoon')}`}</button>
+            ${p.phone ? `<button class="btn gray" id="ac-phone">📱 ${t('signInPhone')}</button>` : ''}
           </div>
           <div id="ac-user" class="ac-col">
             <button class="btn gray" id="ac-out">${t('signOut')}</button>
