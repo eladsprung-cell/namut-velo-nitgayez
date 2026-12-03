@@ -1,5 +1,5 @@
 {
-  "_doc": "Put sound files in assets/audio/ and list them here. Missing files are silently skipped.",
+  "_doc": "Put sound files in assets/audio/ and list them here. A sound effect without a file uses a built-in generated sound (src/core/Synth.ts), so you only need files for sounds you want to replace. Missing music is skipped.",
   "sfx": {
     "coin": "coin.mp3",
     "jump": "jump.mp3",
