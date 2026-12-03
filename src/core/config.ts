@@ -59,7 +59,7 @@ export interface EventMods { currencyMultiplier?: number; powerupOdds?: number; 
 export interface DayEvent { day: number; id: string; icon: string; name: LocalizedName; desc: LocalizedName; mods: EventMods }
 export interface EventsConfig {
   timezone: string;
-  shabbat: { enabled: boolean; lat: number; lon: number; candleLightingMinutes: number; havdalahMinutes: number; extraBlocked: { from: string; to: string }[] };
+  shabbat: { enabled: boolean; holidays?: boolean; lat: number; lon: number; candleLightingMinutes: number; havdalahMinutes: number; extraBlocked: { from: string; to: string }[] };
   days: DayEvent[];
 }
 export interface LeaderboardConfig { collection: string; topCount: number; cacheSeconds: number; maxPlausibleScore: number; nameMaxLength: number }

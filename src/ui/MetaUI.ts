@@ -321,8 +321,10 @@ export class MetaUI {
   /** Show / refresh the blocked screen. */
   showBlocked(until: number, reason: string) {
     const s = this.screen('shabbat');
-    s.querySelector('#sb-title')!.textContent = reason === 'shabbat' ? t('shabbatTitle') : t('blockedTitle');
-    (s.querySelector('#sb-body') as HTMLElement).hidden = reason !== 'shabbat';
+    s.querySelector('#sb-title')!.textContent = reason === 'shabbat' ? t('shabbatTitle') : reason === 'holiday' ? t('holidayTitle') : t('blockedTitle');
+    const body = s.querySelector('#sb-body') as HTMLElement;
+    body.hidden = reason !== 'shabbat' && reason !== 'holiday';
+    body.textContent = reason === 'holiday' ? t('holidayBody') : t('shabbatBody');
     s.querySelector('#sb-open')!.textContent = t('shabbatOpens').replace('{t}', this.cal.clock(until));
     s.querySelector('#sb-left')!.textContent = duration(until - this.cal.now());
     if (this.ui.current !== 'shabbat') this.ui.show('shabbat');
