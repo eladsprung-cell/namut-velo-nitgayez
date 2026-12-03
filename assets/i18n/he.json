@@ -121,5 +121,7 @@
   "character": "דמות",
   "ok": "אישור",
   "close": "סגור",
-  "upgradeDesc": "כל רמה מוסיפה זמן"
+  "upgradeDesc": "כל רמה מוסיפה זמן",
+  "chooseMap": "בחר מפה",
+  "tapToChange": "החלף"
 }

@@ -73,6 +73,18 @@ async function boot() {
     openUpdates: () => updUI.open('menu'),
     openSettings: () => updUI.openSettings(),
     openShop: () => shop.open(),
+    openMaps: () => ui.showMaps(
+      cfg.maps.map((m) => ({ id: m.id, icon: m.icon, name: m.name.he, desc: m.desc.he })),
+      save.data.selectedMap,
+      (id) => {
+        const m = cfg.maps.find((x) => x.id === id)!;
+        save.data.selectedMap = id;
+        save.save();
+        game.setMap(m);
+        ui.show('menu');
+        ui.refreshMenu(m.name.he);
+      },
+    ),
     revive: () => {
       const cost = eco.reviveCost(game.revivesThisRun);
       if (!eco.spend('keys', cost)) { finishRun(); return; }
@@ -121,6 +133,7 @@ async function boot() {
     if (game.state === 'running') pauseIfRunning();
     else if (game.state === 'paused') { ui.show('hud'); game.resume(); }
     else if (screen === 'shop') { shop['close'](); }
+    else if (screen === 'maps') ui.show('menu');
     else if (screen === 'revive') ui.actions.skipRevive();
     else if (screen === 'updates' || screen === 'settings' || screen === 'notif') {
       if (!(updates.status.available && updates.status.latest?.required)) ui.show(screen === 'notif' ? 'over' : 'menu');

@@ -94,3 +94,6 @@ h2 { margin: 0; font-size: 28px; }
 .prize { font-size: 80px; animation: pop .4s ease-out; }
 @keyframes pop { from { transform: scale(.2); } to { transform: scale(1); } }
 .revive-ring { width: 96px; height: 96px; border-radius: 50%; border: 6px solid var(--gold); display: grid; place-items: center; margin: 0 auto; font-size: 40px; font-weight: bold; }
+
+.map-pill { border: none; color: #fff; font-family: var(--font); cursor: pointer; pointer-events: auto; }
+.map-card { width: 100%; color: #fff; font-family: var(--font); text-align: start; cursor: pointer; }

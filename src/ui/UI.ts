@@ -5,7 +5,7 @@ import { ActiveTimer, RunResult } from '../game/Game';
 import { POWER_ICONS } from '../game/powerups';
 
 export interface UIActions {
-  openUpdates(): void; openSettings(): void; openShop(): void;
+  openUpdates(): void; openSettings(): void; openShop(): void; openMaps(): void;
   revive(): void; skipRevive(): void;
   play(): void; pause(): void; resume(): void; quit(): void;
   useBoard(): void; useHeadstart(): boolean; useScoreBooster(): boolean;
@@ -78,7 +78,7 @@ export class UI {
         <div class="menu-title"><h1>${t('title')}</h1></div>
         <div class="menu-bottom">
           <div class="pill">${t('highScore')}: <span id="m-high">0</span></div>
-          <div class="pill">${t('map')}: <span id="m-map"></span></div>
+          <button class="pill map-pill" id="m-mapbtn">🗺️ ${t('map')}: <span id="m-map"></span> <span class="muted">▾</span></button>
           <div class="menu-row">
             <button class="btn shop-btn" id="m-shop">🛒 ${t('shop')}</button>
             <button class="btn big" id="m-play">${t('play')}</button>
@@ -88,6 +88,7 @@ export class UI {
       </div>`);
     s.querySelector('#m-play')!.addEventListener('click', () => this.actions.play());
     s.querySelector('#m-shop')!.addEventListener('click', () => this.actions.openShop());
+    s.querySelector('#m-mapbtn')!.addEventListener('click', () => this.actions.openMaps());
     s.querySelector('#m-updates')!.addEventListener('click', () => this.actions.openUpdates());
     s.querySelector('#m-settings')!.addEventListener('click', () => this.actions.openSettings());
   }
@@ -185,6 +186,32 @@ export class UI {
   }
 
   clearOffers() { this.offerEl.innerHTML = ''; }
+
+  /** Map picker: all maps are unlocked from the start. */
+  showMaps(maps: { id: string; icon: string; name: string; desc: string }[], selected: string, onPick: (id: string) => void) {
+    let s = this.screens.maps;
+    if (!s) {
+      s = this.add('maps', `
+        <div class="screen dim" id="maps">
+          <div class="panel">
+            <h2>${t('chooseMap')}</h2>
+            <div id="mp-list" style="display:flex;flex-direction:column;gap:8px"></div>
+            <button class="btn gray" id="mp-back">${t('back')}</button>
+          </div>
+        </div>`);
+      s.querySelector('#mp-back')!.addEventListener('click', () => this.show('menu'));
+    }
+    const list = s.querySelector('#mp-list')!;
+    list.innerHTML = '';
+    for (const m of maps) {
+      const card = this.el(`<button class="card map-card${m.id === selected ? ' sel' : ''}">
+        <div class="swatch">${m.icon}</div><div class="info"><b>${m.name}</b><div class="sub">${m.desc}</div></div>
+        ${m.id === selected ? `<span class="tag">${t('selected')}</span>` : ''}</button>`);
+      card.addEventListener('click', () => onPick(m.id));
+      list.appendChild(card);
+    }
+    this.show('maps');
+  }
 
   private buildRevive() {
     const s = this.add('revive', `

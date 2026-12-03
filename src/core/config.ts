@@ -63,10 +63,16 @@ export interface CharactersConfig {
 
 export interface MapDef {
   id: string;
-  style: string;
+  style: 'yeshiva' | 'efrat' | 'bus';
   name: LocalizedName;
-  sky: string; fogColor: string; floor: string; floorAlt: string; laneRunner: string;
-  wall: string; wallTrim: string; accent: string; signs: string[];
+  desc: LocalizedName;
+  icon: string;
+  sky: string; fogColor: string; floor: string; floorAlt: string; accent: string; signs: string[];
+  // yeshiva
+  laneRunner?: string; wall?: string; wallTrim?: string;
+  // outdoor
+  laneLine?: string; sidewalk?: string; ground?: string; houseColors?: string[]; roof?: string;
+  tree?: string; trunk?: string; hill?: string; rail?: string; jerusalemAfterMeters?: number;
 }
 
 export interface AudioConfig {

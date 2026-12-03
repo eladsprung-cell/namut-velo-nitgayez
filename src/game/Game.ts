@@ -118,9 +118,7 @@ export class Game {
   }
 
   async setup(map: MapDef, runnerId: string) {
-    if (this.env) this.scene.remove(this.env.group);
-    this.env = new Environment(this.cfg, map, this.scene);
-    this.scene.add(this.env.group);
+    this.setMap(map, false);
     const chars = this.all.characters;
     const runnerDef = chars.runners.find((c) => c.id === runnerId) ?? chars.runners[0];
     this.runner?.dispose();
@@ -132,6 +130,14 @@ export class Game {
     this.scene.add(this.runner.root, this.chaser.root);
     this.setBoard(this.save.data.selectedBoard);
     this.toMenu();
+  }
+
+  /** Switch to another map (from the menu). */
+  setMap(map: MapDef, goToMenu = true) {
+    this.env?.dispose();
+    this.env = new Environment(this.cfg, map, this.scene);
+    this.scene.add(this.env.group);
+    if (goToMenu) this.toMenu();
   }
 
   /** Swap the runner model (shop preview / selection). */
