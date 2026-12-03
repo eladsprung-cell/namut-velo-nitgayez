@@ -1,7 +1,9 @@
-// Push notifications (Firebase Cloud Messaging). Every device subscribes to the "updates" topic.
+// Push notifications (Firebase Cloud Messaging). Every device subscribes to the "updates" topic,
+// plus "updates_<lang>" for its language so notifications arrive in the player's language.
 // Permission (Android 13+) is requested later, after a few runs, never on first launch.
 import { FirebaseMessaging } from '@capacitor-firebase/messaging';
 import { isNative } from './Updates';
+import { LANGS, lang, type Lang } from './config';
 
 export class Push {
   constructor(private topic: string, private onOpenUpdates: () => void, private onUpdateMessage: () => void) {}
@@ -18,8 +20,23 @@ export class Push {
         if (data.type === 'update') this.onUpdateMessage();
       });
       await FirebaseMessaging.subscribeToTopic({ topic: this.topic });
+      await this.setLanguage(lang);
     } catch (e) {
       console.warn('push init failed', e);
+    }
+  }
+
+  /** Subscribe to this language's topic and leave the others. */
+  async setLanguage(l: Lang) {
+    if (!isNative()) return;
+    try {
+      for (const other of LANGS) {
+        const topic = `${this.topic}_${other}`;
+        if (other === l) await FirebaseMessaging.subscribeToTopic({ topic });
+        else await FirebaseMessaging.unsubscribeFromTopic({ topic });
+      }
+    } catch (e) {
+      console.warn('push language topic failed', e);
     }
   }
 

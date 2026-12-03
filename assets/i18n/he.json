@@ -123,5 +123,10 @@
   "close": "סגור",
   "upgradeDesc": "כל רמה מוסיפה זמן",
   "chooseMap": "בחר מפה",
-  "tapToChange": "החלף"
+  "tapToChange": "החלף",
+  "language": "שפה",
+  "chooseLanguage": "בחר שפה",
+  "langHe": "עברית",
+  "langEn": "English",
+  "loadError": "שגיאה בטעינה"
 }

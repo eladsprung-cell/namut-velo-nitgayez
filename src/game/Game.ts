@@ -1,6 +1,6 @@
 // Core run loop: player movement, physics, collisions, chaser, scoring, power-ups and boosters.
 import * as THREE from 'three';
-import { AllConfigs, BoardAbility, BoardDef, GameConfig, MapDef } from '../core/config';
+import { AllConfigs, BoardAbility, BoardDef, GameConfig, MapDef, t } from '../core/config';
 import { InputAction } from '../core/Input';
 import { AudioManager } from '../core/Audio';
 import { SaveManager } from '../core/Save';
@@ -258,7 +258,7 @@ export class Game {
   useSkateboard(): boolean {
     const inv = this.save.data.inventory;
     if (this.state !== 'running' || this.timers.has('protekzia')) return false;
-    if (inv.skateboards <= 0) { this.events.onToast(this.all.strings.noBoards); return false; }
+    if (inv.skateboards <= 0) { this.events.onToast(t('noBoards')); return false; }
     inv.skateboards--;
     this.save.save();
     this.stats.boardsUsed++;
@@ -281,7 +281,7 @@ export class Game {
     const total = this.duration(type);
     this.timers.set(type, { type, left: total, total });
     if (fromPickup) this.stats.powerups++;
-    this.events.onToast(this.all.strings['fx_' + type] ?? type);
+    this.events.onToast(t('fx_' + type));
     this.audio.play('powerup');
     if (type === 'protekzia') this.board.visible = true;
     if (type === 'milner') this.startFlight(total * this.speed);
@@ -535,7 +535,7 @@ export class Game {
       if (o) this.track.removeObstacle(o);
       this.stumbleTimer = 0;
       this.audio.play('crash');
-      this.events.onToast(this.all.strings.boardBroke);
+      this.events.onToast(t('boardBroke'));
       return;
     }
     this.audio.play('crash');

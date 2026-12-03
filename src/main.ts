@@ -1,5 +1,6 @@
 import { App as CapApp } from '@capacitor/app';
-import { loadConfigs } from './core/config';
+import { L, loadConfigs, setLang, t } from './core/config';
+import { pickLanguage } from './ui/LanguagePicker';
 import { Input } from './core/Input';
 import { AudioManager } from './core/Audio';
 import { SaveManager } from './core/Save';
@@ -15,6 +16,14 @@ import type { RunResult } from './game/Game';
 async function boot() {
   const [cfg, appCfg] = await Promise.all([loadConfigs(), Updates.loadConfig()]);
   const save = new SaveManager(cfg.game);
+  // Language: chosen once on first launch, changeable in settings (which reloads the page).
+  if (!save.data.settings.language) {
+    document.documentElement.dir = 'ltr';
+    save.data.settings.language = await pickLanguage(document.getElementById('ui')!);
+    save.save();
+  }
+  setLang(save.data.settings.language);
+  document.title = t('title');
   const audio = new AudioManager(cfg.audio);
   audio.sfxOn = save.data.settings.sfx;
   audio.musicOn = save.data.settings.music;
@@ -74,7 +83,7 @@ async function boot() {
     openSettings: () => updUI.openSettings(),
     openShop: () => shop.open(),
     openMaps: () => ui.showMaps(
-      cfg.maps.map((m) => ({ id: m.id, icon: m.icon, name: m.name.he, desc: m.desc.he })),
+      cfg.maps.map((m) => ({ id: m.id, icon: m.icon, name: L(m.name), desc: L(m.desc) })),
       save.data.selectedMap,
       (id) => {
         const m = cfg.maps.find((x) => x.id === id)!;
@@ -82,7 +91,7 @@ async function boot() {
         save.save();
         game.setMap(m);
         ui.show('menu');
-        ui.refreshMenu(m.name.he);
+        ui.refreshMenu(L(m.name));
       },
     ),
     revive: () => {
@@ -100,14 +109,19 @@ async function boot() {
     if (game.state === 'running') game.pause();
     updUI.open('menu');
   }, () => updates.check());
-  updUI = new UpdatesUI(ui, updates, push, save, audio);
+  updUI = new UpdatesUI(ui, updates, push, save, audio, async (l) => {
+    save.data.settings.language = l;
+    save.save();
+    await push.setLanguage(l);
+    location.reload();
+  });
   let shop!: ShopUI;
 
   const map = cfg.maps.find((m) => m.id === save.data.selectedMap) ?? cfg.maps[0];
   await game.setup(map, save.data.selectedRunner);
   shop = new ShopUI(ui, cfg, eco, save, game, audio, () => { ui.show('menu'); ui.refreshMenu(); });
   ui.show('menu');
-  ui.refreshMenu(map.name.he);
+  ui.refreshMenu(L(map.name));
   audio.playMusic('menu');
 
   // The game booted fine: confirm this (live-updated) bundle so it isn't rolled back.
@@ -149,5 +163,5 @@ async function boot() {
 
 boot().catch((e) => {
   console.error(e);
-  document.body.innerHTML = `<pre style="color:#fff;padding:16px;white-space:pre-wrap">שגיאה בטעינה:\n${e}</pre>`;
+  document.body.innerHTML = `<pre style="color:#fff;padding:16px;white-space:pre-wrap">${t('loadError')}:\n${e}</pre>`;
 });

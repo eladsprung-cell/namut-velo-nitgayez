@@ -115,7 +115,12 @@ export interface AllConfigs {
   maps: MapDef[];
   audio: AudioConfig;
   strings: Record<string, string>;
+  stringsByLang: Record<Lang, Record<string, string>>;
 }
+
+export type Lang = 'he' | 'en';
+export const LANGS: Lang[] = ['he', 'en'];
+export let lang: Lang = 'he';
 
 export function assetUrl(path: string): string {
   return import.meta.env.BASE_URL + path;
@@ -130,19 +135,40 @@ async function fetchJson<T>(path: string): Promise<T> {
 export let CFG: AllConfigs;
 
 export async function loadConfigs(): Promise<AllConfigs> {
-  const [game, characters, maps, audio, strings, economy, boards] = await Promise.all([
+  const [game, characters, maps, audio, he, en, economy, boards] = await Promise.all([
     fetchJson<GameConfig>('config/game.json'),
     fetchJson<CharactersConfig>('characters/characters.json'),
     fetchJson<{ maps: MapDef[] }>('config/maps.json'),
     fetchJson<AudioConfig>('audio/audio.json'),
     fetchJson<Record<string, string>>('i18n/he.json'),
+    fetchJson<Record<string, string>>('i18n/en.json'),
     fetchJson<EconomyConfig>('config/economy.json'),
     fetchJson<BoardsConfig>('config/skateboards.json'),
   ]);
-  CFG = { game, characters, maps: maps.maps, audio, strings, economy, boards };
+  CFG = { game, characters, maps: maps.maps, audio, strings: he, stringsByLang: { he, en }, economy, boards };
   return CFG;
 }
 
+/** Switch the UI language: strings, document direction (RTL for Hebrew) and lang attribute. */
+export function setLang(l: Lang): void {
+  lang = l;
+  if (CFG) CFG.strings = CFG.stringsByLang[l];
+  document.documentElement.lang = l;
+  document.documentElement.dir = l === 'he' ? 'rtl' : 'ltr';
+}
+
+/** Translated UI string; falls back to Hebrew, then to the key itself. */
 export function t(key: string): string {
-  return CFG?.strings[key] ?? key;
+  return CFG?.strings[key] ?? CFG?.stringsByLang.he[key] ?? key;
+}
+
+/** Pick the current language from a {he, en} name object. */
+export function L(n: LocalizedName | undefined): string {
+  if (!n) return '';
+  return n[lang] || n.he;
+}
+
+/** Guess a default language from the device. */
+export function deviceLang(): Lang {
+  return (navigator.language || '').toLowerCase().startsWith('he') ? 'he' : 'en';
 }

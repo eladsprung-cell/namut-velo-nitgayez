@@ -1,5 +1,5 @@
 // "Available updates" screen, settings screen, and the notification permission prompt.
-import { t } from '../core/config';
+import { Lang, LANGS, lang, t } from '../core/config';
 import { SaveManager } from '../core/Save';
 import { Updates, UpdateStatus, isNative } from '../core/Updates';
 import { Push } from '../core/Push';
@@ -12,7 +12,8 @@ export class UpdatesUI {
   private busy = false;
   private waitingForPermission = false;
 
-  constructor(private ui: UI, private updates: Updates, private push: Push, private save: SaveManager, private audio: AudioManager) {
+  constructor(private ui: UI, private updates: Updates, private push: Push, private save: SaveManager, private audio: AudioManager,
+    private onLanguage: (l: Lang) => void) {
     this.buildUpdates();
     this.buildSettings();
     this.buildNotifPrompt();
@@ -73,7 +74,7 @@ export class UpdatesUI {
       return;
     }
     const l = st.latest!;
-    const notes = (this.save.data.settings.language === 'en' ? l.notes.en : l.notes.he) || l.notes.he || l.notes.en;
+    const notes = l.notes[lang] || l.notes.he || l.notes.en;
     const action = st.pendingRestart
       ? `<div>${t('updateReady')}</div><button class="btn big" id="u-restart">${t('restartNow')}</button>`
       : `<button class="btn big" id="u-go">${t('downloadInstall')}</button>`;
@@ -165,6 +166,8 @@ export class UpdatesUI {
       <div class="screen dim" id="settings">
         <div class="panel">
           <h2>${t('settings')}</h2>
+          <div class="toggle-row"><span>${t('language')}</span><span class="lang-pick">${LANGS.map((l) =>
+            `<button class="btn small${l === lang ? '' : ' gray'}" data-lang="${l}">${t(l === 'he' ? 'langHe' : 'langEn')}</button>`).join('')}</span></div>
           <div class="toggle-row"><span>${t('sound')}</span><button class="btn small" id="st-sfx"></button></div>
           <div class="toggle-row"><span>${t('music')}</span><button class="btn small" id="st-music"></button></div>
           <div class="toggle-row"><span>${t('notifications')}</span><button class="btn small" id="st-notif"></button></div>
@@ -193,6 +196,11 @@ export class UpdatesUI {
       await this.push.requestPermission();
       this.paintNotif();
     });
+    s.querySelectorAll<HTMLButtonElement>('[data-lang]').forEach((b) => b.addEventListener('click', () => {
+      const l = b.dataset.lang as Lang;
+      if (l === lang) return;
+      this.onLanguage(l);
+    }));
     s.querySelector('#st-updates')!.addEventListener('click', () => this.open('settings'));
     s.querySelector('#st-back')!.addEventListener('click', () => this.ui.show('menu'));
     paint();

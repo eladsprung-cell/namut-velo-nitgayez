@@ -49,7 +49,8 @@ npm run dev
 | `assets/config/maps.json` | צבעים ושלטים של כל מפה |
 | `assets/characters/characters.json` | דמויות: שם, קובץ מודל, גודל, מחיר |
 | `assets/audio/audio.json` | קבצי צליל ומוזיקה |
-| `assets/i18n/he.json` | כל הטקסטים במשחק |
+| `assets/i18n/he.json` | כל הטקסטים במשחק בעברית |
+| `assets/i18n/en.json` | כל הטקסטים במשחק באנגלית (אותם מפתחות; מפתח חסר מוצג בעברית) |
 
 הסבר מלא: [docs/CONFIG.md](docs/CONFIG.md). הוראות למודלים: [docs/CHARACTERS.md](docs/CHARACTERS.md).
 
