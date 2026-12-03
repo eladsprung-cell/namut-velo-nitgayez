@@ -206,16 +206,21 @@ export class MetaUI {
           <div class="row"><span>${t('streak')}</span><b id="wd-streak"></b></div>
           <div class="row"><span>${t('todayReward')}</span><b id="wd-reward"></b></div>
           <div class="streak-row" id="wd-days"></div>
+          <h3 class="wk-title">🗓️ ${t('weeklyWord')}</h3>
+          <div class="word-tiles big weekly" id="wk-tiles"></div>
+          <div id="wk-status"></div>
+          <div class="row"><span>${t('weekReward')}</span><b id="wk-reward"></b></div>
+          <div class="row"><span>${t('weekEnds')}</span><b id="wk-ends"></b></div>
           <button class="btn gray" id="wd-back">${t('back')}</button>
         </div>
       </div>`);
     s.querySelector('#wd-back')!.addEventListener('click', () => this.ui.show('menu'));
   }
 
-  /** Letter tiles of today's word (collected ones lit). */
-  wordTiles(el: HTMLElement) {
-    const w = this.progress.word();
-    const got = this.progress.wordGot();
+  /** Letter tiles of today's (or this week's) word (collected ones lit). */
+  wordTiles(el: HTMLElement, weekly = false) {
+    const w = weekly ? this.progress.weekWord() : this.progress.word();
+    const got = weekly ? this.progress.weekWordGot() : this.progress.wordGot();
     el.innerHTML = w.map((ch, i) => `<span class="tile${i < got ? ' on' : ''}">${i < got ? esc(ch) : '?'}</span>`).join('');
     el.dir = /[֐-׿]/.test(w.join('')) ? 'rtl' : 'ltr';
   }
@@ -234,6 +239,14 @@ export class MetaUI {
       const cls = i + 1 < today || (done && i + 1 === today) ? ' got' : i + 1 === today ? ' now' : '';
       return `<span class="day${cls}"><small>${i + 1}${i === rewards.length - 1 ? '+' : ''}</small>${prizeIcon(r.type)}</span>`;
     }).join('');
+    // weekly word
+    this.wordTiles(s.querySelector('#wk-tiles') as HTMLElement, true);
+    const wdone = this.progress.weekWordDone();
+    s.querySelector('#wk-status')!.textContent = wdone ? t('weekWordDoneThisWeek') : t('weekWordHint');
+    s.querySelector('#wk-reward')!.textContent = wdone ? '✅' : this.progress.weekRewards().map((r) => `${prizeIcon(r.type)} ${rewardText(r)}`).join(' + ');
+    const left = this.progress.weekEnds() - this.cal.now();
+    const days = Math.floor(left / 86400000), hours = Math.floor((left % 86400000) / 3600000);
+    s.querySelector('#wk-ends')!.textContent = days > 0 ? t('daysHours').replace('{d}', String(days)).replace('{h}', String(hours)) : t('hoursOnly').replace('{h}', String(hours));
     this.ui.show('word');
   }
 
@@ -377,6 +390,7 @@ export class MetaUI {
     const box = this.ui.el(`
       <div class="pause-info">
         <div class="word-tiles" id="pz-word"></div>
+        <div class="word-tiles weekly" id="pz-week"></div>
         <div class="mission-list compact" id="pz-missions"></div>
       </div>`);
     panel.insertBefore(box, panel.querySelector('#p-resume'));
@@ -386,6 +400,7 @@ export class MetaUI {
   refreshPause(live: Parameters<Progress['missions']>[0]) {
     const s = this.screen('pause');
     this.wordTiles(s.querySelector('#pz-word') as HTMLElement);
+    this.wordTiles(s.querySelector('#pz-week') as HTMLElement, true);
     this.missionRows(s.querySelector('#pz-missions') as HTMLElement, false, this.progress.missions(live));
   }
 }

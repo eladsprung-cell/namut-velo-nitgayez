@@ -42,6 +42,8 @@ export interface GameEvents {
   onBox(kind: 'normal' | 'super'): void;
   /** a daily-word letter was picked up; returns the next letter to place (or null) */
   onLetter(): string | null;
+  /** a weekly-word letter was picked up; returns the next one (or null) */
+  onWeekLetter(): string | null;
 }
 
 const newStats = (): RunStats => ({ jumps: 0, rolls: 0, laneChanges: 0, stumbles: 0, powerups: 0, boardsUsed: 0, coins: 0, busRoofMeters: 0, boxes: 0, letters: 0 });
@@ -280,6 +282,7 @@ export class Game {
 
   mods: RunMods = { currencyMultiplier: 1, powerupOdds: 1, boxOdds: 1, multiplierAdd: 0, freeHeadstart: false };
   private letter: string | null = null;
+  private weekLetter: string | null = null;
 
   /** Set day-event / mission modifiers (applied from the next run). */
   setMods(m: RunMods) {
@@ -294,6 +297,15 @@ export class Game {
     this.track.letter = letter;
     const r = firstRange ?? this.all.words.letterGapMeters;
     this.track.letterAt = letter ? this.playerD + r[0] + Math.random() * (r[1] - r[0]) : Infinity;
+  }
+
+  /** Weekly word: the letter to place on the track (null = word done). */
+  setWeekLetter(letter: string | null, firstRange?: [number, number]) {
+    this.weekLetter = letter;
+    this.track.weekLetter = letter;
+    const wk = this.all.words.weekly;
+    const r = firstRange ?? wk?.letterGapMeters ?? [700, 1300];
+    this.track.weekLetterAt = letter ? this.playerD + r[0] + Math.random() * (r[1] - r[0]) : Infinity;
   }
 
   /** Rabbi names for the shtender plates. */
@@ -320,6 +332,7 @@ export class Game {
     for (const o of this.officers) o.c.play('run');
     this.audio.playMusic('run');
     this.setLetter(this.letter, this.all.words.firstLetterAfterMeters);
+    this.setWeekLetter(this.weekLetter, this.all.words.weekly?.firstLetterAfterMeters ?? [300, 700]);
     this.events.onRunStart();
     this.events.onBoards(this.save.data.inventory.skateboards);
     if (this.mods.freeHeadstart) {
@@ -598,6 +611,10 @@ export class Game {
         this.stats.letters++;
         this.audio.play('powerup');
         this.setLetter(this.events.onLetter());
+      } else if (pk.kind === 'wletter') {
+        this.stats.letters++;
+        this.audio.play('powerup');
+        this.setWeekLetter(this.events.onWeekLetter());
       }
     }
 

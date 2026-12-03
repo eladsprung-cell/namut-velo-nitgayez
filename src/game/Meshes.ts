@@ -274,15 +274,16 @@ export class MeshFactory {
       const ring = new THREE.Mesh(new THREE.TorusGeometry(0.62, 0.05, 6, 24), new THREE.MeshBasicMaterial({ color: '#fff3a0', transparent: true, opacity: 0.75 }));
       ring.name = 'ring';
       g.add(ring);
-      if (type.startsWith('letter_')) {
-        // daily word letter: a glowing tile with the letter on both sides
-        const ch = type.slice(7);
+      if (type.startsWith('letter_') || type.startsWith('wletter_')) {
+        // word letter: a glowing tile with the letter on both sides (daily = blue, weekly = purple)
+        const weekly = type.startsWith('w');
+        const ch = type.slice(type.indexOf('_') + 1);
         const tex = canvasTexture(128, 128, (ctx) => {
-          ctx.fillStyle = '#1d4fa8'; ctx.fillRect(0, 0, 128, 128);
+          ctx.fillStyle = weekly ? '#6a1fa8' : '#1d4fa8'; ctx.fillRect(0, 0, 128, 128);
           ctx.strokeStyle = '#ffe680'; ctx.lineWidth = 10; ctx.strokeRect(5, 5, 118, 118);
-          hebrewText(ctx, ch, 64, 70, 88, '#ffffff');
+          hebrewText(ctx, ch, 64, 70, ch.length > 1 ? 74 : 88, '#ffffff');
         });
-        const face = lambert('#ffffff', { map: tex, emissive: '#1a2a55' });
+        const face = lambert('#ffffff', { map: tex, emissive: weekly ? '#3a1455' : '#1a2a55' });
         const edge = lambert('#ffe680', { emissive: '#554400' });
         item.add(new THREE.Mesh(new THREE.BoxGeometry(0.85, 0.85, 0.12), [edge, edge, edge, edge, face, face]));
         return g;

@@ -1,25 +1,99 @@
 {
-  "_doc": "Daily word hunt. Each day (Israel time) has one word; its letters appear on the track one at a time, in order. Collect all of them that day for a reward. Doing it on consecutive days raises the reward (streakRewards: day 1, day 2, ...; the last one repeats). The word of the day = words[days since 2026-01-01 % words.length], unless the date is listed in 'byDate'. 'en' is used when the game is in English (if missing, the Hebrew word is used). PLACEHOLDER LIST - replace with your own.",
-  "firstLetterAfterMeters": [150, 400],
-  "letterGapMeters": [500, 1000],
-  "streakRewards": [
-    { "type": "currency", "amount": 500 },
-    { "type": "currency", "amount": 1000 },
-    { "type": "keys", "amount": 1 },
-    { "type": "box", "amount": 1 },
-    { "type": "superBox", "amount": 1 }
+  "_doc": "Daily and weekly word hunts. The words come from 'file' (assets/data/words.txt: one word per line, sections '=== DAILY ... ===' and '=== WEEKLY ... ==='; Hebrew/English is detected per word). The list is mixed in a fixed order; the word of the day = daily[days since 2026-01-01 % count], the word of the week = weekly[weeks since 2026-01-04 % count]. The English lists are used when the game is in English. 'byDate' / 'byWeek' (week = the Sunday date, e.g. '2026-12-06') force a specific word: { \"he\": \"...\", \"en\": \"...\" }. 'fallback' is used only if the file is missing.",
+  "file": "data/words.txt",
+  "firstLetterAfterMeters": [
+    150,
+    400
   ],
+  "letterGapMeters": [
+    500,
+    1000
+  ],
+  "streakRewards": [
+    {
+      "type": "currency",
+      "amount": 500
+    },
+    {
+      "type": "currency",
+      "amount": 1000
+    },
+    {
+      "type": "keys",
+      "amount": 1
+    },
+    {
+      "type": "box",
+      "amount": 1
+    },
+    {
+      "type": "superBox",
+      "amount": 1
+    }
+  ],
+  "weekly": {
+    "_doc": "Weekly word: its letters (in a different colour) appear on the track all week, in order. Finish it before the week ends (Saturday night) for weeklyRewards (all of them are given).",
+    "firstLetterAfterMeters": [
+      300,
+      700
+    ],
+    "letterGapMeters": [
+      700,
+      1300
+    ],
+    "rewards": [
+      {
+        "type": "superBox",
+        "amount": 1
+      },
+      {
+        "type": "currency",
+        "amount": 2000
+      }
+    ]
+  },
   "byDate": {},
-  "words": [
-    { "he": "גמרא", "en": "TALMUD" },
-    { "he": "שחרית", "en": "PRAYER" },
-    { "he": "ישיבה", "en": "YESHIVA" },
-    { "he": "שטנדר", "en": "LECTERN" },
-    { "he": "חברותא", "en": "BUDDY" },
-    { "he": "שקשוקה", "en": "EGGS" },
-    { "he": "אפרת", "en": "EFRAT" },
-    { "he": "ירושלים", "en": "JERUSALEM" },
-    { "he": "מנחה", "en": "MINCHA" },
-    { "he": "מפתח", "en": "KEY" }
+  "byWeek": {},
+  "fallback": [
+    {
+      "he": "גמרא",
+      "en": "TALMUD"
+    },
+    {
+      "he": "שחרית",
+      "en": "PRAYER"
+    },
+    {
+      "he": "ישיבה",
+      "en": "YESHIVA"
+    },
+    {
+      "he": "שטנדר",
+      "en": "LECTERN"
+    },
+    {
+      "he": "חברותא",
+      "en": "BUDDY"
+    },
+    {
+      "he": "שקשוקה",
+      "en": "EGGS"
+    },
+    {
+      "he": "אפרת",
+      "en": "EFRAT"
+    },
+    {
+      "he": "ירושלים",
+      "en": "JERUSALEM"
+    },
+    {
+      "he": "מנחה",
+      "en": "MINCHA"
+    },
+    {
+      "he": "מפתח",
+      "en": "KEY"
+    }
   ]
 }

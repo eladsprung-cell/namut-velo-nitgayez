@@ -1,5 +1,6 @@
 // Loads the JSON config files from the "assets" folder at runtime.
 // Every tunable number lives in those files, not in code.
+import { loadWords, type WordLists } from './Words';
 
 export interface GameConfig {
   lanes: { width: number; changeSpeed: number };
@@ -60,7 +61,12 @@ export interface AwardDef { id: string; icon: string; stat: string; tiers: numbe
 export interface WordsConfig {
   firstLetterAfterMeters: [number, number]; letterGapMeters: [number, number];
   streakRewards: Reward[]; byDate: Record<string, { he: string; en?: string }>;
-  words: { he: string; en?: string }[];
+  file: string;
+  weekly: { firstLetterAfterMeters: [number, number]; letterGapMeters: [number, number]; rewards: Reward[] };
+  byWeek: Record<string, { he: string; en?: string }>;
+  fallback: { he: string; en?: string }[];
+  /** filled at load from `file` */
+  lists: WordLists;
 }
 export interface EventMods { currencyMultiplier?: number; powerupOdds?: number; boxOdds?: number; multiplierAdd?: number; freeHeadstart?: boolean }
 export interface DayEvent { day: number; id: string; icon: string; name: LocalizedName; desc: LocalizedName; mods: EventMods }
@@ -191,6 +197,7 @@ export async function loadConfigs(): Promise<AllConfigs> {
     fetchJson<EventsConfig>('config/events.json'),
     fetchJson<LeaderboardConfig>('config/leaderboard.json'),
   ]);
+  words.lists = await loadWords(words.file || 'data/words.txt');
   CFG = {
     game, characters, maps: maps.maps, audio, strings: he, stringsByLang: { he, en }, economy, boards,
     missions, awards: awards.awards, words, events, leaderboard,

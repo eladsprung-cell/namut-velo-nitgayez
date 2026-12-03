@@ -3,6 +3,7 @@ import { AllConfigs, AwardDef, MissionDef, Prize, Reward, lang } from './config'
 import { Calendar } from './Calendar';
 import { Economy } from './Economy';
 import { SaveManager } from './Save';
+import { wordLetters } from './Words';
 import type { RunStats } from '../game/Game';
 
 /** What the game reports while running (polled) and at the end of a run. */
@@ -169,9 +170,21 @@ export class Progress {
   word(): string[] {
     const w = this.cfg.words;
     const key = this.todayKey();
-    const entry = w.byDate[key] ?? w.words[((Calendar.dayNumber(key) - Calendar.dayNumber('2026-01-01')) % w.words.length + w.words.length) % w.words.length];
-    const text = (lang === 'en' && entry.en ? entry.en : entry.he).replace(/\s+/g, '');
-    return Array.from(text);
+    const n = Calendar.dayNumber(key) - Calendar.dayNumber('2026-01-01');
+    return this.pickWord(w.byDate[key], w.lists?.daily, n, w.fallback);
+  }
+
+  /** A word from a list by index (a forced entry wins; English falls back to Hebrew). */
+  private pickWord(forced: { he: string; en?: string } | undefined, lists: { he: string[]; en: string[] } | undefined,
+    n: number, fallback: { he: string; en?: string }[]): string[] {
+    const at = <T>(a: T[]) => a[((n % a.length) + a.length) % a.length];
+    let text: string;
+    if (forced) text = lang === 'en' && forced.en ? forced.en : forced.he;
+    else if (lists && lists[lang === 'en' ? 'en' : 'he'].length) text = at(lists[lang === 'en' ? 'en' : 'he']);
+    else if (lists?.he.length) text = at(lists.he);
+    else { const e = at(fallback?.length ? fallback : [{ he: 'ישיבה', en: 'YESHIVA' }]); text = lang === 'en' && e.en ? e.en : e.he; }
+    const letters = wordLetters(text);
+    return letters.length ? letters : ['ש', 'ב', 'ת'];
   }
 
   private wordState() {
@@ -226,6 +239,55 @@ export class Progress {
     }
     this.save.save();
     return this.nextLetter();
+  }
+
+  // ================================================================ weekly word
+  private weekKey() { return this.cal.weekId(); }
+
+  /** This week's word as an array of letters. */
+  weekWord(): string[] {
+    const w = this.cfg.words;
+    const key = this.weekKey();
+    const n = Math.round((Calendar.dayNumber(key) - Calendar.dayNumber('2026-01-04')) / 7);
+    return this.pickWord(w.byWeek?.[key], w.lists?.weekly, n, w.fallback);
+  }
+
+  private weekState() {
+    const st = this.d.weekWord;
+    if (st.week !== this.weekKey()) { st.week = this.weekKey(); st.got = 0; }
+    st.got = Math.min(st.got, this.weekWord().length);
+    return st;
+  }
+
+  weekWordGot(): number { return this.weekState().got; }
+  weekWordDone(): boolean { return this.weekState().got >= this.weekWord().length; }
+  weekRewards(): Reward[] { return this.cfg.words.weekly?.rewards ?? []; }
+  /** When this week's word expires (next Sunday 00:00 Israel time). */
+  weekEnds(): number { return this.cal.nextWeekStart(); }
+
+  nextWeekLetter(): string | null {
+    const st = this.weekState();
+    const w = this.weekWord();
+    return st.got < w.length ? w[st.got] : null;
+  }
+
+  /** A weekly-word letter was collected on the track. Returns the next one (or null). */
+  collectWeekLetter(): string | null {
+    const st = this.weekState();
+    const w = this.weekWord();
+    if (st.got >= w.length) return null;
+    const letter = w[st.got];
+    st.got++;
+    if (st.got >= w.length) {
+      st.lastDone = this.weekKey();
+      this.d.lifetime.weekWords = (this.d.lifetime.weekWords ?? 0) + 1;
+      this.onToast(`🗓️ ${this.tr('weekWordDone')}`);
+      for (const r of this.weekRewards()) this.grant(r, this.tr('weekWordDoneTitle'));
+    } else {
+      this.onToast(`🗓️ ${letter}  (${st.got}/${w.length})`);
+    }
+    this.save.save();
+    return this.nextWeekLetter();
   }
 
   // ================================================================ rewards

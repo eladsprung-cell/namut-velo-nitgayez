@@ -42,6 +42,9 @@ export class Track {
   /** daily word: the letter to place next (null = none) and the distance from which it may appear */
   letter: string | null = null;
   letterAt = Infinity;
+  /** weekly word: same idea, its own letter tiles */
+  weekLetter: string | null = null;
+  weekLetterAt = Infinity;
   /** rabbi names for the shtenders */
   names: { next(): string } | null = null;
   private cursor = 0;
@@ -252,6 +255,9 @@ export class Track {
       // daily-word letter (always in a free gap, so it can be reached)
       this.addPickup('letter', this.pick(lanes), pd, 1.0, this.letter);
       this.letterAt = Infinity;
+    } else if (this.weekLetter && pd >= this.weekLetterAt) {
+      this.addPickup('wletter', this.pick(lanes), pd, 1.0, this.weekLetter);
+      this.weekLetterAt = Infinity;
     } else if (pd - this.lastPickupD > pu.minMetersBetween && Math.random() < pu.spawnOddsPerRow * this.odds.powerup) {
       const kind = this.weighted(pu.weights);
       if (kind) { this.addPickup(kind, this.pick(lanes), pd); this.lastPickupD = pd; }
@@ -271,7 +277,7 @@ export class Track {
   }
 
   addPickup(kind: string, lane: number, d: number, y = 1.0, letter = '') {
-    this.pickups.push({ kind, d, x: this.laneX(lane), y, active: true, letter, obj: this.meshes.pickup(kind === 'letter' ? 'letter_' + letter : kind) });
+    this.pickups.push({ kind, d, x: this.laneX(lane), y, active: true, letter, obj: this.meshes.pickup(kind === 'letter' || kind === 'wletter' ? kind + '_' + letter : kind) });
   }
 
   /** Coins high in the air for the flight power-up / headstart, switching lanes every few coins. */

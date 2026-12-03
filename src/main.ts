@@ -63,6 +63,7 @@ async function boot() {
     },
     onBox: (kind) => progress.trackBox(kind),
     onLetter: () => progress.collectLetter(),
+    onWeekLetter: () => progress.collectWeekLetter(),
   });
   progress.onToast = (text) => ui.toast(text);
 
@@ -77,6 +78,7 @@ async function boot() {
       freeHeadstart: !!ev.freeHeadstart,
     });
     game.setLetter(progress.nextLetter());
+    game.setWeekLetter(progress.nextWeekLetter());
   };
 
   /** Shabbat / blocked periods: show the closed screen (never in the middle of a run). */

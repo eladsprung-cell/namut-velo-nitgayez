@@ -266,5 +266,14 @@
   "next": "Next",
   "holidayTitle": "Chag Sameach!",
   "holidayBody": "The game is closed on the holiday. See you after the holiday!",
-  "policeJoined": "A police officer joined!"
+  "policeJoined": "A police officer joined!",
+  "weeklyWord": "Weekly word",
+  "weekWordHint": "Purple letters appear on the track all week. Collect them all before the week ends!",
+  "weekWordDone": "Weekly word complete!",
+  "weekWordDoneTitle": "Weekly word!",
+  "weekWordDoneThisWeek": "You finished this week's word. New word on Sunday!",
+  "weekReward": "Reward",
+  "weekEnds": "Ends in",
+  "daysHours": "{d} days {h} h",
+  "hoursOnly": "{h} hours"
 }

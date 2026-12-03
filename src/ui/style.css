@@ -181,3 +181,8 @@ h2 { margin: 0; font-size: 28px; }
 .lang-title { margin: 0; font-size: 30px; }
 .st-about { display: flex; flex-direction: column; gap: 2px; }
 .menu-title h1, .lang-title, .st-about bdi { unicode-bidi: isolate; }
+
+/* weekly word: purple tiles */
+.word-tiles.weekly .tile.on { background: #6a1fa8; }
+#word .wk-title { margin: 14px 0 4px; font-size: 18px; }
+.pause-info .word-tiles.weekly { margin-top: 4px; }

@@ -31,6 +31,8 @@ export interface SaveData {
   awardsClaimed: Record<string, number>;
   /** daily word hunt: date = Israel date key; got = letters collected today; lastDone = last completed date */
   word: { date: string; got: number; streak: number; lastDone: string };
+  /** weekly word hunt: week = Sunday date key of the week; lastDone = last completed week */
+  weekWord: { week: string; got: number; lastDone: string };
   /** leaderboard nickname ('' = automatic) and this week's best submitted score */
   nickname: string;
   weekBest: { week: string; score: number; sent: boolean };
@@ -69,6 +71,7 @@ export class SaveManager {
       missions: { set: 0, base: [0, 0, 0], done: [false, false, false] },
       lifetime: {}, awardsClaimed: {},
       word: { date: '', got: 0, streak: 0, lastDone: '' },
+      weekWord: { week: '', got: 0, lastDone: '' },
       nickname: '', weekBest: { week: '', score: 0, sent: true },
     };
     return d;
