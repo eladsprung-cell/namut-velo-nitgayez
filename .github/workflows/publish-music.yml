@@ -1,0 +1,43 @@
+name: Publish music
+
+# Upload your songs as .zip file(s) to the "music" release of THIS repo
+# (Releases -> music -> Edit -> drag the zip -> Update release), then run:
+# Actions -> "Publish music" -> Run workflow.
+# Duplicates are removed, every song is volume-normalized and compressed, and the result is
+# published to the public releases repo. Phones download each song once, while playing.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  RELEASES_REPO: ${{ github.repository_owner }}/namut-velo-nitgayez-releases
+
+jobs:
+  music:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install ffmpeg
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
+      - name: Download the uploaded songs
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p in
+          gh release download music -R "${{ github.repository }}" -D in
+          ls -la in
+      - name: Remove duplicates, normalize, compress
+        run: python3 scripts/prepare-music.py in out && rm -rf out/_src
+      - name: Publish to the releases repo
+        env:
+          GH_TOKEN: ${{ secrets.RELEASES_TOKEN }}
+        run: |
+          gh release delete music -R "$RELEASES_REPO" --yes --cleanup-tag || true
+          sleep 5
+          # --latest=false keeps the permanent APK download link pointing at the newest game version
+          gh release create music -R "$RELEASES_REPO" --latest=false --title "Music" \
+            --notes "Game music, downloaded by the game one song at a time." out/music.json
+          gh release upload music -R "$RELEASES_REPO" out/*.ogg
+          echo "### ✅ $(python3 -c "import json;print(len(json.load(open('out/music.json'))['tracks']))") שירים פורסמו" >> $GITHUB_STEP_SUMMARY

@@ -116,6 +116,8 @@ export interface AudioConfig {
   sfx: Record<string, string>;
   music: Record<string, string>;
   volume: { sfx: number; music: number };
+  /** downloaded background-music playlist (see core/Music.ts) */
+  playlist?: { baseUrl: string; maxCachedSongs: number; volume?: number };
 }
 
 export interface Prize { type: 'currency' | 'keys' | 'skateboards' | 'headstart' | 'scoreBooster' | 'jackpot'; amount: number; weight: number }

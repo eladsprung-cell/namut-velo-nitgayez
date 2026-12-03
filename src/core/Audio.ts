@@ -1,7 +1,9 @@
 // Plays sound files listed in assets/audio/audio.json. A sound effect without a file uses the
-// built-in generated sound (Synth.ts); missing music is skipped silently.
+// built-in generated sound (Synth.ts). Background music is the downloaded playlist (Music.ts);
+// if no playlist is configured, the old per-screen music files are used (missing = silent).
 import { AudioConfig, assetUrl } from './config';
 import { Synth } from './Synth';
+import { Music } from './Music';
 
 export class AudioManager {
   private sfx = new Map<string, HTMLAudioElement>();
@@ -11,9 +13,14 @@ export class AudioManager {
   musicOn = true;
 
   private synth: Synth;
+  private playlist: Music | null = null;
 
   constructor(private cfg: AudioConfig) {
     this.synth = new Synth(cfg.volume.sfx);
+    if (cfg.playlist?.baseUrl) {
+      this.playlist = new Music(cfg.playlist);
+      this.playlist.volume = cfg.playlist.volume ?? cfg.volume.music;
+    }
     for (const [k, file] of Object.entries(cfg.sfx)) this.probe(file, (a) => this.sfx.set(k, a));
     for (const [k, file] of Object.entries(cfg.music)) this.probe(file, (a) => { a.loop = true; this.music.set(k, a); });
   }
@@ -36,6 +43,11 @@ export class AudioManager {
   }
 
   playMusic(name: string) {
+    if (this.playlist) {
+      // one continuous playlist for the menu and the runs
+      if (this.musicOn) this.playlist.play(); else this.playlist.pause();
+      return;
+    }
     const a = this.music.get(name);
     if (this.currentMusic && this.currentMusic !== a) this.currentMusic.pause();
     this.currentMusic = a;
@@ -44,5 +56,8 @@ export class AudioManager {
     a.play().catch(() => {});
   }
 
-  stopMusic() { this.currentMusic?.pause(); }
+  stopMusic() {
+    this.currentMusic?.pause();
+    this.playlist?.pause();
+  }
 }

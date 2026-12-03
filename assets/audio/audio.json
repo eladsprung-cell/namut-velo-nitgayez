@@ -1,5 +1,5 @@
 {
-  "_doc": "Put sound files in assets/audio/ and list them here. A sound effect without a file uses a built-in generated sound (src/core/Synth.ts), so you only need files for sounds you want to replace. Missing music is skipped.",
+  "_doc": "Sound effects: put files in assets/audio/ and list them in 'sfx' (a missing file uses a built-in generated sound). Music: the songs are published with the 'Publish music' GitHub workflow and downloaded by the game one at a time (playlist.baseUrl = where music.json and the songs are; maxCachedSongs = how many songs a phone keeps). Remove 'playlist' to use the old 'music' files instead.",
   "sfx": {
     "coin": "coin.mp3",
     "jump": "jump.mp3",
@@ -18,5 +18,9 @@
   "volume": {
     "sfx": 0.8,
     "music": 0.5
+  },
+  "playlist": {
+    "baseUrl": "https://github.com/eladsprung-cell/namut-velo-nitgayez-releases/releases/download/music/",
+    "maxCachedSongs": 40
   }
 }
