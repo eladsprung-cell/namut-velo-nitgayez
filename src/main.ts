@@ -219,7 +219,11 @@ async function boot() {
   });
   const meta = new MetaUI(ui, cfg, progress, lb, cal, audio);
   ui.onShow = (name) => {
-    if (name === 'menu') meta.refreshMenu();
+    if (name === 'menu') {
+      meta.refreshMenu();
+      // daily login calendar pops up by itself (not before the first run: the tutorial comes first)
+      if (save.data.totalRuns > 0) setTimeout(() => meta.maybeAutoLogin(), 400);
+    }
     if (name === 'pause') meta.refreshPause(game.liveRun());
   };
   const account = new AccountUI(ui, cloud, cloudCfg, audio, () => updUI.openSettings());

@@ -298,6 +298,32 @@ export class Progress {
     return this.nextWeekLetter();
   }
 
+  // ================================================================ daily login
+  /** Today's place on the login calendar: index (0-based day), whether it can be claimed, and the
+   *  number of days already claimed in this cycle (for drawing the calendar). */
+  login(): { index: number; claimable: boolean; claimed: number; enabled: boolean } {
+    const c = this.cfg.economy.dailyLogin;
+    const n = c?.rewards.length ?? 0;
+    if (!c?.enabled || !n) return { index: 0, claimable: false, claimed: 0, enabled: false };
+    const st = this.d.login ?? { last: '', streak: 0 };
+    const today = this.cal.dateKey();
+    if (st.last === today) return { index: Math.max(0, st.streak - 1), claimable: false, claimed: st.streak, enabled: true };
+    const continues = st.last === Calendar.addDays(today, -1) || !c.resetOnMiss;
+    const claimed = continues && st.streak < n ? st.streak : 0;
+    return { index: claimed, claimable: true, claimed, enabled: true };
+  }
+
+  /** Claim today's login reward (queued for display). */
+  claimLogin(): boolean {
+    const l = this.login();
+    if (!l.claimable) return false;
+    const r = this.cfg.economy.dailyLogin!.rewards[l.index];
+    this.d.login = { last: this.cal.dateKey(), streak: l.index + 1 };
+    this.grant(r, `${this.tr('dailyLogin')} · ${this.tr('day')} ${l.index + 1}`);
+    this.save.save();
+    return true;
+  }
+
   // ================================================================ rewards
   /** Grant a reward and queue it for display. Boxes are opened right away. */
   grant(r: Reward, title: string, box?: 'normal' | 'super', queue = true): Granted {

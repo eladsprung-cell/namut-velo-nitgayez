@@ -337,3 +337,15 @@ h1, h2, .bo-amount, .score { font-weight: 800; letter-spacing: .2px; }
 @keyframes badgePop { from { transform: scale(0); } to { transform: scale(1); } }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: .01s !important; animation-iteration-count: 1 !important; } }
 .btn.ac-google { background-image: linear-gradient(180deg, #ffffff, #eceff3); color: #222; text-shadow: none; }
+
+/* daily login calendar */
+.login-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+.lg-day { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 8px 4px; border-radius: 12px; background: rgba(255,255,255,.08); border: 1px solid var(--line); }
+.lg-day small { font-size: 11px; opacity: .8; }
+.lg-day .lg-ic { font-size: 26px; line-height: 1.1; }
+.lg-day b { font-size: 12px; line-height: 1.1; }
+.lg-day.got { background: rgba(46,204,113,.22); opacity: .75; }
+.lg-day.now { box-shadow: 0 0 0 3px var(--gold) inset, 0 0 16px rgba(255,211,77,.5); animation: lgPulse 1.2s ease-in-out infinite; }
+.lg-day.last { grid-column: span 2; background: linear-gradient(135deg, rgba(197,140,255,.35), rgba(255,211,77,.3)); }
+.lg-day.last .lg-ic { font-size: 34px; }
+@keyframes lgPulse { 50% { transform: scale(1.06); } }

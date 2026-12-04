@@ -45,6 +45,8 @@ export interface SaveData {
   /** leaderboard nickname ('' = automatic) and this week's best submitted score */
   nickname: string;
   weekBest: { week: string; score: number; sent: boolean };
+  /** daily login calendar: last = date key of the last claim; streak = days claimed in the current cycle */
+  login?: { last: string; streak: number };
   /** ms timestamp of the last change, used to decide whether local or cloud is newer */
   savedAt: number;
   /** Firebase uid this progress belongs to ('' = not synced yet) */
@@ -82,6 +84,7 @@ export class SaveManager {
       word: { date: '', got: 0, streak: 0, lastDone: '' },
       weekWord: { week: '', got: 0, lastDone: '' },
       nickname: '', weekBest: { week: '', score: 0, sent: true },
+      login: { last: '', streak: 0 },
     };
     return d;
   }

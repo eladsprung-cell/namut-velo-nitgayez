@@ -97,7 +97,7 @@ export interface MissionsConfig {
   setReward: { box: 'normal' | 'super' };
   sets: MissionDef[][];
 }
-export interface Reward { type: 'currency' | 'keys' | 'box' | 'superBox'; amount: number }
+export interface Reward { type: 'currency' | 'keys' | 'skateboards' | 'headstart' | 'scoreBooster' | 'box' | 'superBox'; amount: number }
 export interface AwardDef { id: string; icon: string; stat: string; tiers: number[]; rewards: Reward[] }
 export interface WordsConfig {
   firstLetterAfterMeters: [number, number]; letterGapMeters: [number, number];
@@ -190,6 +190,8 @@ export interface EconomyConfig {
   revive: { baseKeys: number; multiplierPerRevive: number; offerSeconds: number; invulnerableSeconds: number; clearDistance: number };
   mysteryBox: { price: number; prizes: Prize[] };
   superMysteryBox: { priceKeys: number; prizes: Prize[] };
+  /** daily login reward calendar (see docs/CONFIG.md) */
+  dailyLogin?: { enabled: boolean; resetOnMiss: boolean; autoOpen: boolean; rewards: Reward[] };
 }
 
 export type BoardAbility = 'none' | 'doubleJump' | 'autoRoll' | 'highJump' | 'slowFall' | 'speedUp' | 'instantLane';

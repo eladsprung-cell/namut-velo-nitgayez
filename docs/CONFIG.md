@@ -68,6 +68,7 @@
   - `offerSeconds`: כמה שניות מוצגת ההצעה.
   - `invulnerableSeconds`, `clearDistance`: כמה שניות של חסינות אחרי ההמשך, וכמה מטרים מנוקים ממכשולים.
 - `mysteryBox` / `superMysteryBox`: מחיר (במטבע או במפתחות) וטבלת פרסים.
+- `dailyLogin`: פרס כניסה יומי (לוח 7 ימים, לפי תאריך ישראל). `enabled` = פעיל או לא, `resetOnMiss` = פספוס יום מחזיר ליום 1, `autoOpen` = הלוח נפתח לבד בתפריט כשיש פרס שמחכה, `rewards` = הפרס של כל יום לפי הסדר (אפשר יותר או פחות מ-7). סוגים: `currency`, `keys`, `skateboards`, `headstart`, `scoreBooster`, `box`, `superBox`. אחרי היום האחרון מתחילים שוב מיום 1.
   - `weight` הוא הסיכוי היחסי של כל פרס. משקל 0.5 לעומת סך של כ-100 = סיכוי של חצי אחוז.
   - סוגי פרסים: currency (הגעת לתפילה), keys, skateboards, headstart, scoreBooster, jackpot.
 

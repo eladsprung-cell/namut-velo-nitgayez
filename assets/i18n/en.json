@@ -320,5 +320,13 @@
   "rare": "Rare",
   "common": "Common",
   "pu_chezi": "A Call from Chezi",
-  "fx_chezi": "A call from Chezi! Mega jump! 📞"
+  "fx_chezi": "A call from Chezi! Mega jump! 📞",
+  "dailyLogin": "Daily Reward",
+  "day": "Day",
+  "loginHint": "Come back every day for a bigger reward. Day 7: a super box!",
+  "loginHintReset": "Come back every day in a row. Miss a day and you start again from day 1. Day 7: a super box!",
+  "loginComeBack": "See you tomorrow!",
+  "rw_skateboards": "skateboards",
+  "rw_headstart": "head starts",
+  "rw_scoreBooster": "score boosters"
 }

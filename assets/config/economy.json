@@ -34,5 +34,20 @@
       { "type": "scoreBooster", "amount": 2, "weight": 10 },
       { "type": "jackpot", "amount": 50000, "weight": 2 }
     ]
+  },
+  "dailyLogin": {
+    "_doc": "Daily login reward: open the game on consecutive days (Israel date) to climb the 7-day calendar. resetOnMiss = missing a day starts again from day 1. After the last day it starts again. autoOpen = show the calendar by itself on the menu when today's reward is waiting. Reward types: currency, keys, skateboards, headstart, scoreBooster, box, superBox.",
+    "enabled": true,
+    "resetOnMiss": true,
+    "autoOpen": true,
+    "rewards": [
+      { "type": "currency", "amount": 200 },
+      { "type": "skateboards", "amount": 1 },
+      { "type": "currency", "amount": 500 },
+      { "type": "keys", "amount": 1 },
+      { "type": "box", "amount": 1 },
+      { "type": "headstart", "amount": 1 },
+      { "type": "superBox", "amount": 1 }
+    ]
   }
 }

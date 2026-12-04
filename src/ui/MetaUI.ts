@@ -60,6 +60,7 @@ export class MetaUI {
     this.buildLeaderboard();
     this.buildShabbat();
     this.buildReward();
+    this.buildLogin();
     this.buildPauseExtras();
   }
 
@@ -68,7 +69,7 @@ export class MetaUI {
   /** Android back button. Returns true if handled. */
   back(): boolean {
     const cur = this.ui.current;
-    if (cur === 'missions' || cur === 'awards' || cur === 'word' || cur === 'lb') { this.ui.show('menu'); return true; }
+    if (cur === 'missions' || cur === 'awards' || cur === 'word' || cur === 'lb' || cur === 'login') { this.ui.show('menu'); return true; }
     if (cur === 'shabbat' || cur === 'reward') return true;
     return false;
   }
@@ -82,6 +83,7 @@ export class MetaUI {
         <button class="btn small gray side-btn" id="mx-word">🔤<span class="side-lbl" id="mx-wordp">0/0</span></button>
         <button class="btn small gray side-btn" id="mx-awards">🎖️<span class="badge" id="mx-aw-badge" hidden>0</span></button>
         <button class="btn small gray side-btn" id="mx-lb">🏆</button>
+        <button class="btn small gray side-btn" id="mx-login">📅<span class="badge" id="mx-lg-badge" hidden>!</span></button>
       </div>`);
     menu.appendChild(side);
     const ev = this.ui.el(`<button class="pill event-pill" id="mx-event" hidden></button>`);
@@ -90,6 +92,7 @@ export class MetaUI {
     side.querySelector('#mx-word')!.addEventListener('click', () => this.openWord());
     side.querySelector('#mx-awards')!.addEventListener('click', () => this.openAwards());
     side.querySelector('#mx-lb')!.addEventListener('click', () => this.openLeaderboard());
+    side.querySelector('#mx-login')!.addEventListener('click', () => this.openLogin());
     ev.addEventListener('click', () => {
       const e = this.cal.todayEvent();
       if (e) this.ui.toast(`${e.icon} ${L(e.desc)}`);
@@ -109,6 +112,9 @@ export class MetaUI {
     const b = m.querySelector('#mx-aw-badge') as HTMLElement;
     b.hidden = n === 0;
     b.textContent = String(n);
+    const lg = this.progress.login();
+    (m.querySelector('#mx-login') as HTMLElement).hidden = !lg.enabled;
+    (m.querySelector('#mx-lg-badge') as HTMLElement).hidden = !lg.claimable;
     const ev = m.querySelector('#mx-event') as HTMLElement;
     const e = this.cal.todayEvent();
     ev.hidden = !e;
@@ -470,6 +476,59 @@ export class MetaUI {
       body.innerHTML = '';
       this.boxes.show(items, () => this.nextReward());
     } else reveal();
+  }
+
+  // ================================================================ daily login
+  private loginShownFor = '';
+
+  private buildLogin() {
+    const s = this.ui.add('login', `
+      <div class="screen dim" id="login">
+        <div class="panel">
+          <h2>📅 ${t('dailyLogin')}</h2>
+          <div class="muted" id="lg-hint"></div>
+          <div class="login-grid" id="lg-days"></div>
+          <button class="btn big" id="lg-claim"></button>
+          <button class="btn gray" id="lg-back">${t('back')}</button>
+        </div>
+      </div>`);
+    s.addEventListener('pointerdown', (e) => e.stopPropagation());
+    s.querySelector('#lg-back')!.addEventListener('click', () => this.ui.show('menu'));
+    s.querySelector('#lg-claim')!.addEventListener('click', () => {
+      if (!this.progress.claimLogin()) return;
+      this.audio.play('button');
+      this.showPending(() => this.openLogin());
+    });
+  }
+
+  /** Show the calendar by itself once a day, when today's reward is waiting (returns true if shown). */
+  maybeAutoLogin(): boolean {
+    const lg = this.progress.login();
+    const today = this.cal.dateKey();
+    if (!lg.claimable || !this.cfg.economy.dailyLogin?.autoOpen || this.loginShownFor === today) return false;
+    if (this.ui.current !== 'menu') return false;
+    this.loginShownFor = today;
+    this.openLogin();
+    return true;
+  }
+
+  openLogin() {
+    const s = this.screen('login');
+    const lg = this.progress.login();
+    const rewards = this.cfg.economy.dailyLogin?.rewards ?? [];
+    s.querySelector('#lg-hint')!.textContent = t(this.cfg.economy.dailyLogin?.resetOnMiss ? 'loginHintReset' : 'loginHint');
+    s.querySelector('#lg-days')!.innerHTML = rewards.map((r, i) => {
+      const got = i < lg.claimed;
+      const now = i === lg.index && lg.claimable;
+      const last = i === rewards.length - 1;
+      const amount = r.type === 'box' || r.type === 'superBox' ? t('rw_' + r.type) : fmt(r.amount);
+      return `<div class="lg-day${got ? ' got' : ''}${now ? ' now' : ''}${last ? ' last' : ''}">
+        <small>${t('day')} ${i + 1}</small><span class="lg-ic">${got ? '✅' : prizeIcon(r.type)}</span><b>${esc(amount)}</b></div>`;
+    }).join('');
+    const btn = s.querySelector('#lg-claim') as HTMLButtonElement;
+    btn.disabled = !lg.claimable;
+    btn.textContent = lg.claimable ? `${t('claim')} · ${t('day')} ${lg.index + 1}` : `✅ ${t('loginComeBack')}`;
+    this.ui.show('login');
   }
 
   // ================================================================ pause screen
