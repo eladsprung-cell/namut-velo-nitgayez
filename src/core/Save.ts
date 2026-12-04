@@ -47,6 +47,8 @@ export interface SaveData {
   weekBest: { week: string; score: number; sent: boolean };
   /** daily login calendar: last = date key of the last claim; streak = days claimed in the current cycle */
   login?: { last: string; streak: number };
+  /** friends: my friend code and the groups I joined (codes) */
+  social?: { code: string; groups: string[] };
   /** ms timestamp of the last change, used to decide whether local or cloud is newer */
   savedAt: number;
   /** Firebase uid this progress belongs to ('' = not synced yet) */

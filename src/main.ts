@@ -21,6 +21,8 @@ import { Calendar } from './core/Calendar';
 import { Progress } from './core/Progress';
 import { Leaderboard } from './core/Leaderboard';
 import { MetaUI } from './ui/MetaUI';
+import { Friends } from './core/Friends';
+import { FriendsUI } from './ui/FriendsUI';
 import { NamePicker, loadNames } from './core/Names';
 import { guessQuality, lowerQuality, setQuality } from './game/Quality';
 
@@ -137,7 +139,7 @@ async function boot() {
       progress.commitRun({ stats: r.stats, score: r.score, distance: r.distance });
       d.totalRuns++;
       save.save();
-      lb.report(r.score);
+      lb.report(r.score).then(() => friends.publish()).catch(() => {});
       ui.showGameOver(r, isNewHigh);
       // rewards earned during the run (mission sets, daily word, boxes), then maybe the notification prompt
       meta.showPending(() => {
@@ -236,6 +238,7 @@ async function boot() {
       if (save.data.totalRuns > 0) setTimeout(() => meta.maybeAutoLogin(), 400);
     }
     if (name === 'pause') meta.refreshPause(game.liveRun());
+    if (name === 'friends') friendsUI.refresh();
   };
   {
     // Settings: play the tutorial again (starts a run with it right away)
@@ -250,6 +253,15 @@ async function boot() {
     });
   }
   const account = new AccountUI(ui, cloud, cloudCfg, audio, () => updUI.openSettings());
+  // friends & groups (menu → 👥)
+  const friends = new Friends(cfg.leaderboard.friends, cloud, save, cal, lb);
+  const friendsUI = new FriendsUI(ui, friends, audio, () => account.open('friends'), () => updates.status.latest?.apkUrl ?? '');
+  if (friends.enabled) {
+    const side = document.querySelector('#menu .menu-side')!;
+    const b = ui.el(`<button class="btn small gray side-btn" id="mx-friends">👥</button>`);
+    side.insertBefore(b, side.querySelector('#mx-login'));
+    b.addEventListener('click', () => friendsUI.open());
+  }
 
   const rabbis = await loadNames(cfg.game.obstacles.shtenderNamesFile);
   game.setNames(new NamePicker(rabbis, cfg.game.obstacles.shtenderDefaultName));
@@ -289,6 +301,7 @@ async function boot() {
     const screen = ui.current;
     if (screen === 'shabbat') CapApp.exitApp();
     else if (meta.back()) { /* handled */ }
+    else if (friendsUI.back()) { /* handled */ }
     else if (game.state === 'running' || ui.counting) pauseIfRunning();
     else if (game.state === 'paused') resumeWithCountdown();
     else if (screen === 'shop') { shop['close'](); }

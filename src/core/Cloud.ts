@@ -244,7 +244,9 @@ export class Cloud {
     const uid = this.user?.uid ?? this.save.data.ownerUid ?? '';
     this.busy = true;
     try {
+      const social = this.save.data.social; // friends and groups aren't progress: keep them
       this.save.replaceProgress(null, uid);
+      if (social) this.save.data.social = social;
       // one-time hints (tutorial etc.) start over; asking for notifications again isn't needed
       const f = this.save.data.flags;
       this.save.data.flags = f.notifAsked ? { notifAsked: true } : {};

@@ -42,6 +42,68 @@ service cloud.firestore {
         && (resource == null || request.resource.data.score >= resource.data.score);
     }
 
+    // ---------------------------------------------------------------- friends & groups
+    // Only real accounts (Google / email), not guests.
+    function member() {
+      return request.auth != null && request.auth.token.firebase.sign_in_provider != 'anonymous';
+    }
+
+    // Public card: name, best score, this week's best. Read one at a time by uid (no listing);
+    // only its owner writes it.
+    match /profiles/{uid} {
+      allow get: if request.auth != null;
+      allow create, update: if member() && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(['name', 'best', 'week', 'weekScore', 'runner', 'updatedAt'])
+        && request.resource.data.name is string
+        && request.resource.data.name.size() > 0 && request.resource.data.name.size() <= 20
+        && request.resource.data.best is int && request.resource.data.best >= 0 && request.resource.data.best <= 50000000
+        && request.resource.data.week is string && request.resource.data.week.size() <= 10
+        && request.resource.data.weekScore is int && request.resource.data.weekScore >= 0 && request.resource.data.weekScore <= 50000000
+        && request.resource.data.runner is string && request.resource.data.runner.size() <= 32
+        && request.resource.data.updatedAt == request.time;
+      allow delete: if request.auth != null && request.auth.uid == uid;
+
+      // Friend list. Adding a friend writes both sides (A's list gets B, B's list gets A), so a player may
+      // write a row in their own list or the row with their own id in someone else's list.
+      match /friends/{fid} {
+        allow read: if request.auth != null && request.auth.uid == uid;
+        allow create: if member() && (request.auth.uid == uid || request.auth.uid == fid) && uid != fid
+          && request.resource.data.keys().hasOnly(['since'])
+          && request.resource.data.since == request.time;
+        allow delete: if request.auth != null && (request.auth.uid == uid || request.auth.uid == fid);
+      }
+    }
+
+    // Friend code -> uid. Read one code at a time (no listing); made once by its owner, never changed.
+    match /codes/{code} {
+      allow get: if request.auth != null;
+      allow create: if member() && code.size() >= 4 && code.size() <= 12
+        && request.resource.data.keys().hasOnly(['uid'])
+        && request.resource.data.uid == request.auth.uid;
+    }
+
+    // Groups: the document id is the join code. Anyone signed in with the code can read it and its members.
+    match /groups/{gid} {
+      allow get: if request.auth != null;
+      allow create: if member() && gid.size() >= 4 && gid.size() <= 12
+        && request.resource.data.keys().hasOnly(['name', 'owner', 'createdAt'])
+        && request.resource.data.name is string
+        && request.resource.data.name.size() > 0 && request.resource.data.name.size() <= 24
+        && request.resource.data.owner == request.auth.uid
+        && request.resource.data.createdAt == request.time;
+
+      match /members/{uid} {
+        allow read: if request.auth != null;
+        allow create, update: if member() && request.auth.uid == uid
+          && exists(/databases/$(database)/documents/groups/$(gid))
+          && request.resource.data.keys().hasOnly(['joinedAt'])
+          && request.resource.data.joinedAt == request.time;
+        // leave yourself, or the group's owner removes someone
+        allow delete: if request.auth != null && (request.auth.uid == uid
+          || get(/databases/$(database)/documents/groups/$(gid)).data.owner == request.auth.uid);
+      }
+    }
+
     function isCurrentWeek(week) {
       let p = week.split('-');
       let start = timestamp.date(int(p[0]), int(p[1]), int(p[2]));

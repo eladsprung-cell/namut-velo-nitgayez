@@ -374,3 +374,29 @@ h1, h2, .bo-amount, .score { font-weight: 800; letter-spacing: .2px; }
 @keyframes tutDown { 0% { transform: translateY(-50px); opacity: 0; } 25% { opacity: 1; } 100% { transform: translateY(60px); opacity: 0; } }
 @keyframes tutLR { 0%, 100% { transform: translateX(-70px); } 50% { transform: translateX(70px); } }
 @keyframes tutTap { 0%, 40%, 100% { transform: scale(1); } 20%, 60% { transform: scale(.78); } }
+
+/* friends */
+.fr-col { display: flex; flex-direction: column; gap: 8px; }
+.fr-col[hidden], .fr-main[hidden], .fr-guest[hidden], .fr-ghead[hidden], #fr-mode[hidden], #fr-list[hidden] { display: none; }
+.fr-main { display: flex; flex-direction: column; gap: 8px; min-height: 0; flex: 1; }
+.fr-guest { display: flex; flex-direction: column; gap: 12px; padding: 12px 4px; }
+.fr-code { display: flex; align-items: center; justify-content: center; gap: 8px; flex-wrap: wrap; font-size: 15px; }
+.fr-code b { font-size: 22px; letter-spacing: 3px; color: var(--gold); font-family: monospace; direction: ltr; }
+.btn.wa { background-image: linear-gradient(180deg, #2fd16b, #1a9e4c); }
+.fr-form { display: flex; gap: 8px; }
+.fr-form .field { padding: 9px 12px; font-size: 16px; }
+.fr-form .btn { white-space: nowrap; }
+.fr-chips { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 2px; }
+.chip { flex-shrink: 0; border: 1px solid var(--line); background: var(--card); color: #fff; border-radius: 999px; padding: 6px 12px; font: 700 14px var(--font); }
+.chip.on { background: linear-gradient(180deg, #3fae52, #23763a); border-color: transparent; }
+.fr-ghead { display: flex; flex-direction: column; gap: 4px; }
+.tabs.seg.small .tab { padding: 6px 8px; font-size: 14px; }
+.fr-x { padding: 2px 8px; min-width: 0; }
+.fr-empty { padding: 10px; text-align: center; }
+#friends .lb-list { flex: 1; min-height: 80px; }
+/* short screens: a tighter side column so it never reaches the play button */
+@media (max-height: 720px) {
+  .menu-side { top: calc(max(12px, env(safe-area-inset-top)) + 150px); gap: 5px; }
+  .side-btn { width: 44px; height: 44px; font-size: 19px; }
+  .side-btn .side-lbl { font-size: 10px; }
+}

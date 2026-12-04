@@ -4,5 +4,23 @@
   "topCount": 50,
   "cacheSeconds": 120,
   "maxPlausibleScore": 50000000,
-  "nameMaxLength": 16
+  "nameMaxLength": 16,
+  "friends": {
+    "_doc": "Friends and groups (menu → 👥). Needs a Google / email account (requireAccount). codeLength: friend / group codes. maxFriends, maxGroups (groups per player), maxGroupMembers. Invite texts: {code} = the code, {name} = the group's name; the app's download link is added automatically when known.",
+    "enabled": true,
+    "requireAccount": true,
+    "codeLength": 6,
+    "maxFriends": 100,
+    "maxGroups": 10,
+    "maxGroupMembers": 200,
+    "groupNameMaxLength": 24,
+    "inviteFriendText": {
+      "he": "בוא נתחרה ב'נמות ולא נתגייז'! 🏃\nקוד החבר שלי: {code}\n(במשחק: 👥 חברים ← הוסף חבר)",
+      "en": "Let's compete in 'Namut Velo Nitgayez'! 🏃\nMy friend code: {code}\n(In the game: 👥 Friends → Add friend)"
+    },
+    "inviteGroupText": {
+      "he": "הצטרפו לקבוצה \"{name}\" ב'נמות ולא נתגייז'! 🏆\nקוד הקבוצה: {code}\n(במשחק: 👥 חברים ← קבוצות ← הצטרף)",
+      "en": "Join the group \"{name}\" in 'Namut Velo Nitgayez'! 🏆\nGroup code: {code}\n(In the game: 👥 Friends → Groups → Join)"
+    }
+  }
 }

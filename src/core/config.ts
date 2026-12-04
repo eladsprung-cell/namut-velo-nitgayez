@@ -118,7 +118,12 @@ export interface EventsConfig {
   shabbat: { enabled: boolean; holidays?: boolean; lat: number; lon: number; candleLightingMinutes: number; havdalahMinutes: number; extraBlocked: { from: string; to: string }[] };
   days: DayEvent[];
 }
-export interface LeaderboardConfig { collection: string; topCount: number; cacheSeconds: number; maxPlausibleScore: number; nameMaxLength: number }
+export interface LeaderboardConfig { collection: string; topCount: number; cacheSeconds: number; maxPlausibleScore: number; nameMaxLength: number; friends: FriendsConfig }
+
+export interface FriendsConfig {
+  enabled: boolean; requireAccount: boolean; codeLength: number; maxFriends: number; maxGroups: number;
+  maxGroupMembers: number; groupNameMaxLength: number; inviteFriendText: LocalizedName; inviteGroupText: LocalizedName;
+}
 
 export interface LocalizedName { he: string; en: string }
 
