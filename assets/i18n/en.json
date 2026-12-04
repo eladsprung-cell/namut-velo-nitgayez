@@ -328,5 +328,11 @@
   "loginComeBack": "See you tomorrow!",
   "rw_skateboards": "skateboards",
   "rw_headstart": "head starts",
-  "rw_scoreBooster": "score boosters"
+  "rw_scoreBooster": "score boosters",
+  "resetAccount": "Reset account",
+  "resetTitle": "Reset your account?",
+  "resetBody": "All progress will be erased: high score, currency, keys, characters, skateboards, upgrades, missions and rewards. The game starts over (in the cloud too). Settings (language, sound) are kept.",
+  "resetSureTitle": "Are you completely sure?",
+  "resetSureBody": "This can't be undone!",
+  "resetConfirm": "Yes, reset everything"
 }

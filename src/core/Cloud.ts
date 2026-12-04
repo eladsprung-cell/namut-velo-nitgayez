@@ -234,6 +234,27 @@ export class Cloud {
     this.onProgressReplaced();
   }
 
+  /**
+   * Reset this player's progress to a brand-new game (same account, same sign-in). The cloud copy is
+   * overwritten too, so the old progress doesn't come back. Works offline: the reset copy is newer and
+   * is uploaded on the next sync. Sound / language settings stay.
+   */
+  async resetProgress() {
+    await Promise.race([this.init().catch(() => {}), new Promise((r) => setTimeout(r, 5000))]);
+    const uid = this.user?.uid ?? this.save.data.ownerUid ?? '';
+    this.busy = true;
+    try {
+      this.save.replaceProgress(null, uid);
+      // one-time hints (tutorial etc.) start over; asking for notifications again isn't needed
+      const f = this.save.data.flags;
+      this.save.data.flags = f.notifAsked ? { notifAsked: true } : {};
+      this.save.data.savedAt = Date.now();
+      this.save.save(false);
+      if (this.user && uid) await this.uploadNow(true).catch(() => {});
+    } finally { this.busy = false; }
+    this.onProgressReplaced();
+  }
+
   /** Firestore access for other modules (leaderboard). Signs in as a guest if needed. */
   async firestore() {
     await this.requireReady();

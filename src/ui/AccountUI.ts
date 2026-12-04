@@ -111,6 +111,17 @@ export class AccountUI {
     const row = this.ui.el(`<div class="toggle-row"><span>${t('account')}</span><button class="btn small" id="st-account"></button></div>`);
     panel.insertBefore(row, before);
     row.querySelector('button')!.addEventListener('click', () => this.open('settings'));
+    // reset all progress (double confirmation)
+    const reset = this.ui.el(`<button class="btn tiny danger-link" id="st-reset">🗑️ ${t('resetAccount')}</button>`);
+    panel.insertBefore(reset, panel.querySelector('.st-about'));
+    reset.addEventListener('click', async () => {
+      if (!(await this.confirm(t('resetTitle'), t('resetBody'), t('resetAccount'), true))) return;
+      if (!(await this.confirm(t('resetSureTitle'), t('resetSureBody'), t('resetConfirm'), true))) return;
+      (reset as HTMLButtonElement).disabled = true;
+      reset.textContent = t('working');
+      try { await this.cloud.resetProgress(); }
+      catch { (reset as HTMLButtonElement).disabled = false; reset.textContent = `🗑️ ${t('resetAccount')}`; this.ui.toast(t('err_unknown')); }
+    });
   }
 
   private openEmail() {
