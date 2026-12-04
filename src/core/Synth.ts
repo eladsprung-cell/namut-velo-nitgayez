@@ -53,6 +53,8 @@ const VOICES: Record<string, Voice> = {
   tick: (c, o, t) => tone(c, o, t, 'sine', 880, 880, 0.12, 0.25),
   // a short bark (the police dog)
   bark: (c, o, t) => { tone(c, o, t, 'sawtooth', 420, 260, 0.09, 0.2); tone(c, o, t + 0.13, 'sawtooth', 460, 280, 0.1, 0.18); },
+  // pogo: a spring "boing" + phone ring
+  pogo: (c, o, t) => { tone(c, o, t, 'sine', 180, 900, 0.35, 0.3); tone(c, o, t + 0.05, 'triangle', 260, 1300, 0.3, 0.12); [0, 1, 2, 3].forEach((i) => tone(c, o, t + 0.35 + i * 0.06, 'square', i % 2 ? 1320 : 1660, i % 2 ? 1320 : 1660, 0.05, 0.05)); },
   // mystery box: rattling, then a bright burst
   boxShake: (c, o, t) => { for (let i = 0; i < 5; i++) noise(c, o, t + i * 0.07, 0.06, 0.22, 'bandpass', 700 + i * 120, 1400); },
   boxOpen: (c, o, t) => { noise(c, o, t, 0.5, 0.35, 'highpass', 800, 6000); tone(c, o, t, 'sine', 300, 1200, 0.3, 0.2); },

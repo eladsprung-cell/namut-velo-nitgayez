@@ -681,6 +681,40 @@ export class MeshFactory {
           item.add(knob);
           break;
         }
+        case 'chezi': {
+          // "a call from Chezi": a smartphone with an incoming call (green answer button, ringing waves)
+          const screen = canvasTexture(128, 256, (ctx) => {
+            const g = ctx.createLinearGradient(0, 0, 0, 256);
+            g.addColorStop(0, '#1f3b73'); g.addColorStop(1, '#0d1630');
+            ctx.fillStyle = g; ctx.fillRect(0, 0, 128, 256);
+            ctx.fillStyle = '#d9e4ff'; ctx.beginPath(); ctx.arc(64, 70, 30, 0, Math.PI * 2); ctx.fill();
+            hebrewText(ctx, 'ח', 64, 74, 36, '#1f3b73');
+            hebrewText(ctx, 'חזי', 64, 130, 30, '#ffffff');
+            hebrewText(ctx, 'שיחה נכנסת…', 64, 158, 15, '#9fb3d9', 'normal');
+            ctx.fillStyle = '#2ecc71'; ctx.beginPath(); ctx.arc(88, 214, 18, 0, Math.PI * 2); ctx.fill();
+            ctx.fillStyle = '#e74c3c'; ctx.beginPath(); ctx.arc(40, 214, 18, 0, Math.PI * 2); ctx.fill();
+            hebrewText(ctx, '📞', 88, 216, 18, '#ffffff', 'normal');
+          });
+          const shell = mat({ color: '#1b1d21', rough: 0.25, metal: 0.6 });
+          const body = new THREE.Mesh(new RoundedBoxGeometry(0.46, 0.9, 0.07, 3, 0.06), shell);
+          const disp = new THREE.Mesh(new THREE.PlaneGeometry(0.4, 0.8), mat({ map: screen, rough: 0.1, emissive: '#ffffff', emissiveMap: screen, emissiveIntensity: 0.9 }));
+          disp.position.z = 0.037;
+          const back = new THREE.Mesh(new THREE.PlaneGeometry(0.4, 0.8), mat({ map: screen, rough: 0.1, emissive: '#ffffff', emissiveMap: screen, emissiveIntensity: 0.9 }));
+          back.position.z = -0.037; back.rotation.y = Math.PI;
+          const cam = new THREE.Mesh(new THREE.CircleGeometry(0.018, 10), flat('#000000', 0.2));
+          cam.position.set(0, 0.38, 0.038);
+          item.add(body, disp, back, cam);
+          // ringing waves on both sides
+          const wave = flat('#5cff8a', 0.4);
+          for (const sx of [-1, 1]) for (let k = 0; k < 2; k++) {
+            const w = new THREE.Mesh(new THREE.TorusGeometry(0.16 + k * 0.1, 0.018, 4, 12, Math.PI * 0.6), wave);
+            w.position.set(sx * 0.3, 0.3, 0);
+            w.rotation.z = sx > 0 ? -Math.PI * 0.3 : Math.PI * 0.7;
+            item.add(w);
+          }
+          item.rotation.z = 0.25;
+          break;
+        }
         case 'protekzia': {
           const b = this.skateboard();
           b.rotation.set(-0.5, 0, 0.5);

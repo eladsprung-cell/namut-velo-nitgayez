@@ -41,6 +41,8 @@ export interface GameConfig {
     superJumpHeightMultiplier: number; flightHeight: number; flightRiseSpeed: number; flightCoinSpacing: number;
     landingClearDistance: number; landingInvulnerableSeconds: number;
     /** swipe down while flying: drop speed (negative), roll on landing, invulnerability, meters cleared past the landing spot */
+    /** "a call from Chezi" (pogo): jump height, slower gravity (longer in the air), currency spacing on the arc, landing area kept clear */
+    pogo: { height: number; gravityScale: number; coinSpacing: number; invulnerableSeconds: number; clearBeforeLanding: number; clearAfterLanding: number };
     flightDrop: { enabled: boolean; velocity: number; rollOnLanding: boolean; invulnerableSeconds: number; clearAfterLanding: number };
     magnetRange: number; magnetPullSpeed: number;
     currencyMultiplier: number; invulnerableAfterBoardBreak: number;

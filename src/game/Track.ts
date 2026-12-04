@@ -299,6 +299,12 @@ export class Track {
     this.pickups.push({ kind, d, x: this.laneX(lane), y, active: true, letter, obj: this.meshes.pickup(kind === 'letter' || kind === 'wletter' ? kind + '_' + letter : kind) });
   }
 
+  /** Coins at given points (the pogo arc). */
+  addCoinsAt(pts: { d: number; lane: number; y: number }[]) {
+    for (const p of pts) this.coins.push({ d: p.d, x: this.laneX(p.lane), y: p.y, active: true });
+    this.coins.sort((a, b) => a.d - b.d);
+  }
+
   /** Coins high in the air for the flight power-up / headstart, switching lanes every few coins. */
   addAirCoins(from: number, to: number, y: number) {
     const sp = this.cfg.powerups.flightCoinSpacing;

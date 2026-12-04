@@ -106,7 +106,8 @@
       "milner": 0.8,
       "protekzia": 0.9,
       "emun": 1,
-      "avera": 1.2
+      "avera": 1.2,
+      "chezi": 0.7
     },
     "durations": {
       "shakshuka": {
@@ -137,6 +138,7 @@
     "flightCoinSpacing": 2.6,
     "landingClearDistance": 40,
     "landingInvulnerableSeconds": 1.5,
+    "pogo": { "_doc": "'A call from Chezi' (pogo stick): one giant jump. height (m) above where it was picked up; gravityScale < 1 = longer in the air; coinSpacing: currency along the arc; the landing area (clearBeforeLanding..clearAfterLanding m around it) is kept clear except a parked bus to land on. Lower automatically inside tunnels.", "height": 11, "gravityScale": 0.42, "coinSpacing": 2.4, "invulnerableSeconds": 0.6, "clearBeforeLanding": 8, "clearAfterLanding": 18 },
     "flightDrop": {
       "_doc": "Swipe down while flying (Milner / headstart): the flight ends at once and the runner drops fast (velocity, m/s, negative), rolls on landing, and the landing area is cleared (except a parked bus he lands on top of).",
       "enabled": true,

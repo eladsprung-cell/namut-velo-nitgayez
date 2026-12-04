@@ -17,7 +17,7 @@ import { POWERUPS, PowerType } from './powerups';
 import { Particles } from './Particles';
 import { Q } from './Quality';
 
-const POWER_COLORS: Record<string, string> = { shakshuka: '#ff6a2a', milner: '#9fd3ff', protekzia: '#ffb703', emun: '#ffd84a', avera: '#ff4d4d', box: '#c77dff', superBox: '#ffd166' };
+const POWER_COLORS: Record<string, string> = { shakshuka: '#ff6a2a', milner: '#9fd3ff', protekzia: '#ffb703', emun: '#ffd84a', avera: '#ff4d4d', chezi: '#5cff8a', box: '#c77dff', superBox: '#ffd166' };
 
 export type GameState = 'menu' | 'running' | 'paused' | 'caught' | 'over';
 
@@ -89,6 +89,8 @@ export class Game {
   private rolling = false;
   private rollT = 0;
   private dropRoll = false;
+  /** in the air from 'a call from Chezi' (the pogo jump): no collisions until landing */
+  private pogo = false;
   private playerD = 0;
   private speed = 0;
   private runTime = 0;
@@ -454,7 +456,7 @@ export class Game {
   private resetRun() {
     this.lane = this.prevLane = 1;
     this.x = 0; this.y = 0; this.vy = 0;
-    this.grounded = true; this.rolling = false; this.dropRoll = false;
+    this.grounded = true; this.rolling = false; this.dropRoll = false; this.pogo = false;
     this.playerD = 0; this.runTime = 0;
     this.speed = this.cfg.speed.start;
     this.stumbleTimer = 0; this.stumbleCooldown = 0;
@@ -642,18 +644,67 @@ export class Game {
     this.vy = fd.velocity;
     this.dropRoll = fd.rollOnLanding;
     this.invuln = Math.max(this.invuln, fd.invulnerableSeconds);
-    // where he lands: time to fall to the ground and to bus-roof height (gravity is ×0.6 while 'down')
-    const a = this.cfg.physics.gravity * 0.6;
-    const v = -fd.velocity;
+    // gravity is ×0.6 while 'down'
+    this.clearLanding(-fd.velocity, this.cfg.physics.gravity * 0.6, fd.clearAfterLanding);
+    const H = this.cfg.obstacles.busHeight;
+    // the flight's air coins can't be reached any more
+    this.track.coins = this.track.coins.filter((c) => c.pulled || c.d < this.playerD || c.y < H + 1.5);
+    this.audio.play('roll');
+  }
+
+  /**
+   * Make the landing spot safe for a fall that starts now (downward speed v, gravity a): everything in the
+   * way is cleared, except a parked bus he will land on the roof of (he never lands inside an obstacle).
+   */
+  private clearLanding(v: number, a: number, after: number) {
     const fall = (h: number) => (h <= 0 ? 0 : (-v + Math.sqrt(v * v + 2 * a * h)) / a);
     const H = this.cfg.obstacles.busHeight;
     const landGround = this.playerD + this.speed * fall(this.y);
     const landRoof = this.playerD + this.speed * fall(this.y - H);
-    this.track.clearRange(this.playerD - 2, landGround + fd.clearAfterLanding,
+    this.track.clearRange(this.playerD - 2, landGround + after,
       (o) => o.kind === 'bus' && !o.moving && o.d0 <= landRoof - 0.5 && o.d1 >= landGround + 4);
-    // the flight's air coins can't be reached any more
-    this.track.coins = this.track.coins.filter((c) => c.pulled || c.d < this.playerD || c.y < H + 1.5);
-    this.audio.play('roll');
+  }
+
+  /**
+   * "A call from Chezi" (pogo): one giant jump high over the roofs with currency along the arc,
+   * lane changes allowed, no collisions in the air, and a landing spot that is kept clear.
+   */
+  private startPogo() {
+    const pc = this.cfg.powerups.pogo;
+    const p = this.cfg.physics;
+    const g = p.gravity * pc.gravityScale;
+    let h = pc.height;
+    // inside / into a tunnel: stay under the roof
+    const guessT = 2 * Math.sqrt((2 * h) / g);
+    const tz = this.env.tunnels.find((z) => z.d1 > this.playerD - 2 && z.d0 < this.playerD + this.speed * guessT + 5);
+    if (tz) h = Math.max(2, Math.min(h, tz.roof - p.standHeight - 0.4 - this.y));
+    this.pogo = true;
+    this.flight = 'none';
+    this.grounded = false; this.rolling = false; this.rollT = 0; this.dropRoll = false; this.airJumps = 1;
+    this.vy = Math.sqrt(2 * g * h);
+    this.stats.powerups++;
+    this.events.onToast(t('fx_chezi'));
+    this.audio.play('pogo');
+    this.particles.burst(this.x, this.y + 0.5, this.playerD, POWER_COLORS.chezi, 30, this.speed);
+    this.runner.play('jump');
+    // currency along the arc, above the obstacles, switching lanes now and then
+    const y0 = this.y, vy = this.vy;
+    const tUp = vy / g;
+    const tAll = tUp + Math.sqrt((2 * (y0 + h)) / g);
+    const H = this.cfg.obstacles.busHeight;
+    const pts: { d: number; lane: number; y: number }[] = [];
+    let lane = this.lane, k = 0;
+    for (let tt = 0.2; tt < tAll; tt += pc.coinSpacing / this.speed, k++) {
+      const y = y0 + vy * tt - 0.5 * g * tt * tt + 0.9;
+      if (y < H + 1.2) continue;
+      if (k % 9 === 8) lane = Math.max(0, Math.min(2, lane + (Math.random() < 0.5 ? -1 : 1)));
+      pts.push({ d: this.playerD + this.speed * tt, lane, y });
+    }
+    this.track.addCoinsAt(pts);
+    // keep where he comes down clear
+    const landD = this.playerD + this.speed * tAll;
+    this.track.clearRange(landD - pc.clearBeforeLanding, landD + pc.clearAfterLanding,
+      (o) => o.kind === 'bus' && !o.moving && o.d0 <= landD - 3 && o.d1 >= landD + 4);
   }
 
   private tickPowerups(dt: number) {
@@ -684,7 +735,7 @@ export class Game {
         break;
       }
       case 'up':
-        if (this.flight !== 'none') break;
+        if (this.flight !== 'none' || this.pogo) break;
         this.dropRoll = false; // a jump always cancels a pending "drop into a roll"
         if (!this.grounded && this.hasAbility('doubleJump') && this.airJumps === 0) {
           this.airJumps = 1;
@@ -709,7 +760,10 @@ export class Game {
       case 'down':
         if (this.flight === 'up' || this.flight === 'cruise') { this.dropFromFlight(); break; }
         if (this.flight !== 'none') break;
-        if (!this.grounded) { this.vy = Math.min(this.vy, p.fastDropVelocity); this.dropRoll = true; }
+        if (!this.grounded) {
+          this.vy = Math.min(this.vy, p.fastDropVelocity); this.dropRoll = true;
+          if (this.pogo) this.clearLanding(-this.vy, p.gravity * this.cfg.powerups.pogo.gravityScale, this.cfg.powerups.pogo.clearAfterLanding);
+        }
         else this.startRoll();
         break;
       case 'doubleTap':
@@ -816,7 +870,7 @@ export class Game {
       }
       if (!this.grounded) {
         const slow = this.vy < 0 && this.hasAbility('slowFall') ? av.slowFall : 1;
-        this.vy -= p.gravity * (this.flight === 'down' ? 0.6 : 1) * slow * dt;
+        this.vy -= p.gravity * (this.flight === 'down' ? 0.6 : this.pogo ? pu.pogo.gravityScale : 1) * slow * dt;
         this.y += this.vy * dt;
         // land on the ground/roof below; the y <= 0 check is a safety net for when the runner is inside
         // an obstacle (passing through a bus while invulnerable), so he can never fall through the world
@@ -825,6 +879,7 @@ export class Game {
           if (this.vy < -6) this.particles.landDust(this.x, landOn, this.playerD, Math.min(1.6, -this.vy / 14), this.dustColor);
           this.y = landOn; this.vy = 0; this.grounded = true; this.airJumps = 0;
           if (this.flight === 'down') this.flight = 'none';
+          if (this.pogo) { this.pogo = false; this.invuln = Math.max(this.invuln, pu.pogo.invulnerableSeconds); this.audio.play('stumble'); }
           if (this.dropRoll) { this.dropRoll = false; this.startRoll(); }
         }
       }
@@ -855,7 +910,7 @@ export class Game {
     // collisions (none while flying or invulnerable)
     this.stumbleCooldown -= dt;
     const h = this.rolling ? p.rollHeight : p.standHeight;
-    if (this.flight === 'none' && this.invuln <= 0) {
+    if (this.flight === 'none' && !this.pogo && this.invuln <= 0) {
       for (const o of this.track.obstacles) {
         if (o.kind === 'ramp' || o.hit) continue;
         if (!this.overlaps(o, this.x, h)) continue;
@@ -887,7 +942,7 @@ export class Game {
     // pickups
     for (const pk of this.track.pickups) {
       if (!pk.active) continue;
-      if (!pk.pulled && (POWERUPS as readonly string[]).includes(pk.kind) && below(pk.d, pk.x, pk.y)) pk.pulled = true;
+      if (!pk.pulled && ((POWERUPS as readonly string[]).includes(pk.kind) || pk.kind === 'chezi') && below(pk.d, pk.x, pk.y)) pk.pulled = true;
       if (pk.pulled) pull(pk, sm.pullSpeed);
       if (Math.abs(pk.d - this.playerD) > 1.0 || Math.abs(pk.x - this.x) > 1.0) continue;
       if (pk.y < this.y - 0.6 || pk.y > this.y + h + 0.6) continue;
@@ -895,6 +950,7 @@ export class Game {
       if (pk.kind !== 'letter' && pk.kind !== 'wletter') this.particles.sparkle(pk.x, pk.y, pk.d, POWER_COLORS[pk.kind] ?? '#ffffff', 14, 3.5, this.speed);
       else this.particles.sparkle(pk.x, pk.y, pk.d, pk.kind === 'letter' ? '#7fb2ff' : '#c58cff', 14, 3.5, this.speed);
       if ((POWERUPS as readonly string[]).includes(pk.kind)) this.activate(pk.kind as PowerType);
+      else if (pk.kind === 'chezi') this.startPogo();
       else if (pk.kind === 'box' || pk.kind === 'superBox') {
         this.stats.boxes++;
         this.audio.play('powerup');
@@ -1026,6 +1082,7 @@ export class Game {
     this.timers.clear();
     this.board.visible = false;
     this.flight = 'none';
+    this.pogo = false;
     this.events.onPowerups([]);
     this.runner.play('caught');
     this.chaser.play('caught');
@@ -1111,7 +1168,7 @@ export class Game {
     this.shadow.visible = true;
     const k = 1 - Math.exp(-cam.followSmoothing * dt);
     this.camX += (this.x * 0.7 - this.camX) * k;
-    this.camY += (this.y * (flying ? 0.85 : 0.6) - this.camY) * k;
+    this.camY += (this.y * (flying || this.pogo ? 0.85 : 0.6) - this.camY) * (this.pogo ? Math.min(1, k * 1.6) : k);
     this.camera.position.set(this.camX, cam.height + this.camY, cam.distance);
     this.camera.lookAt(this.camX, 1.2 + this.camY, -cam.lookAhead);
   }
