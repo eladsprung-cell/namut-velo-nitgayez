@@ -23,9 +23,9 @@ export interface Obstacle {
   hit: boolean;
 }
 
-export interface Coin { d: number; x: number; y: number; active: boolean; pulled?: boolean }
+export interface Coin { d: number; x: number; y: number; active: boolean; pulled?: boolean; fast?: boolean }
 
-export interface Pickup { kind: string; d: number; x: number; y: number; active: boolean; letter?: string; obj: THREE.Object3D }
+export interface Pickup { kind: string; d: number; x: number; y: number; active: boolean; letter?: string; obj: THREE.Object3D; pulled?: boolean }
 
 type LaneUse = 'free' | 'low' | 'high' | 'bus' | 'ramp';
 
@@ -302,6 +302,24 @@ export class Track {
       return false;
     });
   }
+
+  /**
+   * Remove currency and pickups in [d0, d1] (the calm stretch after the skateboard breaks).
+   * A word letter that was there is placed again right after the stretch.
+   */
+  clearCollectibles(d0: number, d1: number) {
+    this.coins = this.coins.filter((c) => c.pulled || c.d < d0 || c.d > d1);
+    this.pickups = this.pickups.filter((pk) => {
+      if (pk.d < d0 || pk.d > d1 || pk.pulled) return true;
+      if (pk.kind === 'letter') this.letterAt = Math.min(this.letterAt, d1 + 15);
+      if (pk.kind === 'wletter') this.weekLetterAt = Math.min(this.weekLetterAt, d1 + 15);
+      this.meshes.release(pk.obj);
+      return false;
+    });
+  }
+
+  /** Keep the next rows from starting inside [.., d] (nothing new spawns in the calm stretch). */
+  holdUntil(d: number) { this.cursor = Math.max(this.cursor, d); }
 
   removeObstacle(o: Obstacle) {
     const i = this.obstacles.indexOf(o);

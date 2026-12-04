@@ -1,6 +1,11 @@
 // Core run loop: player movement, physics, collisions, chaser, scoring, power-ups and boosters.
 import * as THREE from 'three';
-import { AllConfigs, BoardAbility, BoardDef, GameConfig, MapDef, t } from '../core/config';
+import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
+import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
+import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
+import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
+import { AllConfigs, BoardAbility, BoardDef, CharacterDef, GameConfig, MapDef, t } from '../core/config';
 import { InputAction } from '../core/Input';
 import { AudioManager } from '../core/Audio';
 import { SaveManager } from '../core/Save';
@@ -9,6 +14,10 @@ import { Environment } from './Environment';
 import { MeshFactory } from './Meshes';
 import { Obstacle, Track } from './Track';
 import { POWERUPS, PowerType } from './powerups';
+import { Particles } from './Particles';
+import { Q } from './Quality';
+
+const POWER_COLORS: Record<string, string> = { shakshuka: '#ff6a2a', milner: '#9fd3ff', protekzia: '#ffb703', emun: '#ffd84a', avera: '#ff4d4d', box: '#c77dff', superBox: '#ffd166' };
 
 export type GameState = 'menu' | 'running' | 'paused' | 'caught' | 'over';
 
@@ -103,21 +112,61 @@ export class Game {
   private chaserX = 0;
   private camY = 0;
   private clock = new THREE.Clock();
+  private hemi: THREE.HemisphereLight;
+  private sun: THREE.DirectionalLight;
+  private composer: EffectComposer | null = null;
+  private particles = new Particles();
+  /** what started the current flight: the Milner power-up (summoned pose) or the headstart booster */
+  private flightKind: 'milner' | 'headstart' = 'milner';
+  private dustColor = '#cdb896';
+  private boardLean = 0;
+  private lastLane = 1;
+  /** automatic quality check: measures FPS during a run; onSlow is called if it's too low */
+  onSlow: ((fps: number) => void) | null = null;
+  private fps = { active: false, frames: 0, time: 0 };
 
   constructor(container: HTMLElement, private all: AllConfigs, private audio: AudioManager, private save: SaveManager, private events: GameEvents) {
     this.cfg = all.game;
     const r = this.cfg.render;
-    this.renderer = new THREE.WebGLRenderer({ antialias: r.antialias, powerPreference: 'high-performance' });
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, r.maxPixelRatio));
+    this.renderer = new THREE.WebGLRenderer({ antialias: r.antialias || Q.antialias, powerPreference: 'high-performance' });
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, r.maxPixelRatio, Q.pixelRatio));
     this.renderer.setSize(window.innerWidth, window.innerHeight);
+    this.renderer.toneMapping = THREE.NeutralToneMapping;
+    this.renderer.shadowMap.enabled = Q.shadows;
+    this.renderer.shadowMap.type = Q.softShadows ? THREE.PCFSoftShadowMap : THREE.PCFShadowMap;
     container.appendChild(this.renderer.domElement);
     this.camera = new THREE.PerspectiveCamera(this.cfg.camera.fov, window.innerWidth / window.innerHeight, 0.1, r.viewDistance + 10);
     window.addEventListener('resize', () => this.resize());
 
-    this.scene.add(new THREE.HemisphereLight('#fff8e8', '#806a50', 1.6));
-    const sun = new THREE.DirectionalLight('#ffffff', 1.4);
-    sun.position.set(4, 10, 6);
-    this.scene.add(sun);
+    this.hemi = new THREE.HemisphereLight('#fff8e8', '#806a50', 1.2);
+    this.scene.add(this.hemi);
+    // the sun: the player always stays near z=0 (the world scrolls), so a fixed shadow box around him is enough
+    this.sun = new THREE.DirectionalLight('#ffffff', 2);
+    this.sun.position.set(7, 16, 9);
+    this.sun.target.position.set(0, 0, -14);
+    this.sun.castShadow = Q.shadows;
+    const sc = this.sun.shadow.camera;
+    sc.left = -9; sc.right = 9; sc.top = 30; sc.bottom = -16; sc.near = 1; sc.far = 60;
+    this.sun.shadow.mapSize.set(Q.shadowMapSize, Q.shadowMapSize);
+    this.sun.shadow.bias = -0.0006;
+    this.sun.shadow.normalBias = 0.03;
+    this.sun.shadow.radius = 3;
+    this.scene.add(this.sun, this.sun.target);
+    if (Q.envMap) {
+      // soft studio reflections for metal and glass (computed once)
+      const pmrem = new THREE.PMREMGenerator(this.renderer);
+      this.scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+      pmrem.dispose();
+    }
+    if (Q.bloom) {
+      const b = this.cfg.graphics.bloom;
+      this.composer = new EffectComposer(this.renderer);
+      this.composer.addPass(new RenderPass(this.scene, this.camera));
+      this.composer.addPass(new UnrealBloomPass(new THREE.Vector2(window.innerWidth / 2, window.innerHeight / 2), b.strength, b.radius, b.threshold));
+      this.composer.addPass(new OutputPass());
+    }
+    this.scene.add(this.particles.group);
+    this.particles.setScale(this.renderer.getDrawingBufferSize(new THREE.Vector2()).y, this.cfg.camera.fov);
 
     this.meshes = new MeshFactory(this.cfg);
     this.track = new Track(this.cfg, this.meshes);
@@ -128,6 +177,8 @@ export class Game {
     this.shadow.rotation.x = -Math.PI / 2;
     this.chaserShadow = this.shadow.clone();
     this.scene.add(this.shadow, this.chaserShadow);
+    // with real shadows on, the round blob shadows are only a faint contact shadow
+    if (Q.shadows) shadowMat.opacity = 0.12;
     this.board = new THREE.Group();
     this.board.visible = false;
   }
@@ -151,10 +202,18 @@ export class Game {
 
   get policeCount() { return this.officersWanted; }
 
-  /** One more officer joins (random skin). */
+  /** Police skins the player owns (the free ones always count). */
+  private ownedSkins(): CharacterDef[] {
+    const all = this.all.characters.police ?? [];
+    const owned = all.filter((d) => !d.price || this.save.data.ownedPolice.includes(d.id));
+    return owned.length ? owned : all.slice(0, 1);
+  }
+
+  /** One more officer joins (random skin from the owned ones). The first one brings the dog. */
   private addOfficer() {
-    const skins = this.all.characters.police ?? [];
+    const skins = this.ownedSkins();
     this.officersWanted++;
+    if (this.officersWanted === 1) this.startDog();
     this.policeShowT = this.cfg.police.showOnJoinSeconds;
     this.audio.play('police');
     this.events.onToast(`🚓 ${t('policeJoined')}${this.officersWanted > 1 ? ` (${this.officersWanted})` : ''}`);
@@ -186,6 +245,75 @@ export class Game {
     this.officers = [];
     this.officersWanted = 0;
     this.policeShowT = 0;
+    this.dogActive = false;
+    if (this.dog) this.dog.root.visible = this.dogShadow.visible = false;
+  }
+
+  // ---------------------------------------------------------------- police dog
+  private dog: Character | null = null;
+  private dogShadow!: THREE.Mesh;
+  private dogActive = false;
+  private dogHop = { t: 0, y: 0, vy: 0 };
+  private dogX = 0;
+  private dogZ = 0;
+
+  /** The dog joins with the first officer (one per run). */
+  private startDog() {
+    const def = this.all.characters.dog;
+    if (!def) return;
+    this.dogActive = true;
+    this.dogHop = { t: 0.6, y: 0, vy: 0 }; // an excited hop right away
+    setTimeout(() => this.audio.play('bark'), 700);
+    if (this.dog) { this.dog.play(this.state === 'caught' ? 'caught' : 'run'); return; }
+    Character.create(def, 'dog', def.animationClips ?? { run: ['run'], jump: ['jump'], caught: ['caught'], idle: ['idle'] }).then((c) => {
+      this.dog = c;
+      this.dogShadow = this.chaserShadow.clone();
+      this.dogShadow.scale.set(0.7, 1.3, 1);
+      this.scene.add(c.root, this.dogShadow);
+      c.root.visible = this.dogShadow.visible = false;
+      c.play(this.state === 'caught' ? 'caught' : 'run');
+    });
+  }
+
+  private placeDog(dt: number) {
+    if (!this.dog) return;
+    const o = this.officers[0];
+    const show = this.dogActive && !!o && o.c.root.visible;
+    this.dog.root.visible = this.dogShadow.visible = show;
+    if (!show) return;
+    const dc = this.cfg.dog;
+    const caught = this.state === 'caught' || this.state === 'over';
+    // beside the officer (toward the middle of the track), a bit in front of him; when caught: next to the runner, barking
+    const ox = o.c.root.position.x;
+    const side = ox < this.chaserX ? 1 : -1;
+    let tx = ox + side * dc.sideOffset;
+    let tz = o.c.root.position.z - dc.aheadOffset;
+    if (caught) { tx = this.x + (this.x > 0 ? -1 : 1) * 1.0; tz = 0.9; }
+    const lim = this.cfg.lanes.width * 1.45;
+    tx = Math.max(-lim, Math.min(lim, tx));
+    const k = Math.min(1, dt * (caught ? 4 : 8));
+    this.dogX += (tx - this.dogX) * k;
+    this.dogZ += (tz - this.dogZ) * k;
+    // hops
+    const h = this.dogHop;
+    if (this.state === 'running') {
+      if (h.y <= 0 && h.vy <= 0) {
+        h.t -= dt;
+        if (h.t <= 0) {
+          h.vy = Math.sqrt(2 * this.cfg.physics.gravity * dc.hopHeight);
+          h.t = dc.hopEverySeconds[0] + Math.random() * (dc.hopEverySeconds[1] - dc.hopEverySeconds[0]);
+          this.dog.play('jump');
+        }
+      }
+    }
+    if (h.y > 0 || h.vy > 0) {
+      h.vy -= this.cfg.physics.gravity * dt;
+      h.y += h.vy * dt;
+      if (h.y <= 0) { h.y = 0; h.vy = 0; if (this.state === 'running') this.dog.play('run'); }
+    }
+    this.dog.root.position.set(this.dogX, h.y, this.dogZ);
+    this.dog.root.rotation.y = caught ? Math.atan2(this.x - this.dogX, this.dogZ) * 0.6 : 0;
+    this.dogShadow.position.set(this.dogX, 0.02, this.dogZ);
   }
 
   async setup(map: MapDef, runnerId: string) {
@@ -197,6 +325,7 @@ export class Game {
     this.runner = await Character.create(runnerDef, 'runner', chars.animationClips);
     this.chaser = await Character.create(chars.chasers[0], 'chaser', chars.animationClips);
     this.runner.rollDuration = this.cfg.physics.rollDuration;
+    this.runner.look = this.cfg.flightPose;
     this.runner.root.add(this.board);
     this.scene.add(this.runner.root, this.chaser.root);
     for (const d of chars.police ?? []) Character.preload(d); // so an officer can join without a hitch
@@ -209,6 +338,15 @@ export class Game {
     this.env?.dispose();
     this.env = new Environment(this.cfg, map, this.scene);
     this.scene.add(this.env.group);
+    const l = map.light ?? { sun: '#ffffff', sunIntensity: 2, sky: '#fff8e8', ground: '#806a50', hemiIntensity: 1.2, envIntensity: 0.5, exposure: 1 };
+    this.sun.color.set(l.sun);
+    this.sun.intensity = l.sunIntensity;
+    this.hemi.color.set(l.sky);
+    this.hemi.groundColor.set(l.ground);
+    this.hemi.intensity = l.hemiIntensity * (Q.pbr ? 1 : 1.25); // Lambert (Low) has no reflections: a bit more ambient
+    this.scene.environmentIntensity = l.envIntensity;
+    this.renderer.toneMappingExposure = l.exposure;
+    this.dustColor = map.style === 'yeshiva' ? '#d9ccb0' : map.ground ?? '#b8a88a';
     if (goToMenu) this.toMenu();
   }
 
@@ -218,6 +356,7 @@ export class Game {
     const def = chars.runners.find((c) => c.id === id) ?? chars.runners[0];
     const r = await Character.create(def, 'runner', chars.animationClips);
     r.rollDuration = this.cfg.physics.rollDuration;
+    r.look = this.cfg.flightPose;
     this.runner.root.remove(this.board);
     this.runner.dispose();
     this.runner = r;
@@ -242,13 +381,61 @@ export class Game {
   /** Show the board under the runner in the menu (shop preview). */
   previewBoard(show: boolean) { if (this.state === 'menu') this.board.visible = show; }
 
+  private policePreview: Character | null = null;
+  private policePreviews = new Map<string, Promise<Character>>();
+  private previewToken = 0;
+
+  /** Shop: show a police skin in place of the runner (null = back to the runner). */
+  async previewPolice(id: string | null) {
+    const token = ++this.previewToken;
+    if (this.policePreview) this.policePreview.root.visible = false;
+    this.policePreview = null;
+    if (!id) return;
+    const def = (this.all.characters.police ?? []).find((d) => d.id === id);
+    if (!def) return;
+    let p = this.policePreviews.get(id);
+    if (!p) {
+      p = Character.create(def, 'police', this.all.characters.animationClips).then((c) => { this.scene.add(c.root); c.play('idle'); return c; });
+      this.policePreviews.set(id, p);
+    }
+    const c = await p;
+    if (token !== this.previewToken) return;
+    this.policePreview = c;
+    c.root.visible = true;
+    c.root.position.set(0, 0, 0);
+  }
+
   private hasAbility(a: BoardAbility) { return this.timers.has('protekzia') && this.abilities.has(a); }
 
   private resize() {
     this.camera.aspect = window.innerWidth / window.innerHeight;
     this.camera.updateProjectionMatrix();
     this.renderer.setSize(window.innerWidth, window.innerHeight);
+    this.composer?.setSize(window.innerWidth, window.innerHeight);
+    this.particles.setScale(this.renderer.getDrawingBufferSize(new THREE.Vector2()).y, this.cfg.camera.fov);
   }
+
+  /**
+   * Lower the quality while running (automatic slow-device check). Materials stay as they are until
+   * the next launch; shadows, glow and resolution change right away.
+   */
+  applyLiveQuality() {
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, this.cfg.render.maxPixelRatio, Q.pixelRatio));
+    this.resize();
+    if (!Q.bloom && this.composer) { this.composer.dispose(); this.composer = null; }
+    if (!Q.shadows && this.renderer.shadowMap.enabled) {
+      this.renderer.shadowMap.enabled = false;
+      this.sun.castShadow = false;
+      (this.shadow.material as THREE.MeshBasicMaterial).opacity = 0.3;
+      this.scene.traverse((o) => {
+        const m = (o as THREE.Mesh).material;
+        if (m) (Array.isArray(m) ? m : [m]).forEach((x) => (x.needsUpdate = true));
+      });
+    }
+  }
+
+  /** Measure FPS during the next run (automatic quality check). */
+  checkFps() { this.fps = { active: true, frames: 0, time: 0 }; }
 
   private resetRun() {
     this.lane = this.prevLane = 1;
@@ -270,6 +457,10 @@ export class Game {
     this.airJumps = 0;
     this.revives = 0;
     this.board.visible = false;
+    this.flightKind = 'milner';
+    this.boardLean = 0;
+    this.lastLane = 1;
+    this.particles.clear();
     this.track.reset();
     this.env.reset();
     this.camX = 0; this.camY = 0;
@@ -337,7 +528,7 @@ export class Game {
     this.events.onBoards(this.save.data.inventory.skateboards);
     if (this.mods.freeHeadstart) {
       this.headstartLeft = this.cfg.boosters.headstartDistance;
-      this.startFlight(this.headstartLeft + 20);
+      this.startFlight(this.headstartLeft + 20, 'headstart');
     }
   }
 
@@ -364,7 +555,7 @@ export class Game {
     inv.headstart--;
     this.save.save();
     this.headstartLeft = this.cfg.boosters.headstartDistance;
-    this.startFlight(this.headstartLeft + 20);
+    this.startFlight(this.headstartLeft + 20, 'headstart');
     return true;
   }
 
@@ -397,12 +588,14 @@ export class Game {
     if (fromPickup) this.stats.powerups++;
     this.events.onToast(t('fx_' + type));
     this.audio.play('powerup');
+    this.particles.burst(this.x, this.y + 1, this.playerD, POWER_COLORS[type] ?? '#ffffff', 30, this.speed);
     if (type === 'protekzia') this.board.visible = true;
-    if (type === 'milner') this.startFlight(total * this.speed);
+    if (type === 'milner') this.startFlight(total * this.speed, this.headstartLeft > 0 ? 'headstart' : 'milner');
   }
 
-  private startFlight(lengthMeters: number) {
+  private startFlight(lengthMeters: number, kind: 'milner' | 'headstart') {
     const pu = this.cfg.powerups;
+    if (this.flight === 'none' || kind === 'headstart') this.flightKind = kind;
     this.flight = 'up';
     this.rolling = false;
     this.grounded = false;
@@ -501,19 +694,36 @@ export class Game {
   }
 
   frame() {
-    const dt = Math.min(this.clock.getDelta(), 1 / 20);
+    const raw = this.clock.getDelta();
+    const dt = Math.min(raw, 1 / 20);
     if (this.state === 'running') this.step(dt);
     else if (this.state === 'caught') this.stepCaught(dt);
     if (this.state !== 'paused') {
       this.runner.speedFactor = Math.min(2.5, this.speed / this.cfg.speed.start);
       this.chaser.speedFactor = this.runner.speedFactor;
+      this.runner.riding = this.board.visible;
+      this.runner.summoned = this.flight !== 'none' && this.flightKind === 'milner';
       this.runner.update(dt);
       this.chaser.update(dt);
       // officers: animate only when on screen (they're usually far behind and hidden)
       for (const o of this.officers) if (o.c.root.visible) { o.c.speedFactor = this.runner.speedFactor; o.c.update(dt); }
+      if (this.dog?.root.visible) { this.dog.speedFactor = this.runner.speedFactor; this.dog.update(dt); }
+      if (this.policePreview) this.policePreview.update(dt);
+      this.particles.update(dt, this.playerD);
+      this.env.animate(dt);
     }
     this.placeActors(dt);
-    this.renderer.render(this.scene, this.camera);
+    if (this.composer) this.composer.render(); else this.renderer.render(this.scene, this.camera);
+    // automatic quality check: average FPS over a few seconds of running
+    if (this.fps.active && this.state === 'running' && raw < 1) {
+      this.fps.frames++;
+      this.fps.time += raw;
+      if (this.fps.time >= this.cfg.graphics.autoCheck.sampleSeconds) {
+        this.fps.active = false;
+        const fps = this.fps.frames / this.fps.time;
+        if (fps < this.cfg.graphics.autoCheck.lowerBelowFps) this.onSlow?.(fps);
+      }
+    }
   }
 
   private step(dt: number) {
@@ -530,7 +740,11 @@ export class Game {
     this.playerD += moved;
     if (this.headstartLeft > 0) {
       this.headstartLeft -= moved;
-      if (this.headstartLeft <= 0) { this.headstartLeft = 0; if (!this.timers.has('milner')) this.endFlight(); }
+      if (this.headstartLeft <= 0) {
+        this.headstartLeft = 0;
+        if (!this.timers.has('milner')) this.endFlight();
+        else this.flightKind = 'milner'; // a Milner flight was waiting under the headstart
+      }
     }
     this.invuln = Math.max(0, this.invuln - dt);
     this.tickPowerups(dt);
@@ -562,6 +776,7 @@ export class Game {
         // an obstacle (passing through a bus while invulnerable), so he can never fall through the world
         const landOn = this.y <= ground && ground - this.y <= p.stepUp + Math.abs(this.vy * dt) ? ground : this.y <= 0 ? 0 : null;
         if (landOn !== null) {
+          if (this.vy < -6) this.particles.landDust(this.x, landOn, this.playerD, Math.min(1.6, -this.vy / 14), this.dustColor);
           this.y = landOn; this.vy = 0; this.grounded = true; this.airJumps = 0;
           if (this.flight === 'down') this.flight = 'none';
           if (this.dropRoll) { this.dropRoll = false; this.startRoll(); }
@@ -597,11 +812,31 @@ export class Game {
       }
     }
 
+    // shakshuka in the air: currency and power-ups below the player (his lane + the lane he's moving into) fly up to him
+    const sm = pu.shakshukaMagnet;
+    const shakAir = this.timers.has('shakshuka') && !this.grounded && this.flight === 'none';
+    const lw = c.lanes.width;
+    const laneOf = (x: number) => Math.round(x / lw) + 1;
+    const myLanes = [laneOf(this.x), this.lane];
+    const below = (d: number, x: number, y: number) => shakAir && d > this.playerD - sm.behindMeters && d < this.playerD + sm.aheadMeters
+      && myLanes.includes(laneOf(x)) && y < this.y + sm.belowMargin;
+    const pull = (o: { d: number; x: number; y: number }, speed: number) => {
+      const k = Math.min(1, (speed * dt) / Math.max(0.01, Math.hypot(o.x - this.x, o.y - this.y - 1, o.d - this.playerD)));
+      o.x += (this.x - o.x) * k;
+      o.y += (this.y + 1 - o.y) * k;
+      o.d += (this.playerD - o.d) * k;
+    };
+
     // pickups
     for (const pk of this.track.pickups) {
-      if (!pk.active || Math.abs(pk.d - this.playerD) > 1.0 || Math.abs(pk.x - this.x) > 1.0) continue;
+      if (!pk.active) continue;
+      if (!pk.pulled && (POWERUPS as readonly string[]).includes(pk.kind) && below(pk.d, pk.x, pk.y)) pk.pulled = true;
+      if (pk.pulled) pull(pk, sm.pullSpeed);
+      if (Math.abs(pk.d - this.playerD) > 1.0 || Math.abs(pk.x - this.x) > 1.0) continue;
       if (pk.y < this.y - 0.6 || pk.y > this.y + h + 0.6) continue;
       pk.active = false;
+      if (pk.kind !== 'letter' && pk.kind !== 'wletter') this.particles.sparkle(pk.x, pk.y, pk.d, POWER_COLORS[pk.kind] ?? '#ffffff', 14, 3.5, this.speed);
+      else this.particles.sparkle(pk.x, pk.y, pk.d, pk.kind === 'letter' ? '#7fb2ff' : '#c58cff', 14, 3.5, this.speed);
       if ((POWERUPS as readonly string[]).includes(pk.kind)) this.activate(pk.kind as PowerType);
       else if (pk.kind === 'box' || pk.kind === 'superBox') {
         this.stats.boxes++;
@@ -621,23 +856,20 @@ export class Game {
     // coins (+ magnet)
     const cc = c.coins;
     const magnet = this.timers.has('avera');
-    const reach = magnet ? pu.magnetRange : cc.collectRadius;
+    const reach = Math.max(magnet ? pu.magnetRange : cc.collectRadius, shakAir ? sm.aheadMeters : 0);
     const value = cc.value * (this.timers.has('emun') ? pu.currencyMultiplier : 1) * this.mods.currencyMultiplier;
     for (const coin of this.track.coins) {
       if (coin.d > this.playerD + reach) break;
-      if (!coin.active || coin.d < this.playerD - cc.collectRadius) continue;
+      if (!coin.active || (coin.d < this.playerD - cc.collectRadius && !coin.pulled)) continue;
       if (magnet) coin.pulled = true;
-      if (coin.pulled) {
-        const k = Math.min(1, (pu.magnetPullSpeed * dt) / Math.max(0.01, Math.hypot(coin.x - this.x, coin.y - this.y - 1, coin.d - this.playerD)));
-        coin.x += (this.x - coin.x) * k;
-        coin.y += (this.y + 1 - coin.y) * k;
-        coin.d += (this.playerD - coin.d) * k;
-      }
+      if (!coin.pulled && below(coin.d, coin.x, coin.y)) { coin.pulled = true; coin.fast = true; }
+      if (coin.pulled) pull(coin, coin.fast ? Math.max(sm.pullSpeed, pu.magnetPullSpeed) : pu.magnetPullSpeed);
       if (Math.abs(coin.d - this.playerD) < cc.collectRadius && Math.abs(coin.x - this.x) < cc.collectRadius && coin.y > this.y - 0.5 && coin.y < this.y + h + 0.5) {
         coin.active = false;
         this.currency += value;
         this.stats.coins += value;
         this.audio.play('coin');
+        this.particles.sparkle(coin.x, coin.y, coin.d, '#ffd34d', 4, 2, this.speed);
       }
     }
 
@@ -656,6 +888,9 @@ export class Game {
     else if (this.policeShowT > 0 && this.headstartLeft <= 0) target = pol.showDistance; // show the new officer
     const cd = target - this.chaserDist;
     this.chaserDist += Math.sign(cd) * Math.min(Math.abs(cd), ch.moveSpeed * dt * (cd < 0 ? 3 : 1) * (this.headstartLeft > 0 ? 4 : 1));
+
+    // rolling on the ground kicks up a little dust
+    if (this.rolling && this.grounded && Math.random() < dt * 25) this.particles.landDust(this.x, this.y, this.playerD - 0.3, 0.25, this.dustColor);
 
     this.score += moved * c.score.pointsPerMeter * this.multiplier;
     this.track.update(dt, this.playerD, this.speed, this.playerD);
@@ -687,6 +922,12 @@ export class Game {
       this.board.visible = false;
       this.invuln = this.cfg.powerups.invulnerableAfterBoardBreak;
       if (o) this.track.removeObstacle(o);
+      // a calm stretch to recover: no obstacles, currency or power-ups ahead
+      const safe = this.cfg.powerups.boardBreakSafeMeters;
+      this.track.clearRange(this.playerD - 2, this.playerD + safe);
+      this.track.clearCollectibles(this.playerD - 2, this.playerD + safe);
+      this.track.holdUntil(this.playerD + safe);
+      this.particles.debris(this.x, this.y, this.playerD, this.boardDef.deck);
       this.stumbleTimer = 0;
       this.audio.play('crash');
       this.events.onToast(t('boardBroke'));
@@ -739,10 +980,20 @@ export class Game {
     const cam = this.cfg.camera;
     const flying = this.flight !== 'none';
     // blink while invulnerable
-    this.runner.root.visible = this.invuln <= 0 || flying || Math.floor(this.invuln * 12) % 2 === 0;
-    this.runner.root.position.set(this.x, this.y + (this.board.visible ? 0.14 : 0), 0);
-    this.board.position.y = -0.14;
-    this.board.rotation.z = (this.track.laneX(this.lane) - this.x) * -0.15;
+    this.runner.root.visible = (this.invuln <= 0 || flying || Math.floor(this.invuln * 12) % 2 === 0) && !this.policePreview;
+    // skateboard: hovers and glides under the feet, leans into lane changes (rider and board together)
+    const bc = this.cfg.board;
+    const riding = this.board.visible;
+    const hover = riding ? bc.hoverHeight + Math.sin(performance.now() / 1000 * bc.bobSpeed) * bc.bobHeight : 0;
+    const dx = this.track.laneX(this.lane) - this.x;
+    const leanTarget = riding && this.state !== 'caught' ? THREE.MathUtils.clamp(-dx / this.cfg.lanes.width, -1, 1) * THREE.MathUtils.degToRad(bc.leanDegrees) : 0;
+    this.boardLean += (leanTarget - this.boardLean) * Math.min(1, dt * 12);
+    this.runner.root.position.set(this.x, this.y + hover, 0);
+    this.runner.root.rotation.z = this.boardLean;
+    this.board.position.y = -0.12 - 0.02;
+    // in the air the board tilts nose-up a little; while rolling it stays flat
+    const boardPitch = riding && !this.grounded && this.flight === 'none' ? THREE.MathUtils.clamp(this.vy * 0.025, -0.25, 0.3) : 0;
+    this.board.rotation.set(boardPitch, 0, 0);
     const g = this.track.groundHeight(this.x, this.playerD);
     this.shadow.position.set(this.x, g + 0.02, 0);
     this.shadow.scale.setScalar(Math.max(0.4, 1 - (this.y - g) * 0.08));
@@ -761,13 +1012,16 @@ export class Game {
       o.shadow.position.set(x, 0.02, z);
       o.c.root.visible = o.shadow.visible = z < cam.distance + 2 && this.state !== 'menu';
     });
+    this.placeDog(dt);
 
     if (this.showcase && this.state === 'menu') {
       this.chaser.root.visible = this.chaserShadow.visible = false;
+      this.shadow.visible = !this.policePreview;
       this.camera.position.set(0.4, 1.7, -6.8);
       this.camera.lookAt(0, -1.35, 0);
       return;
     }
+    this.shadow.visible = true;
     const k = 1 - Math.exp(-cam.followSmoothing * dt);
     this.camX += (this.x * 0.7 - this.camX) * k;
     this.camY += (this.y * (flying ? 0.85 : 0.6) - this.camY) * k;

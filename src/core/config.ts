@@ -38,7 +38,19 @@ export interface GameConfig {
     superJumpHeightMultiplier: number; flightHeight: number; flightRiseSpeed: number; flightCoinSpacing: number;
     landingClearDistance: number; landingInvulnerableSeconds: number; magnetRange: number; magnetPullSpeed: number;
     currencyMultiplier: number; invulnerableAfterBoardBreak: number;
+    /** shakshuka in the air: pull currency + power-ups below the player in his lanes */
+    shakshukaMagnet: { aheadMeters: number; behindMeters: number; pullSpeed: number; belowMargin: number };
+    /** after the skateboard breaks: meters ahead with no obstacles, currency or power-ups */
+    boardBreakSafeMeters: number;
   };
+  pause: { resumeCountdownSeconds: number };
+  /** looks only: the board hovering under the runner, leaning into lane changes */
+  board: { hoverHeight: number; bobHeight: number; bobSpeed: number; leanDegrees: number };
+  /** the "summoned to the rabbi" flight pose */
+  flightPose: { tiltDegrees: number; swingDegrees: number; swingSpeed: number; blendSeconds: number };
+  /** the police dog that comes with the first officer */
+  dog: { sideOffset: number; aheadOffset: number; hopEverySeconds: [number, number]; hopHeight: number };
+  graphics: GraphicsConfig;
   boosters: { scoreBoosterAdd: number; headstartDistance: number; headstartSpeedMultiplier: number; offerSeconds: number };
   startingInventory: { skateboards: number; headstart: number; scoreBooster: number; currency: number; keys: number };
   boxes: { oddsPerRow: number; minMetersBetween: number; superShare: number };
@@ -48,6 +60,18 @@ export interface GameConfig {
     minStumbleWindow: number; minStumbleDistance: number; showOnJoinSeconds: number; showDistance: number;
     formation: [number, number][];
   };
+}
+
+export type QualityLevel = 'low' | 'medium' | 'high';
+export interface QualityDef {
+  pixelRatio: number; shadows: boolean; shadowMapSize: number; softShadows: boolean; bloom: boolean;
+  pbr: boolean; envMap: boolean; particles: number; detail: number; people: number; antialias: boolean;
+}
+export interface GraphicsConfig {
+  levels: Record<QualityLevel, QualityDef>;
+  bloom: { strength: number; radius: number; threshold: number };
+  /** automatic check during the first runs: drop a level if the average FPS is below lowerBelowFps */
+  autoCheck: { runs: number; sampleSeconds: number; lowerBelowFps: number };
 }
 
 export interface MissionDef { type: string; n: number }
@@ -96,6 +120,8 @@ export interface CharactersConfig {
   runners: CharacterDef[];
   chasers: CharacterDef[];
   police?: CharacterDef[];
+  /** the police dog (one per run, with the first officer) */
+  dog?: CharacterDef & { animationClips?: Record<string, string[]> };
 }
 
 export interface MapDef {
@@ -110,6 +136,8 @@ export interface MapDef {
   // outdoor
   laneLine?: string; sidewalk?: string; ground?: string; houseColors?: string[]; roof?: string;
   tree?: string; trunk?: string; hill?: string; rail?: string; jerusalemAfterMeters?: number;
+  /** lighting for this map */
+  light?: { sun: string; sunIntensity: number; sky: string; ground: string; hemiIntensity: number; envIntensity: number; exposure: number };
 }
 
 export interface AudioConfig {

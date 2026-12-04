@@ -1,11 +1,17 @@
 {
-  "_doc": "Map themes. Colors are CSS hex. 'style' picks the decoration builder in code (yeshiva / efrat / bus). Obstacles and power-ups are the same on every map. See docs/CONFIG.md",
+  "_doc": "Map themes. Colors are CSS hex. 'style' picks the decoration builder in code (yeshiva / efrat / bus). Obstacles and power-ups are the same on every map. See docs/CONFIG.md light = sun color/intensity (casts the shadows), sky/ground ambient light, envIntensity = reflections on metal/glass, exposure = overall brightness.",
   "maps": [
     {
       "id": "yeshiva",
       "style": "yeshiva",
-      "name": { "he": "הישיבה", "en": "The Yeshiva" },
-      "desc": { "he": "מסדרונות, בית מדרש, פנימייה וחצר", "en": "Halls, beit midrash, dorms and courtyard" },
+      "name": {
+        "he": "הישיבה",
+        "en": "The Yeshiva"
+      },
+      "desc": {
+        "he": "מסדרונות, בית מדרש, פנימייה וחצר",
+        "en": "Halls, beit midrash, dorms and courtyard"
+      },
       "icon": "📚",
       "sky": "#d9cdb4",
       "fogColor": "#d9cdb4",
@@ -15,13 +21,37 @@
       "wall": "#e8dcc2",
       "wallTrim": "#8a6a45",
       "accent": "#3d5a80",
-      "signs": ["בית מדרש", "חדר אוכל", "פנימייה", "חצר", "מזכירות", "כיתה י\"א", "ספרייה", "מקוה"]
+      "signs": [
+        "בית מדרש",
+        "חדר אוכל",
+        "פנימייה",
+        "חצר",
+        "מזכירות",
+        "כיתה י\"א",
+        "ספרייה",
+        "מקוה"
+      ],
+      "light": {
+        "sun": "#ffe2b0",
+        "sunIntensity": 1.7,
+        "sky": "#fff1d6",
+        "ground": "#6b5236",
+        "hemiIntensity": 1.1,
+        "envIntensity": 0.45,
+        "exposure": 1.05
+      }
     },
     {
       "id": "efrat",
       "style": "efrat",
-      "name": { "he": "רחובות אפרת", "en": "Streets of Efrat" },
-      "desc": { "he": "בתי אבן, עצי זית וגבעות", "en": "Stone houses, olive trees and hills" },
+      "name": {
+        "he": "רחובות אפרת",
+        "en": "Streets of Efrat"
+      },
+      "desc": {
+        "he": "בתי אבן, עצי זית וגבעות",
+        "en": "Stone houses, olive trees and hills"
+      },
       "icon": "🏡",
       "sky": "#9fd0f0",
       "fogColor": "#cfe6f2",
@@ -30,19 +60,48 @@
       "laneLine": "#f2f2f2",
       "sidewalk": "#d8d2c4",
       "ground": "#b9a27a",
-      "houseColors": ["#e9dfc7", "#e3d5b8", "#efe6d2", "#dccfb0"],
+      "houseColors": [
+        "#e9dfc7",
+        "#e3d5b8",
+        "#efe6d2",
+        "#dccfb0"
+      ],
       "roof": "#b5432f",
       "tree": "#5b7a3a",
       "trunk": "#6b4f2e",
       "hill": "#a8a070",
       "accent": "#2d6a4f",
-      "signs": ["אפרת", "רחוב הדקל", "גבעת הזית", "רחוב התמר", "מרכז מסחרי", "גבעת הדגן", "תלמוד תורה", "בית כנסת"]
+      "signs": [
+        "אפרת",
+        "רחוב הדקל",
+        "גבעת הזית",
+        "רחוב התמר",
+        "מרכז מסחרי",
+        "גבעת הדגן",
+        "תלמוד תורה",
+        "בית כנסת"
+      ],
+      "light": {
+        "sun": "#fff6e6",
+        "sunIntensity": 2.4,
+        "sky": "#cfe8ff",
+        "ground": "#8a7a5a",
+        "hemiIntensity": 1.15,
+        "envIntensity": 0.6,
+        "exposure": 1.0
+      }
     },
     {
       "id": "bus",
       "style": "bus",
-      "name": { "he": "האוטובוס לירושלים", "en": "The Bus to Jerusalem" },
-      "desc": { "he": "כביש, תחנות אוטובוס, ובסוף ירושלים", "en": "Road, bus stops, and finally Jerusalem" },
+      "name": {
+        "he": "האוטובוס לירושלים",
+        "en": "The Bus to Jerusalem"
+      },
+      "desc": {
+        "he": "כביש, תחנות אוטובוס, ובסוף ירושלים",
+        "en": "Road, bus stops, and finally Jerusalem"
+      },
       "icon": "🚌",
       "sky": "#f4c78a",
       "fogColor": "#f2d6b0",
@@ -52,13 +111,35 @@
       "ground": "#c7a46b",
       "hill": "#b08d5a",
       "rail": "#c9c9c9",
-      "houseColors": ["#efe3c8", "#e6d6b4", "#f2ead6"],
+      "houseColors": [
+        "#efe3c8",
+        "#e6d6b4",
+        "#f2ead6"
+      ],
       "roof": "#d9cbb0",
       "tree": "#6e7f3a",
       "trunk": "#6b4f2e",
       "accent": "#0f5d9c",
       "jerusalemAfterMeters": 1200,
-      "signs": ["צומת הגוש", "מנהרות", "גילה", "תלפיות", "התחנה המרכזית", "ירושלים", "בית לחם ←", "אלון שבות"]
+      "signs": [
+        "צומת הגוש",
+        "מנהרות",
+        "גילה",
+        "תלפיות",
+        "התחנה המרכזית",
+        "ירושלים",
+        "בית לחם ←",
+        "אלון שבות"
+      ],
+      "light": {
+        "sun": "#ffcf8f",
+        "sunIntensity": 2.2,
+        "sky": "#ffe0b8",
+        "ground": "#7a5a3a",
+        "hemiIntensity": 1.05,
+        "envIntensity": 0.55,
+        "exposure": 1.0
+      }
     }
   ]
 }

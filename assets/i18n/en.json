@@ -279,5 +279,12 @@
   "sync_local": "Not signed in – progress is saved on this device only",
   "err_not-signed-in": "You need to sign in for this",
   "err_other-method": "This email is registered with another sign-in method. Try that one",
-  "lbSignIn": "Sign in (Settings → Account) to join the leaderboard"
+  "lbSignIn": "Sign in (Settings → Account) to join the leaderboard",
+  "tab_police": "Police",
+  "free": "Free",
+  "policeSkinsNote": "Every officer who joins the chase gets a random look from the ones you own.",
+  "graphics": "Graphics",
+  "gfx_low": "Low",
+  "gfx_medium": "Medium",
+  "gfx_high": "High"
 }

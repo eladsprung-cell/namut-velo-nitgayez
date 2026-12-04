@@ -8,8 +8,8 @@ import { Game } from '../game/Game';
 import { POWERUPS, POWER_ICONS, PowerType } from '../game/powerups';
 import { UI } from './UI';
 
-type Tab = 'characters' | 'boards' | 'upgrades' | 'boosters' | 'boxes';
-const TABS: Tab[] = ['characters', 'boards', 'upgrades', 'boosters', 'boxes'];
+type Tab = 'characters' | 'police' | 'boards' | 'upgrades' | 'boosters' | 'boxes';
+const TABS: Tab[] = ['characters', 'police', 'boards', 'upgrades', 'boosters', 'boxes'];
 const COIN = '📖';
 const KEY = '🔑';
 
@@ -19,6 +19,7 @@ export class ShopUI {
   private tab: Tab = 'characters';
   private previewRunner = '';
   private previewBoard = '';
+  private previewPolice = '';
 
   constructor(private ui: UI, private cfg: AllConfigs, private eco: Economy, private save: SaveManager,
               private game: Game, private audio: AudioManager, private onClose: () => void) {
@@ -53,6 +54,7 @@ export class ShopUI {
     if (this.previewRunner !== this.save.data.selectedRunner) this.game.setRunner(this.save.data.selectedRunner);
     this.game.setBoard(this.save.data.selectedBoard);
     this.game.previewBoard(false);
+    this.game.previewPolice(null);
     this.game.showcase = false;
     this.onClose();
   }
@@ -62,6 +64,9 @@ export class ShopUI {
     this.s.querySelectorAll<HTMLButtonElement>('.tab').forEach((b) => b.classList.toggle('active', b.dataset.tab === tab));
     this.game.previewBoard(tab === 'boards');
     if (tab !== 'boards') this.game.setBoard(this.save.data.selectedBoard);
+    const pol = this.cfg.characters.police ?? [];
+    if (tab === 'police' && pol.length) { this.previewPolice ||= pol[0].id; this.game.previewPolice(this.previewPolice); }
+    else this.game.previewPolice(null);
     this.render();
   }
 
@@ -121,6 +126,24 @@ export class ShopUI {
           });
         }
         break;
+
+      case 'police': {
+        // police skins: every officer who joins a run gets a random skin from the owned ones
+        this.list.appendChild(this.ui.el(`<div class="muted shop-note">${t('policeSkinsNote')}</div>`));
+        for (const c of this.cfg.characters.police ?? []) {
+          const owned = this.eco.ownsPolice(c.id);
+          const action = owned ? `<span class="tag">${t(c.price ? 'owned' : 'free')}</span>`
+            : `<button class="btn small" data-a="buy">${t('buy')} ${this.price('currency', c.price)}</button>`;
+          const el = this.card(`<div class="swatch" style="background:${c.placeholder.uniform ?? '#1f3a68'}">👮</div>
+            <div class="info"><b>${L(c.name)}</b></div><div class="act">${action}</div>`,
+            () => { this.previewPolice = c.id; this.game.previewPolice(c.id); this.render(); }, this.previewPolice === c.id);
+          this.btn(el, '[data-a=buy]', () => {
+            if (!this.eco.buyPolice(c.id)) return false;
+            this.previewPolice = c.id; this.game.previewPolice(c.id);
+          });
+        }
+        break;
+      }
 
       case 'boards':
         for (const b of this.cfg.boards.boards) {

@@ -27,6 +27,10 @@ export class UI {
   private offerTimeout = 0;
   private toastEl!: HTMLElement;
   private toastTimeout = 0;
+  private countEl!: HTMLElement;
+  private countTimer = 0;
+  /** a resume countdown is showing (the game is still frozen) */
+  counting = false;
 
   constructor(private save: SaveManager, readonly actions: UIActions) {
     this.root = document.getElementById('ui')!;
@@ -127,6 +131,8 @@ export class UI {
     this.timersEl = s.querySelector('#h-timers')!;
     this.toastEl = this.el(`<div class="toast" id="toast"></div>`);
     this.root.appendChild(this.toastEl);
+    this.countEl = this.el(`<div class="countdown" hidden></div>`);
+    s.appendChild(this.countEl);
     this.boardsEl = s.querySelector('#h-boards')!;
     this.offerEl = s.querySelector('#h-offers')!;
     const stop = (e: Event) => e.stopPropagation();
@@ -163,6 +169,35 @@ export class UI {
 
   boards(count: number) {
     this.boardsEl.querySelector('span')!.textContent = String(count);
+  }
+
+  /** Big 3-2-1 before the run continues (the game stays frozen until done() is called). */
+  countdown(seconds: number, done: () => void, beep?: () => void) {
+    this.cancelCountdown();
+    if (seconds <= 0) { done(); return; }
+    this.counting = true;
+    let left = Math.round(seconds);
+    const paint = () => {
+      this.countEl.hidden = false;
+      this.countEl.textContent = String(left);
+      this.countEl.classList.remove('pop');
+      void this.countEl.offsetWidth; // restart the pop animation
+      this.countEl.classList.add('pop');
+      beep?.();
+    };
+    paint();
+    this.countTimer = window.setInterval(() => {
+      left--;
+      if (left > 0) { paint(); return; }
+      this.cancelCountdown();
+      done();
+    }, 1000);
+  }
+
+  cancelCountdown() {
+    clearInterval(this.countTimer);
+    this.counting = false;
+    this.countEl.hidden = true;
   }
 
   toast(text: string) {

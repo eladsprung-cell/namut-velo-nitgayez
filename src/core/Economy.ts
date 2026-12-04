@@ -55,6 +55,20 @@ export class Economy {
     return true;
   }
 
+  // ---------- police skins (the officers who join the chase)
+  ownsPolice(id: string) {
+    const c = this.cfg.characters.police?.find((r) => r.id === id);
+    return !!c && (!c.price || this.d.ownedPolice.includes(id));
+  }
+  buyPolice(id: string) {
+    if (this.ownsPolice(id)) return true;
+    const c = this.cfg.characters.police?.find((r) => r.id === id);
+    if (!c || !this.spend('currency', c.price)) return false;
+    this.d.ownedPolice.push(id);
+    this.save.save();
+    return true;
+  }
+
   // ---------- skateboards
   buyBoard(id: string) {
     if (this.d.ownedBoards.includes(id)) return true;

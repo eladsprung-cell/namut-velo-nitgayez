@@ -20,6 +20,7 @@ import { Progress } from './core/Progress';
 import { Leaderboard } from './core/Leaderboard';
 import { MetaUI } from './ui/MetaUI';
 import { NamePicker, loadNames } from './core/Names';
+import { guessQuality, lowerQuality, setQuality } from './game/Quality';
 
 async function boot() {
   const [cfg, appCfg, cloudCfg] = await Promise.all([
@@ -35,6 +36,10 @@ async function boot() {
     save.save(false);
   }
   setLang(save.data.settings.language);
+  // Graphics quality: guessed from the phone on first launch, changeable in settings (reloads the game)
+  const gs = save.data.settings;
+  if (!gs.graphics) { gs.graphics = guessQuality(); gs.graphicsAuto = true; gs.graphicsChecks = 0; save.save(false); }
+  setQuality(gs.graphics, cfg.game.graphics);
   document.title = APP_NAME;
   const audio = new AudioManager(cfg.audio);
   audio.sfxOn = save.data.settings.sfx;
@@ -66,6 +71,15 @@ async function boot() {
     onWeekLetter: () => progress.collectWeekLetter(),
   });
   progress.onToast = (text) => ui.toast(text);
+  // automatic quality: if the first runs are slow, drop one level (right away for shadows/glow/resolution)
+  game.onSlow = (fps) => {
+    if (!gs.graphicsAuto || gs.graphics === 'low') return;
+    gs.graphics = lowerQuality(gs.graphics!);
+    save.save(false);
+    setQuality(gs.graphics, cfg.game.graphics);
+    game.applyLiveQuality();
+    console.info(`[graphics] ${fps.toFixed(0)} FPS: lowered to ${gs.graphics}`);
+  };
 
   /** Day event + mission multiplier + today's word letter, applied before every run. */
   const applyMods = () => {
@@ -117,7 +131,14 @@ async function boot() {
     }
   };
 
+  /** Resume after a pause: 3-2-1 on screen with the game frozen, then continue. */
+  const resumeWithCountdown = () => {
+    ui.show('hud');
+    ui.countdown(cfg.game.pause.resumeCountdownSeconds, () => game.resume(), () => audio.play('tick'));
+  };
+
   const toMenu = () => {
+    ui.cancelCountdown();
     if (reloadWhenIdle) { location.reload(); return; }
     ui.clearOffers(); game.toMenu(); ui.show('menu'); audio.playMusic('menu');
     checkBlock();
@@ -128,10 +149,13 @@ async function boot() {
       if (updates.status.available && updates.status.latest?.required) { updUI.open('menu'); return; }
       if (checkBlock()) return;
       applyMods();
+      if (gs.graphicsAuto && (gs.graphicsChecks ?? 0) < cfg.game.graphics.autoCheck.runs) {
+        gs.graphicsChecks = (gs.graphicsChecks ?? 0) + 1; save.save(false); game.checkFps();
+      }
       game.start(); ui.show('hud');
     },
-    pause: () => { game.pause(); ui.show('pause'); },
-    resume: () => { ui.show('hud'); game.resume(); },
+    pause: () => { ui.cancelCountdown(); game.pause(); ui.show('pause'); },
+    resume: () => resumeWithCountdown(),
     useBoard: () => { game.useSkateboard(); },
     useHeadstart: () => game.useHeadstart(),
     useScoreBooster: () => game.useScoreBooster(),
@@ -215,7 +239,9 @@ async function boot() {
   const input = new Input(document.body, cfg.game.input.swipeMinDistance, cfg.game.input.doubleTapMs);
   input.on((a) => game.handleInput(a));
 
-  const pauseIfRunning = () => { if (game.state === 'running') { game.pause(); ui.show('pause'); } };
+  const pauseIfRunning = () => {
+    if (game.state === 'running' || (game.state === 'paused' && ui.counting)) { ui.cancelCountdown(); game.pause(); ui.show('pause'); }
+  };
   document.addEventListener('visibilitychange', () => { if (document.hidden) pauseIfRunning(); });
   CapApp.addListener('pause', pauseIfRunning).catch(() => {});
   CapApp.addListener('resume', () => {
@@ -226,8 +252,8 @@ async function boot() {
     const screen = ui.current;
     if (screen === 'shabbat') CapApp.exitApp();
     else if (meta.back()) { /* handled */ }
-    else if (game.state === 'running') pauseIfRunning();
-    else if (game.state === 'paused') { ui.show('hud'); game.resume(); }
+    else if (game.state === 'running' || ui.counting) pauseIfRunning();
+    else if (game.state === 'paused') resumeWithCountdown();
     else if (screen === 'shop') { shop['close'](); }
     else if (screen === 'maps') ui.show('menu');
     else if (account.back()) { /* handled */ }

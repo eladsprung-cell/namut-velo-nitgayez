@@ -1,5 +1,5 @@
 // Local save (localStorage). Cloud.ts syncs the progress part to Firestore.
-import { GameConfig } from './config';
+import { GameConfig, QualityLevel } from './config';
 import { POWERUPS } from '../game/powerups';
 
 export interface Inventory { skateboards: number; headstart: number; scoreBooster: number }
@@ -20,7 +20,13 @@ export interface SaveData {
   /** boards whose extra ability was unlocked with keys */
   boardExtras: string[];
   selectedBoard: string;
-  settings: { sfx: boolean; music: boolean; language: 'he' | 'en' | null };
+  /** police skins bought in the shop (free skins are always owned) */
+  ownedPolice: string[];
+  /**
+   * graphics: chosen quality (null = not decided yet); graphicsAuto = picked automatically (may still be
+   * lowered by the FPS check); graphicsChecks = how many automatic FPS checks were done on this device
+   */
+  settings: { sfx: boolean; music: boolean; language: 'he' | 'en' | null; graphics?: QualityLevel | null; graphicsAuto?: boolean; graphicsChecks?: number };
   /** one-time flags, e.g. notifAsked */
   flags: Record<string, boolean>;
   /** missions: index of the current set (= sets completed), cumulative baselines, done flags */
@@ -64,7 +70,7 @@ export class SaveManager {
       selectedRunner: 'student_a', selectedMap: 'yeshiva',
       upgrades: Object.fromEntries(POWERUPS.map((p) => [p, 1])),
       inventory: { skateboards: si.skateboards, headstart: si.headstart, scoreBooster: si.scoreBooster },
-      ownedRunners: ['student_a'], ownedBoards: ['classic'], boardExtras: [], selectedBoard: 'classic',
+      ownedRunners: ['student_a'], ownedBoards: ['classic'], boardExtras: [], selectedBoard: 'classic', ownedPolice: [],
       settings: { sfx: true, music: true, language: null },
       flags: {},
       savedAt: 0, ownerUid: '',
@@ -123,6 +129,6 @@ export class SaveManager {
   /** Has this player done anything worth keeping? */
   hasProgress(): boolean {
     const d = this.data;
-    return d.totalRuns > 0 || d.ownedRunners.length > 1 || d.ownedBoards.length > 1;
+    return d.totalRuns > 0 || d.ownedRunners.length > 1 || d.ownedBoards.length > 1 || (d.ownedPolice?.length ?? 0) > 0;
   }
 }

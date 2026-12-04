@@ -49,6 +49,10 @@ const VOICES: Record<string, Voice> = {
   button: (c, o, t) => tone(c, o, t, 'triangle', 660, 520, 0.05, 0.15),
   // rising arpeggio
   powerup: (c, o, t) => [523, 659, 784, 1047].forEach((f, i) => tone(c, o, t + i * 0.065, 'triangle', f, f, 0.14, 0.18)),
+  // countdown beep
+  tick: (c, o, t) => tone(c, o, t, 'sine', 880, 880, 0.12, 0.25),
+  // a short bark (the police dog)
+  bark: (c, o, t) => { tone(c, o, t, 'sawtooth', 420, 260, 0.09, 0.2); tone(c, o, t + 0.13, 'sawtooth', 460, 280, 0.1, 0.18); },
   // short two-tone police siren
   police: (c, o, t) => [0, 1, 2, 3].forEach((i) => tone(c, o, t + i * 0.28, 'sine', i % 2 ? 960 : 720, i % 2 ? 720 : 960, 0.28, 0.16)),
 };

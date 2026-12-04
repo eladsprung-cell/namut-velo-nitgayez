@@ -1,11 +1,19 @@
 // Map environment: floor, sides and recycled decorations. Three styles share the same structure:
-//  - yeshiva: hallway with walls, arches, beams, room signs
-//  - efrat:   street with stone houses, olive trees, street lamps, hills
-//  - bus:     the road to Jerusalem: highway, bus stops, guard rails; Jerusalem after N meters
-// Colors come from maps.json.
+//  - yeshiva: beit midrash hallway: stone floor, carpets, arches, windows with light coming in,
+//             chandeliers, bookcases full of books, tables with learners, Aron Kodesh
+//  - efrat:   street: stone houses with shutters and solar heaters, olive trees and cypresses,
+//             street lamps, parked cars, people walking, terraced hills
+//  - bus:     the road to Jerusalem: highway, terraced hillsides, guard rails, bus stops with people,
+//             road signs, light poles; Jerusalem (stone buildings, the bridge) after N meters
+// Colors come from maps.json; the amount of detail follows the graphics quality (Quality.ts).
 import * as THREE from 'three';
 import { GameConfig, MapDef } from '../core/config';
 import { canvasTexture, hebrewText } from './Meshes';
+import {
+  additive, asphaltTex, bake, beamTex, carpetTex, flat, glow, mat, noiseTex, paversTex, plasterWallTex, radialTex,
+  rng, roofTex, spinesTex, stoneTex, terraceTex, texCopy, tileTex, woodTex,
+} from './Materials';
+import { Q } from './Quality';
 
 const SEG = 24; // decoration spacing (m)
 const LEN = 260; // length of floor/side planes
@@ -13,20 +21,43 @@ const Z_OFF = -LEN / 2 + 30;
 
 interface Scroll { tex: THREE.Texture; metersPerRepeat: number; axis: 'x' | 'y'; sign: number }
 
+/** A background person that moves a little (learning, waiting, walking). */
+interface Actor { obj: THREE.Object3D; upper: THREE.Object3D | null; legL: THREE.Object3D | null; legR: THREE.Object3D | null; type: 'sway' | 'idle' | 'walk'; phase: number; speed: number }
+
+/** Small helper to build a prop from boxes/cylinders and bake it into a few meshes. */
+class Proto {
+  readonly g = new THREE.Group();
+  add(geo: THREE.BufferGeometry, m: THREE.Material, x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0) {
+    const mesh = new THREE.Mesh(geo, m);
+    mesh.position.set(x, y, z);
+    mesh.rotation.set(rx, ry, rz);
+    this.g.add(mesh);
+    return mesh;
+  }
+  box(w: number, h: number, d: number, m: THREE.Material, x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0) { return this.add(new THREE.BoxGeometry(w, h, d), m, x, y, z, rx, ry, rz); }
+  cyl(rt: number, rb: number, h: number, seg: number, m: THREE.Material, x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0) { return this.add(new THREE.CylinderGeometry(rt, rb, h, seg), m, x, y, z, rx, ry, rz); }
+  sph(r: number, m: THREE.Material, x = 0, y = 0, z = 0, ws = 10, hs = 8) { return this.add(new THREE.SphereGeometry(r, ws, hs), m, x, y, z); }
+  plane(w: number, h: number, m: THREE.Material, x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0) { return this.add(new THREE.PlaneGeometry(w, h), m, x, y, z, rx, ry, rz); }
+  bake(cast = false, receive = false) { return bake(this.g, { cast, receive }); }
+}
+
 export class Environment {
   readonly group = new THREE.Group();
   private scrolls: Scroll[] = [];
-  private decor: { d: number; obj: THREE.Object3D }[] = [];
+  private decor: { d: number; obj: THREE.Object3D; actors: Actor[] }[] = [];
   private nextDecor = 0;
-  private mats = new Map<string, THREE.Material>();
   private signMats: THREE.Material[] = [];
   private protos: Record<string, THREE.Object3D> = {};
   private trackW: number;
+  private time = 0;
+  /** props near the track cast shadows on High */
+  private castDecor = Q.shadows && Q.detail >= 2;
 
   constructor(private cfg: GameConfig, private map: MapDef, scene: THREE.Scene) {
     scene.background = new THREE.Color(map.sky);
     scene.fog = new THREE.Fog(map.fogColor, cfg.render.fogStart, cfg.render.viewDistance);
     this.trackW = cfg.lanes.width * 3 + 0.6;
+    this.buildPeople();
     if (map.style === 'yeshiva') this.buildYeshiva();
     else this.buildOutdoor();
   }
@@ -34,264 +65,32 @@ export class Environment {
   dispose() {
     this.group.removeFromParent();
     this.group.traverse((o) => { if (o instanceof THREE.Mesh) o.geometry.dispose(); });
+    for (const p of Object.values(this.protos)) p.traverse((o) => { if (o instanceof THREE.Mesh) o.geometry.dispose(); });
     for (const s of this.scrolls) s.tex.dispose();
+    for (const g of this.staticCache.values()) g.traverse((o) => { if (o instanceof THREE.Mesh) o.geometry.dispose(); });
   }
 
   // ------------------------------------------------------------------ helpers
-  private mat(color: string, basic = false) {
-    const key = color + (basic ? 'b' : '');
-    let m = this.mats.get(key);
-    if (!m) { m = basic ? new THREE.MeshBasicMaterial({ color }) : new THREE.MeshLambertMaterial({ color }); this.mats.set(key, m); }
-    return m;
-  }
-
-  private box(w: number, h: number, d: number, color: string, x = 0, y = 0, z = 0) {
-    const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), this.mat(color));
-    m.position.set(x, y, z);
-    return m;
-  }
-
   /** A long plane lying on the ground along the track, with a scrolling texture. */
-  private groundStrip(width: number, x: number, y: number, tex: THREE.Texture | null, color: string, metersPerRepeat = 0) {
-    const material = tex ? new THREE.MeshLambertMaterial({ map: tex }) : this.mat(color);
+  private groundStrip(width: number, x: number, y: number, material: THREE.Material, tex: THREE.Texture | null, metersPerRepeat = 0, repeatX = 1) {
     const m = new THREE.Mesh(new THREE.PlaneGeometry(width, LEN), material);
     m.rotation.x = -Math.PI / 2;
     m.position.set(x, y, Z_OFF);
+    m.receiveShadow = true;
     this.group.add(m);
     if (tex && metersPerRepeat) {
-      tex.repeat.y = LEN / metersPerRepeat;
-      this.scrolls.push({ tex, metersPerRepeat, axis: 'y', sign: 1 });
+      tex.repeat.set(repeatX, LEN / metersPerRepeat);
+      this.scroll(tex, metersPerRepeat, 'y', 1);
     }
     return m;
   }
 
+  private scroll(tex: THREE.Texture, metersPerRepeat: number, axis: 'x' | 'y', sign: number) {
+    if (!this.scrolls.some((s) => s.tex === tex)) this.scrolls.push({ tex, metersPerRepeat, axis, sign });
+  }
+
   private makeSignMats(draw: (ctx: CanvasRenderingContext2D, text: string) => void, w = 256, h = 64) {
-    this.signMats = this.map.signs.map((text) => new THREE.MeshBasicMaterial({ map: canvasTexture(w, h, (ctx) => draw(ctx, text)) }));
-  }
-
-  // ------------------------------------------------------------------ yeshiva
-  private buildYeshiva() {
-    const m = this.map;
-    const lw = this.cfg.lanes.width;
-    const tw = this.trackW;
-    const floorTex = canvasTexture(256, 256, (ctx) => {
-      ctx.fillStyle = m.floor; ctx.fillRect(0, 0, 256, 256);
-      ctx.fillStyle = m.floorAlt;
-      ctx.fillRect(0, 0, 128, 128); ctx.fillRect(128, 128, 128, 128);
-      ctx.strokeStyle = 'rgba(0,0,0,0.12)'; ctx.lineWidth = 2; ctx.strokeRect(0, 0, 256, 256);
-      ctx.beginPath(); ctx.moveTo(128, 0); ctx.lineTo(128, 256); ctx.moveTo(0, 128); ctx.lineTo(256, 128); ctx.stroke();
-    }, true);
-    floorTex.repeat.x = tw / 2;
-    this.groundStrip(tw, 0, 0, floorTex, m.floor, 2);
-    const runnerTex = canvasTexture(64, 128, (ctx) => {
-      ctx.fillStyle = m.laneRunner!; ctx.fillRect(0, 0, 64, 128);
-      ctx.fillStyle = 'rgba(255,215,120,0.6)'; ctx.fillRect(4, 0, 4, 128); ctx.fillRect(56, 0, 4, 128);
-      ctx.fillStyle = 'rgba(0,0,0,0.15)'; ctx.fillRect(20, 0, 24, 128);
-    }, true);
-    runnerTex.repeat.y = LEN / 4;
-    this.scrolls.push({ tex: runnerTex, metersPerRepeat: 4, axis: 'y', sign: 1 });
-    const runnerMat = new THREE.MeshLambertMaterial({ map: runnerTex });
-    for (let l = 0; l < 3; l++) {
-      const r = new THREE.Mesh(new THREE.PlaneGeometry(lw * 0.62, LEN), runnerMat);
-      r.rotation.x = -Math.PI / 2;
-      r.position.set((l - 1) * lw, 0.01, Z_OFF);
-      this.group.add(r);
-    }
-    for (const s of [-1, 1]) this.groundStrip(12, s * (tw / 2 + 6), -0.01, null, m.floorAlt);
-
-    const wallTex = canvasTexture(512, 256, (ctx) => {
-      ctx.fillStyle = m.wall!; ctx.fillRect(0, 0, 512, 256);
-      ctx.fillStyle = m.wallTrim!; ctx.fillRect(0, 220, 512, 36); ctx.fillRect(0, 0, 512, 10);
-      for (const x of [70, 320]) {
-        ctx.fillStyle = '#8fb8d8';
-        ctx.beginPath(); ctx.moveTo(x, 190); ctx.lineTo(x, 80); ctx.arc(x + 50, 80, 50, Math.PI, 0); ctx.lineTo(x + 100, 190); ctx.closePath(); ctx.fill();
-        ctx.strokeStyle = m.wallTrim!; ctx.lineWidth = 6; ctx.stroke();
-        ctx.beginPath(); ctx.moveTo(x + 50, 30); ctx.lineTo(x + 50, 190); ctx.moveTo(x, 110); ctx.lineTo(x + 100, 110); ctx.lineWidth = 4; ctx.stroke();
-      }
-      ctx.fillStyle = '#5a3a1e'; ctx.fillRect(200, 60, 90, 160);
-      const colors = ['#7a1f1f', '#1f3d7a', '#2f5d2f', '#6b4f1d', '#3b1f5a', '#111'];
-      for (let row = 0; row < 4; row++) for (let i = 0; i < 9; i++) {
-        ctx.fillStyle = colors[(row * 3 + i * 7) % colors.length];
-        ctx.fillRect(204 + i * 9.5, 66 + row * 38, 8, 32);
-      }
-    }, true);
-    const wallH = 8;
-    for (const s of [-1, 1]) {
-      const tex = s > 0 ? wallTex : wallTex.clone();
-      tex.needsUpdate = true;
-      tex.repeat.x = LEN / 12;
-      // right wall: texture u grows toward the camera, left wall: away from it
-      this.scrolls.push({ tex, metersPerRepeat: 12, axis: 'x', sign: s > 0 ? -1 : 1 });
-      const wall = new THREE.Mesh(new THREE.PlaneGeometry(LEN, wallH), new THREE.MeshLambertMaterial({ map: tex }));
-      wall.rotation.y = -s * Math.PI / 2;
-      wall.position.set(s * (tw / 2 + 6), wallH / 2, Z_OFF);
-      this.group.add(wall);
-    }
-    this.makeSignMats((ctx, text) => {
-      ctx.fillStyle = m.accent; ctx.fillRect(0, 0, 256, 64);
-      ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 3; ctx.strokeRect(4, 4, 248, 56);
-      hebrewText(ctx, text, 128, 34, 34, '#ffffff');
-    });
-
-    // prototypes
-    const frame = new THREE.Group();
-    for (const s of [-1, 1]) frame.add(this.box(0.6, 8, 0.6, m.wallTrim!, s * (tw / 2 + 0.6), 4, 0));
-    frame.add(this.box(tw + 1.8, 0.35, 0.4, m.wallTrim!, 0, 8, 0));
-    const lamp = new THREE.Mesh(new THREE.SphereGeometry(0.22, 8, 6), this.mat('#fff3c4', true));
-    lamp.position.y = 7.2;
-    frame.add(lamp, this.box(0.03, 0.8, 0.03, '#333333', 0, 7.6, 0));
-    this.protos.frame = frame;
-    const table = new THREE.Group();
-    table.add(this.box(1.2, 0.08, 2.2, '#6b4423', 0, 0.8, 0), this.box(1.0, 0.8, 0.1, '#4a2f17', 0, 0.4, 0), this.box(0.5, 0.3, 0.7, '#7a1f1f', 0, 0.99, 0));
-    this.protos.table = table;
-    const bench = new THREE.Group();
-    bench.add(this.box(0.8, 0.08, 2.6, '#7a5230', 0, 0.5, 0), this.box(0.1, 0.5, 2.4, '#4a2f17', 0, 0.25, 0), this.box(0.08, 0.6, 2.6, '#7a5230', 0.36, 0.85, 0));
-    this.protos.bench = bench;
-    const shelf = new THREE.Group();
-    shelf.add(this.box(0.5, 3.2, 2.4, '#5a3a1e', 0, 1.6, 0));
-    const bookColors = ['#7a1f1f', '#1f3d7a', '#2f5d2f', '#6b4f1d'];
-    for (let r = 0; r < 4; r++) shelf.add(this.box(0.52, 0.5, 2.2, bookColors[r], 0, 0.5 + r * 0.72, 0));
-    this.protos.shelf = shelf;
-  }
-
-  // ------------------------------------------------------------------ outdoor (efrat + bus)
-  private buildOutdoor() {
-    const m = this.map;
-    const lw = this.cfg.lanes.width;
-    const tw = this.trackW;
-    const isBus = m.style === 'bus';
-    // road with lane markings (texture covers the whole road width so the lines sit between lanes)
-    const roadTex = canvasTexture(256, 256, (ctx) => {
-      ctx.fillStyle = m.floor; ctx.fillRect(0, 0, 256, 256);
-      for (let i = 0; i < 500; i++) { ctx.fillStyle = Math.random() < 0.5 ? m.floorAlt : 'rgba(255,255,255,0.05)'; ctx.fillRect(Math.random() * 256, Math.random() * 256, 3, 3); }
-      ctx.fillStyle = m.laneLine!;
-      const px = (x: number) => ((x + tw / 2) / tw) * 256;
-      for (const x of [-lw / 2, lw / 2]) ctx.fillRect(px(x) - 3, 0, 6, 140); // dashed lane dividers
-      if (isBus) { ctx.fillRect(px(-tw / 2) + 2, 0, 6, 256); ctx.fillRect(px(tw / 2) - 8, 0, 6, 256); } // solid edge lines
-    }, true);
-    this.groundStrip(tw, 0, 0, roadTex, m.floor, 6);
-    // sidewalks (efrat) / shoulders (bus)
-    const sideW = isBus ? 3 : 3.2;
-    const sideTex = canvasTexture(128, 128, (ctx) => {
-      ctx.fillStyle = isBus ? m.ground! : m.sidewalk!; ctx.fillRect(0, 0, 128, 128);
-      ctx.strokeStyle = 'rgba(0,0,0,0.15)'; ctx.lineWidth = 2;
-      if (!isBus) { ctx.strokeRect(0, 0, 128, 128); ctx.beginPath(); ctx.moveTo(64, 0); ctx.lineTo(64, 128); ctx.stroke(); }
-    }, true);
-    for (const s of [-1, 1]) {
-      const t2 = s > 0 ? sideTex : sideTex.clone();
-      t2.needsUpdate = true;
-      this.groundStrip(sideW, s * (tw / 2 + sideW / 2), 0.12, t2, m.sidewalk ?? m.ground!, 2);
-      // curb / guard rail
-      if (isBus) {
-        const rail = this.box(0.12, 0.3, LEN, m.rail!, s * (tw / 2 + 0.25), 0.75, Z_OFF);
-        this.group.add(rail);
-      } else {
-        this.group.add(this.box(0.2, 0.16, LEN, '#9a9488', s * (tw / 2 + 0.1), 0.08, Z_OFF));
-      }
-      this.groundStrip(60, s * (tw / 2 + sideW + 30), 0.05, null, m.ground!);
-    }
-    // distant hills (they stay put, like a far horizon)
-    const hills = new THREE.Group();
-    const hillMat = this.mat(m.hill!);
-    for (let i = 0; i < 9; i++) {
-      const r = 18 + (i % 3) * 9;
-      const h = new THREE.Mesh(new THREE.SphereGeometry(r, 10, 6, 0, Math.PI * 2, 0, Math.PI / 2), hillMat);
-      h.scale.y = 0.38 + (i % 2) * 0.12;
-      h.position.set(-110 + i * 28, -1, -118 - (i % 2) * 8);
-      hills.add(h);
-    }
-    this.group.add(hills);
-
-    // signs
-    if (isBus) {
-      this.makeSignMats((ctx, text) => {
-        ctx.fillStyle = '#0f5d9c'; ctx.fillRect(0, 0, 256, 64);
-        ctx.strokeStyle = '#fff'; ctx.lineWidth = 3; ctx.strokeRect(4, 4, 248, 56);
-        hebrewText(ctx, text, 128, 34, 32, '#ffffff');
-      });
-    } else {
-      this.makeSignMats((ctx, text) => {
-        ctx.fillStyle = '#1e6b45'; ctx.fillRect(0, 0, 256, 64);
-        ctx.strokeStyle = '#fff'; ctx.lineWidth = 3; ctx.strokeRect(4, 4, 248, 56);
-        hebrewText(ctx, text, 128, 34, 32, '#ffffff');
-      });
-    }
-
-    // prototypes
-    const windowTex = canvasTexture(128, 128, (ctx) => {
-      ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, 128, 128);
-      for (const [x, y] of [[16, 20], [76, 20], [16, 76], [76, 76]]) {
-        ctx.fillStyle = '#4b6a80'; ctx.fillRect(x, y, 36, 34);
-        ctx.fillStyle = '#e8e0cc'; ctx.fillRect(x - 3, y + 34, 42, 4);
-      }
-    });
-    (m.houseColors ?? ['#e9dfc7']).forEach((color, i) => {
-      const house = new THREE.Group();
-      const w = 6 + (i % 2) * 2, h = 4.6 + (i % 3) * 1.4, d = 8;
-      const wallMat = new THREE.MeshLambertMaterial({ color, map: windowTex });
-      const body = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), [wallMat, wallMat, this.mat(color), this.mat(color), wallMat, wallMat]);
-      body.position.y = h / 2;
-      house.add(body);
-      const roof = new THREE.Mesh(new THREE.CylinderGeometry(0.01, w * 0.62, 1.8, 4, 1), this.mat(m.roof!));
-      roof.rotation.y = Math.PI / 4;
-      roof.scale.z = d / w;
-      roof.position.y = h + 0.9;
-      house.add(roof);
-      this.protos['house' + i] = house;
-    });
-    // tall Jerusalem stone building (flat roof)
-    const jlm = new THREE.Group();
-    const stone = new THREE.MeshLambertMaterial({ color: '#efe3c8', map: windowTex });
-    const tower = new THREE.Mesh(new THREE.BoxGeometry(8, 14, 9), [stone, stone, this.mat('#e6d6b4'), this.mat('#e6d6b4'), stone, stone]);
-    tower.position.y = 7;
-    jlm.add(tower, this.box(8.4, 0.4, 9.4, '#d9cbb0', 0, 14.2, 0));
-    this.protos.jlm = jlm;
-    // olive tree
-    const tree = new THREE.Group();
-    const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.28, 2.2, 6), this.mat(m.trunk!));
-    trunk.position.y = 1.1;
-    const crown = new THREE.Mesh(new THREE.IcosahedronGeometry(1.6, 0), this.mat(m.tree!));
-    crown.position.y = 3;
-    crown.scale.y = 0.75;
-    tree.add(trunk, crown);
-    this.protos.tree = tree;
-    // street lamp
-    const lamp = new THREE.Group();
-    lamp.add(this.box(0.12, 5, 0.12, '#555555', 0, 2.5, 0), this.box(1.2, 0.1, 0.12, '#555555', 0.6, 5, 0));
-    const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.18, 8, 6), this.mat('#fff3c4', true));
-    bulb.position.set(1.1, 4.85, 0);
-    lamp.add(bulb);
-    this.protos.lamp = lamp;
-    // bus stop shelter
-    const stop = new THREE.Group();
-    stop.add(this.box(0.1, 2.5, 3.6, '#2a2a2a', -0.7, 1.25, 0), this.box(1.6, 0.1, 3.8, '#0f5d9c', 0, 2.55, 0),
-      this.box(0.5, 0.08, 3, '#888888', -0.3, 0.55, 0));
-    for (const z of [-1.7, 1.7]) stop.add(this.box(0.08, 2.5, 0.08, '#2a2a2a', 0.7, 1.25, z));
-    const busSign = canvasTexture(64, 64, (ctx) => {
-      ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.arc(32, 32, 30, 0, Math.PI * 2); ctx.fill();
-      ctx.fillStyle = '#0f5d9c'; ctx.font = 'bold 34px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('🚌', 32, 34);
-    });
-    const pole = this.box(0.08, 3, 0.08, '#777777', 0.9, 1.5, 2.2);
-    const disk = new THREE.Mesh(new THREE.CircleGeometry(0.35, 16), new THREE.MeshBasicMaterial({ map: busSign }));
-    disk.position.set(0.9, 3.1, 2.2);
-    disk.rotation.y = Math.PI / 2;
-    stop.add(pole, disk);
-    this.protos.stop = stop;
-    // Chords-bridge-style white pylon with cables
-    const pylon = new THREE.Group();
-    const p = this.box(0.6, 26, 0.6, '#f4f4f4', 0, 13, 0);
-    p.rotation.z = 0.12;
-    pylon.add(p);
-    for (let i = 0; i < 7; i++) {
-      const cable = this.box(0.04, 18 - i * 1.6, 0.04, '#dddddd', 2 + i * 1.2, 15 - i * 1.6, 0);
-      cable.rotation.z = 0.55 + i * 0.06;
-      pylon.add(cable);
-    }
-    this.protos.pylon = pylon;
-    // highway sign on two posts
-    const hwy = new THREE.Group();
-    hwy.add(this.box(0.15, 4.5, 0.15, '#888888', -1.4, 2.25, 0), this.box(0.15, 4.5, 0.15, '#888888', 1.4, 2.25, 0));
-    this.protos.hwy = hwy;
+    this.signMats = this.map.signs.map((text) => mat({ map: canvasTexture(w, h, (ctx) => draw(ctx, text)), rough: 0.5, emissive: '#ffffff', emissiveIntensity: 0.15, emissiveMap: canvasTexture(w, h, (ctx) => draw(ctx, text)) }, false));
   }
 
   /** A sign plane facing the track. side: -1 left, 1 right. */
@@ -305,63 +104,635 @@ export class Environment {
     return s;
   }
 
+  // ------------------------------------------------------------------ background people
+  /** Prototypes of simple background people (one or two draw calls each). */
+  private buildPeople() {
+    const skin = ['#e0b48c', '#c89670', '#f0c8a0', '#a8754f'];
+    const yeshiva = [
+      { shirt: '#f4f4f4', pants: '#1b1b1b', hat: 'black', jacket: '#151515' },
+      { shirt: '#f4f4f4', pants: '#22252b', hat: 'kippah' },
+      { shirt: '#dfe8f2', pants: '#2b3a55', hat: 'kippah' },
+      { shirt: '#f4f4f4', pants: '#111111', hat: 'black', jacket: '#1d1d1d', beard: '#3a2a1a' },
+    ];
+    const street = [
+      { shirt: '#7fb3e6', pants: '#3a3a3a', hat: 'kippah' },
+      { shirt: '#e6c35c', pants: '#4b3b2a', hat: 'none' },
+      { shirt: '#b5432f', pants: '#2b3a55', hat: 'kippah' },
+      { shirt: '#f4f4f4', pants: '#1b1b1b', hat: 'black', jacket: '#151515' },
+      { shirt: '#6a8f5a', pants: '#3a3a3a', hat: 'none', skirt: '#2b3a55', hair: '#3a2a1a' },
+      { shirt: '#c58cb5', pants: '#3a3a3a', hat: 'none', skirt: '#1b1b1b', hair: '#6b4f2e' },
+    ];
+    const list = this.map.style === 'yeshiva' ? yeshiva : street;
+    list.forEach((v, i) => {
+      for (const pose of ['stand', 'sit'] as const) this.protos[`person_${pose}_${i}`] = this.person({ ...v, skin: skin[i % skin.length] }, pose);
+    });
+  }
+
+  private person(v: { shirt: string; pants: string; skin: string; hat: string; jacket?: string; beard?: string; skirt?: string; hair?: string }, pose: 'stand' | 'sit') {
+    const root = new THREE.Group();
+    const hipY = pose === 'sit' ? 0.5 : 0.9;
+    // upper body (pivot at the hips, for swaying/shuckling)
+    const up = new Proto();
+    const top = v.jacket ?? v.shirt;
+    up.box(0.46, 0.62, 0.25, flat(top), 0, 0.33, 0);
+    if (v.jacket) up.box(0.16, 0.5, 0.02, flat(v.shirt), 0, 0.36, -0.13);
+    up.sph(0.145, flat(v.skin), 0, 0.82, 0, 10, 8);
+    if (v.beard) up.box(0.22, 0.16, 0.1, flat(v.beard), 0, 0.72, -0.09);
+    if (v.hair) up.sph(0.155, flat(v.hair), 0, 0.86, 0.03, 10, 6);
+    if (v.hat === 'black') { up.cyl(0.15, 0.16, 0.18, 10, flat('#0d0d0d'), 0, 1.0, 0); up.cyl(0.26, 0.26, 0.02, 12, flat('#0d0d0d'), 0, 0.92, 0); }
+    if (v.hat === 'kippah') up.add(new THREE.SphereGeometry(0.1, 8, 4, 0, Math.PI * 2, 0, Math.PI / 2), flat('#1d2f5c'), 0, 0.92, 0.02);
+    // arms: down at the sides (standing) or forward on the table (sitting)
+    for (const s of [-1, 1]) {
+      if (pose === 'sit') up.box(0.12, 0.12, 0.5, flat(top), s * 0.27, 0.22, -0.22);
+      else up.box(0.12, 0.58, 0.14, flat(top), s * 0.3, 0.3, 0);
+      up.box(0.1, 0.1, 0.1, flat(v.skin), s * (pose === 'sit' ? 0.22 : 0.3), pose === 'sit' ? 0.2 : -0.02, pose === 'sit' ? -0.48 : 0);
+    }
+    const upper = up.bake(this.castDecor);
+    upper.position.y = hipY;
+    upper.name = 'upper';
+    root.add(upper);
+    // legs
+    const legMat = flat(v.pants);
+    if (pose === 'sit') {
+      const lp = new Proto();
+      for (const s of [-1, 1]) { lp.box(0.17, 0.16, 0.48, legMat, s * 0.11, hipY - 0.02, -0.22); lp.box(0.16, hipY - 0.05, 0.16, legMat, s * 0.11, (hipY - 0.05) / 2, -0.44); }
+      root.add(lp.bake(this.castDecor));
+    } else if (v.skirt) {
+      const lp = new Proto();
+      lp.cyl(0.2, 0.3, 0.6, 10, flat(v.skirt), 0, 0.6, 0);
+      for (const s of [-1, 1]) lp.box(0.12, 0.32, 0.12, flat(v.skin), s * 0.1, 0.16, 0);
+      root.add(lp.bake(this.castDecor));
+    } else {
+      for (const s of [-1, 1]) {
+        const lp = new Proto();
+        lp.box(0.17, 0.88, 0.2, legMat, 0, -0.44, 0);
+        lp.box(0.18, 0.08, 0.28, flat('#1a1a1a'), 0, -0.86, -0.04);
+        const leg = lp.bake(this.castDecor);
+        leg.position.set(s * 0.11, hipY, 0);
+        leg.name = s < 0 ? 'legL' : 'legR';
+        root.add(leg);
+      }
+    }
+    return root;
+  }
+
+  /** Place a person in a decoration group and register it for animation. */
+  private addPerson(g: THREE.Group, st: THREE.Group, cached: boolean, actors: Actor[], r: () => number, pose: 'stand' | 'sit', type: Actor['type'], x: number, z: number, rotY: number, speed = 0) {
+    const n = Object.keys(this.protos).filter((k) => k.startsWith(`person_${pose}_`)).length;
+    if (!n) return;
+    const proto = this.protos[`person_${pose}_${Math.floor(r() * n)}`];
+    const phase = r() * 10;
+    const p = proto.clone();
+    p.position.set(x, 0, z);
+    p.rotation.y = rotY;
+    if (type !== 'walk') {
+      // only the upper body moves: the legs go into the segment's baked static part (fewer draw calls)
+      const upper = p.getObjectByName('upper')!;
+      const legs = p.clone();
+      legs.remove(legs.getObjectByName('upper')!);
+      if (!cached) st.add(legs);
+      for (const c of [...p.children]) if (c !== upper) p.remove(c);
+    }
+    g.add(p);
+    actors.push({ obj: p, upper: p.getObjectByName('upper') ?? null, legL: p.getObjectByName('legL') ?? null, legR: p.getObjectByName('legR') ?? null, type, phase, speed });
+  }
+
+  // ------------------------------------------------------------------ yeshiva
+  private buildYeshiva() {
+    const m = this.map;
+    const lw = this.cfg.lanes.width;
+    const tw = this.trackW;
+    const wallX = tw / 2 + 6;
+    // stone tile floor + carpet runners on the lanes
+    const tiles = tileTex(m.floor, m.floorAlt, '#8f7c5c', 2);
+    const floorTex = texCopy(tiles);
+    this.groundStrip(tw, 0, 0, mat({ map: floorTex, bump: floorTex, bumpScale: 0.6, rough: 0.42 }), floorTex, 2, tw / 2);
+    const carpet = texCopy(carpetTex(m.laneRunner!, '#d9b44a'));
+    carpet.repeat.y = LEN / 3;
+    this.scroll(carpet, 3, 'y', 1);
+    const carpetMat = mat({ map: carpet, bump: Q.detail >= 2 ? carpet : null, bumpScale: 0.4, rough: 1 });
+    for (let l = 0; l < 3; l++) {
+      const r = new THREE.Mesh(new THREE.PlaneGeometry(lw * 0.62, LEN), carpetMat);
+      r.rotation.x = -Math.PI / 2;
+      r.position.set((l - 1) * lw, 0.012, Z_OFF);
+      r.receiveShadow = true;
+      this.group.add(r);
+    }
+    for (const s of [-1, 1]) {
+      const t2 = texCopy(tiles);
+      this.groundStrip(12, s * (tw / 2 + 6), -0.01, mat({ map: t2, rough: 0.45 }), t2, 2, 6);
+    }
+    // walls: plaster with a wooden wainscot
+    const wallH = 8;
+    const wallTex = plasterWallTex(m.wall!, m.wallTrim!);
+    for (const s of [-1, 1]) {
+      const tex = texCopy(wallTex);
+      tex.repeat.set(LEN / 4, 1);
+      // right wall: texture u grows toward the camera, left wall: away from it
+      this.scroll(tex, 4, 'x', s > 0 ? -1 : 1);
+      const wall = new THREE.Mesh(new THREE.PlaneGeometry(LEN, wallH), mat({ map: tex, bump: Q.detail >= 1 ? tex : null, bumpScale: 0.5, rough: 0.9 }));
+      wall.rotation.y = -s * Math.PI / 2;
+      wall.position.set(s * wallX, wallH / 2, Z_OFF);
+      wall.receiveShadow = Q.shadows;
+      this.group.add(wall);
+    }
+    // wooden ceiling
+    const ceil = texCopy(woodTex('#4a3220', 6, 'ceiling'));
+    ceil.repeat.set(5, LEN / 3);
+    this.scroll(ceil, 3, 'y', -1);
+    const ceiling = new THREE.Mesh(new THREE.PlaneGeometry(wallX * 2, LEN), mat({ map: ceil, rough: 0.8 }));
+    ceiling.rotation.x = Math.PI / 2;
+    ceiling.position.set(0, wallH, Z_OFF);
+    this.group.add(ceiling);
+
+    this.makeSignMats((ctx, text) => {
+      ctx.fillStyle = m.accent; ctx.fillRect(0, 0, 256, 64);
+      ctx.strokeStyle = '#e8c252'; ctx.lineWidth = 4; ctx.strokeRect(4, 4, 248, 56);
+      hebrewText(ctx, text, 128, 34, 34, '#ffffff');
+    });
+
+    const wood = mat({ map: woodTex('#6b4423', 3, 'furniture'), rough: 0.55 });
+    const woodDark = mat({ map: woodTex('#4a2f17', 2, 'furnituredk'), rough: 0.6 });
+    const brass = mat({ color: '#c9a030', rough: 0.3, metal: 0.9 });
+    const stone = mat({ map: stoneTex('#e6dcc4', 8, 'pillar'), rough: 0.85 });
+
+    // arch: stone pillars + a wooden beam under the ceiling
+    {
+      const p = new Proto();
+      for (const s of [-1, 1]) {
+        const x = s * (tw / 2 + 0.6);
+        p.box(0.62, 7.4, 0.62, stone, x, 3.7, 0);
+        p.box(0.8, 0.3, 0.8, stone, x, 0.15, 0);
+        p.box(0.8, 0.3, 0.8, stone, x, 7.45, 0);
+      }
+      p.box(tw + 1.8, 0.45, 0.5, woodDark, 0, 7.8, 0);
+      p.box(wallX * 2, 0.3, 0.35, woodDark, 0, 7.92, 0);
+      this.protos.arch = p.bake(this.castDecor);
+    }
+    // chandelier: brass ring with glowing bulbs + a soft pool of light on the floor
+    {
+      const p = new Proto();
+      p.cyl(0.015, 0.015, 1.3, 4, flat('#2a2a2a'), 0, 7.35, 0);
+      const ring = new THREE.TorusGeometry(0.75, 0.04, 6, 24);
+      ring.rotateX(Math.PI / 2);
+      p.add(ring, brass, 0, 6.65, 0);
+      p.cyl(0.08, 0.14, 0.3, 8, brass, 0, 6.65, 0);
+      const bulb = glow('#ffe2a8', 3);
+      for (let i = 0; i < 8; i++) {
+        const a = (i / 8) * Math.PI * 2;
+        p.cyl(0.05, 0.05, 0.16, 6, brass, Math.cos(a) * 0.75, 6.72, Math.sin(a) * 0.75);
+        p.sph(0.07, bulb, Math.cos(a) * 0.75, 6.86, Math.sin(a) * 0.75, 6, 5);
+      }
+      if (Q.detail >= 1) p.plane(7, 7, additive('#ffd89a', radialTex(), 0.16), 0, 0.03, 0, -Math.PI / 2);
+      this.protos.chandelier = p.bake();
+    }
+    // windows (one per wall side) with light streaming in
+    for (const s of [-1, 1]) {
+      const p = new Proto();
+      const x = s * (wallX - 0.02);
+      const ry = -s * Math.PI / 2;
+      const pane = glow('#fff3d6', 1.35);
+      p.plane(1.9, 2.8, pane, x, 3.6, 0, 0, ry);
+      p.add(new THREE.CircleGeometry(0.95, 16, 0, Math.PI), pane, x, 5.0, 0, 0, ry);
+      const frame = woodDark;
+      for (const dz of [-1.0, 1.0]) p.box(0.14, 3.0, 0.14, frame, x - s * 0.04, 3.6, dz);
+      p.box(0.14, 0.14, 2.14, frame, x - s * 0.04, 2.15, 0);
+      p.box(0.2, 0.1, 2.3, stone, x - s * 0.1, 2.08, 0);
+      p.box(0.06, 3.7, 0.08, frame, x - s * 0.04, 3.95, 0);
+      for (const y of [3.0, 4.0, 5.0]) p.box(0.06, 0.06, 1.9, frame, x - s * 0.04, y, 0);
+      if (Q.detail >= 1) {
+        // light beam from the window down to the floor, and a bright patch on the floor
+        const beam = p.plane(2.0, 7.5, additive('#fff0c8', beamTex(), 0.11), x - s * 3.2, 2.6, 0, 0, ry, s * 0.62);
+        beam.renderOrder = 2;
+        p.plane(2.6, 3.4, additive('#fff0c8', radialTex(), 0.22), x - s * 5.2, 0.03, 0, -Math.PI / 2);
+      }
+      this.protos['window' + s] = p.bake();
+    }
+    // bookcase full of books (per wall side)
+    for (const s of [-1, 1]) {
+      const p = new Proto();
+      const x = s * (wallX - 0.3);
+      const W = 2.6, H = 3.4, D = 0.5;
+      p.box(D, H, 0.08, woodDark, x, H / 2, -W / 2);
+      p.box(D, H, 0.08, woodDark, x, H / 2, W / 2);
+      p.box(0.05, H, W, woodDark, x + s * 0.23, H / 2, 0);
+      p.box(D + 0.1, 0.12, W + 0.2, woodDark, x, H + 0.06, 0);
+      for (let r = 0; r < 6; r++) {
+        const y = 0.12 + r * 0.56;
+        p.box(D, 0.05, W, wood, x, y, 0);
+        if (r < 5) {
+          // one book texture per shelf row (shared), shifted so neighbouring rows look different
+          const geo = new THREE.PlaneGeometry(W - 0.12, 0.46);
+          const uv = geo.attributes.uv as THREE.BufferAttribute;
+          for (let k = 0; k < uv.count; k++) uv.setX(k, uv.getX(k) * 2.4 + r * 0.37 + (s > 0 ? 0.5 : 0));
+          p.add(geo, mat({ map: spinesTex(0), rough: 0.7 }), x - s * 0.1, y + 0.255, 0, 0, -s * Math.PI / 2);
+        }
+      }
+      this.protos['shelf' + s] = p.bake(this.castDecor);
+    }
+    // learning table: wooden table, benches on both sides, open gemaras and small shtenders
+    {
+      const p = new Proto();
+      p.box(1.1, 0.08, 2.6, wood, 0, 0.78, 0);
+      for (const dz of [-1.1, 1.1]) p.box(0.9, 0.74, 0.08, woodDark, 0, 0.37, dz);
+      for (const s of [-1, 1]) {
+        p.box(0.4, 0.06, 2.6, wood, s * 0.85, 0.46, 0);
+        for (const dz of [-1.1, 1.1]) p.box(0.32, 0.44, 0.06, woodDark, s * 0.85, 0.22, dz);
+      }
+      const pages = canvasTexture(128, 64, (ctx) => {
+        ctx.fillStyle = '#f3ead2'; ctx.fillRect(0, 0, 128, 64);
+        ctx.fillStyle = '#5a4630'; ctx.fillRect(63, 0, 2, 64);
+        ctx.fillStyle = '#8a7a60';
+        for (let y = 8; y < 60; y += 5) { ctx.fillRect(6, y, 52, 1.5); ctx.fillRect(70, y, 52, 1.5); }
+        ctx.fillRect(20, 20, 24, 18); ctx.fillRect(84, 26, 24, 14);
+      });
+      const pageMat = mat({ map: pages, rough: 0.9 });
+      for (const s of [-1, 1]) for (const dz of [-0.6, 0.6]) {
+        p.plane(0.5, 0.34, pageMat, s * 0.25, 0.84, dz, -Math.PI / 2 + 0.15 * -s, 0, s * Math.PI / 2);
+        p.box(0.36, 0.03, 0.5, flat('#3b1a10', 0.6), s * 0.27, 0.825, dz);
+      }
+      this.protos.table = p.bake(this.castDecor);
+    }
+    // Aron Kodesh with the parochet and the ner tamid (per wall side)
+    for (const s of [-1, 1]) {
+      const p = new Proto();
+      const x = s * (wallX - 0.4);
+      const ry = -s * Math.PI / 2;
+      p.box(0.7, 3.6, 2.6, woodDark, x, 1.8 + 0.3, 0);
+      p.box(0.9, 0.5, 3.0, woodDark, x, 4.15, 0);
+      p.box(1.6, 0.3, 3.6, stone, x - s * 0.3, 0.15, 0);
+      const par = canvasTexture(128, 192, (ctx) => {
+        const g = ctx.createLinearGradient(0, 0, 0, 192);
+        g.addColorStop(0, '#5a0f1e'); g.addColorStop(1, '#3a0712');
+        ctx.fillStyle = g; ctx.fillRect(0, 0, 128, 192);
+        for (let x = 0; x < 128; x += 10) { ctx.fillStyle = 'rgba(0,0,0,0.18)'; ctx.fillRect(x, 0, 4, 192); }
+        ctx.strokeStyle = '#e8c252'; ctx.lineWidth = 5; ctx.strokeRect(8, 8, 112, 176);
+        ctx.fillStyle = '#e8c252';
+        ctx.beginPath(); ctx.moveTo(40, 70); ctx.lineTo(46, 40); ctx.lineTo(56, 58); ctx.lineTo(64, 34); ctx.lineTo(72, 58); ctx.lineTo(82, 40); ctx.lineTo(88, 70); ctx.closePath(); ctx.fill();
+        hebrewText(ctx, 'כתר תורה', 64, 100, 22, '#e8c252');
+      });
+      p.plane(2.0, 3.0, mat({ map: par, rough: 0.95 }), x - s * 0.36, 2.15, 0, 0, ry);
+      p.cyl(0.006, 0.006, 1.2, 3, flat('#222'), x - s * 1.3, 5.5, 0);
+      p.sph(0.1, glow('#ff5030', 3), x - s * 1.3, 4.85, 0, 8, 6);
+      this.protos['aron' + s] = p.bake(this.castDecor);
+    }
+  }
+
+  // ------------------------------------------------------------------ outdoor (efrat + bus)
+  private buildOutdoor() {
+    const m = this.map;
+    const lw = this.cfg.lanes.width;
+    const tw = this.trackW;
+    const isBus = m.style === 'bus';
+    // road with lane markings (texture covers the whole road width so the lines sit between lanes)
+    const road = asphaltTex(m.floor);
+    const roadTex = canvasTexture(256, 256, (ctx) => {
+      ctx.drawImage(road.image as HTMLCanvasElement, 0, 0);
+      ctx.fillStyle = m.laneLine!;
+      const px = (x: number) => ((x + tw / 2) / tw) * 256;
+      ctx.globalAlpha = 0.92;
+      for (const x of [-lw / 2, lw / 2]) ctx.fillRect(px(x) - 3, 0, 6, 140); // dashed lane dividers
+      if (isBus) { ctx.fillRect(px(-tw / 2) + 2, 0, 6, 256); ctx.fillRect(px(tw / 2) - 8, 0, 6, 256); } // solid edge lines
+      ctx.globalAlpha = 1;
+    }, true);
+    this.groundStrip(tw, 0, 0, mat({ map: roadTex, bump: Q.detail >= 1 ? road : null, bumpScale: 0.6, rough: 0.88 }), roadTex, 6);
+    if (Q.detail >= 1) { road.repeat.set(1, LEN / 6); this.scroll(road, 6, 'y', 1); }
+    // sidewalks (efrat) / gravel shoulders (bus)
+    const sideW = isBus ? 3 : 3.2;
+    for (const s of [-1, 1]) {
+      const t2 = texCopy(isBus ? noiseTex(m.ground!, 0.12, 2.5, 'shoulder') : paversTex(m.sidewalk!));
+      this.groundStrip(sideW, s * (tw / 2 + sideW / 2), isBus ? 0.02 : 0.12, mat({ map: t2, rough: 0.9 }), t2, isBus ? 4 : 1.6, isBus ? 1 : 2);
+      if (isBus) {
+        // W-beam guard rail (posts come with the decorations)
+        const rail = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.32, LEN), mat({ color: m.rail!, rough: 0.35, metal: 0.85 }));
+        rail.position.set(s * (tw / 2 + 0.3), 0.72, Z_OFF);
+        rail.castShadow = Q.shadows;
+        this.group.add(rail);
+      } else {
+        const curb = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.17, LEN), mat({ color: '#b9b3a6', rough: 0.8 }));
+        curb.position.set(s * (tw / 2 + 0.1), 0.085, Z_OFF);
+        curb.receiveShadow = true;
+        this.group.add(curb);
+      }
+      const g3 = texCopy(noiseTex(m.ground!, 0.1, 3, 'ground'));
+      this.groundStrip(60, s * (tw / 2 + sideW + 30), 0.05, mat({ map: g3, rough: 1 }), g3, 8, 8);
+      if (isBus) {
+        // terraced hillside rising beside the road
+        const tt = texCopy(terraceTex(m.hill!, m.tree!));
+        tt.repeat.set(2, LEN / 30);
+        this.scroll(tt, 30, 'y', 1);
+        const slope = new THREE.Mesh(new THREE.PlaneGeometry(40, LEN), mat({ map: tt, rough: 1 }));
+        slope.rotation.set(-Math.PI / 2, s * 0.42, 0, 'YXZ');
+        slope.rotation.order = 'ZXY';
+        slope.rotation.set(-Math.PI / 2, 0, 0);
+        slope.rotateY(-s * 0.45);
+        slope.position.set(s * (tw / 2 + sideW + 1 + 18), 7.8, Z_OFF);
+        this.group.add(slope);
+      }
+    }
+    // distant hills (they stay put, like a far horizon)
+    const hills = new THREE.Group();
+    const ht = terraceTex(m.hill!, m.tree!);
+    const hillMat = mat({ map: ht, rough: 1 });
+    for (let i = 0; i < 9; i++) {
+      const r = 18 + (i % 3) * 9;
+      const h = new THREE.Mesh(new THREE.SphereGeometry(r, 16, 8, 0, Math.PI * 2, 0, Math.PI / 2), hillMat);
+      h.scale.y = 0.38 + (i % 2) * 0.12;
+      h.position.set(-110 + i * 28, -1, -118 - (i % 2) * 8);
+      hills.add(h);
+    }
+    this.group.add(hills);
+
+    // signs
+    this.makeSignMats((ctx, text) => {
+      ctx.fillStyle = isBus ? '#0f5d9c' : '#1e6b45'; ctx.fillRect(0, 0, 256, 64);
+      ctx.strokeStyle = '#fff'; ctx.lineWidth = 3; ctx.strokeRect(4, 4, 248, 56);
+      hebrewText(ctx, text, 128, 34, 32, '#ffffff');
+    });
+
+    const glass = mat({ color: '#2a3b48', rough: 0.08, metal: 0.7 });
+    const white = flat('#f1efe8', 0.6);
+    const metal = mat({ color: '#7a7f84', rough: 0.35, metal: 0.85 });
+    const darkMetal = mat({ color: '#3b3f44', rough: 0.4, metal: 0.8 });
+
+    // ---- houses: Jerusalem stone, windows with shutters, red tile roof or flat roof with a solar heater
+    const shutterColors = ['#3d6b4a', '#2f5d8a', '#6b4a2f', '#3d6b4a'];
+    (m.houseColors ?? ['#e9dfc7']).forEach((color, i) => {
+      const p = new Proto();
+      const w = 7 + (i % 2) * 2, h = 4.8 + (i % 3) * 1.6, d = 8;
+      const stone = mat({ map: stoneTex(color, 10, 'house' + i), bump: Q.detail >= 1 ? stoneTex(color, 10, 'house' + i) : null, bumpScale: 0.8, rough: 0.9 });
+      p.box(d, h, w, stone, 0, h / 2, 0); // facade = +X face (turned to the track when placed)
+      const floors = h > 6 ? 2 : 1;
+      const sh = flat(shutterColors[i % shutterColors.length], 0.6);
+      for (let f = 0; f < floors; f++) for (const z of [-w * 0.3, w * 0.3]) {
+        const y = 1.6 + f * 2.6;
+        p.box(0.08, 1.25, 0.95, white, d / 2 + 0.02, y, z);
+        p.box(0.1, 1.1, 0.8, glass, d / 2 + 0.03, y, z);
+        p.box(0.12, 1.15, 0.42, sh, d / 2 + 0.05, y, z - 0.68);
+        p.box(0.12, 1.15, 0.42, sh, d / 2 + 0.05, y, z + 0.68);
+        p.box(0.25, 0.08, 1.1, white, d / 2 + 0.1, y - 0.66, z);
+      }
+      p.box(0.1, 2.1, 1.1, flat('#5a3a1e', 0.6), d / 2 + 0.03, 1.05, 0); // door
+      p.box(0.8, 0.15, 1.6, flat('#cfc8b8'), d / 2 + 0.4, 0.07, 0); // step
+      if (Q.detail >= 1 && floors > 1) {
+        // balcony with a railing
+        p.box(1.2, 0.12, 2.6, flat('#d8d0bf'), d / 2 + 0.6, 2.75, 0);
+        p.box(0.05, 0.9, 2.6, darkMetal, d / 2 + 1.18, 3.2, 0);
+      }
+      if (i % 2 === 0) {
+        const roof = new THREE.ConeGeometry(Math.max(w, d) * 0.72, 2.0, 4, 1);
+        roof.rotateY(Math.PI / 4);
+        roof.scale(d / Math.max(w, d), 1, w / Math.max(w, d));
+        p.add(roof, mat({ map: roofTex(m.roof!), rough: 0.7 }), 0, h + 1.0, 0);
+      } else {
+        // flat roof: parapet, solar water heater (panel + white tank)
+        p.box(d, 0.4, 0.15, stone, 0, h + 0.2, w / 2);
+        p.box(d, 0.4, 0.15, stone, 0, h + 0.2, -w / 2);
+        p.box(1.8, 0.06, 1.1, mat({ color: '#1d2b45', rough: 0.2, metal: 0.6 }), 1, h + 0.75, 1.2, 0, 0, 0.6);
+        const tank = new THREE.CylinderGeometry(0.32, 0.32, 1.4, 10);
+        tank.rotateX(Math.PI / 2);
+        p.add(tank, white, 0.2, h + 1.2, 1.2);
+        p.box(0.05, 0.8, 0.05, darkMetal, 1.6, h + 0.4, 1.7);
+      }
+      this.protos['house' + i] = p.bake(this.castDecor);
+    });
+    // tall Jerusalem stone building (flat roof), warm lit windows
+    {
+      const p = new Proto();
+      const st = mat({ map: stoneTex('#efe3c8', 14, 'jlm'), rough: 0.9 });
+      p.box(9, 14, 8, st, 0, 7, 0);
+      p.box(9.4, 0.4, 8.4, flat('#d9cbb0'), 0, 14.2, 0);
+      const warm = glow('#ffd9a0', 1.1);
+      const r = rng(7);
+      for (let f = 0; f < 4; f++) for (const z of [-2.6, 0, 2.6]) {
+        const y = 2 + f * 3.1;
+        p.box(0.1, 1.5, 1.2, r() < 0.3 ? warm : glass, 4.52, y, z);
+        p.box(0.2, 0.1, 1.4, white, 4.6, y - 0.8, z);
+      }
+      this.protos.jlm = p.bake(this.castDecor);
+    }
+    // olive tree: twisted trunk and silvery-green clumps
+    {
+      const p = new Proto();
+      const bark = flat(m.trunk!, 0.95);
+      p.cyl(0.16, 0.3, 1.6, 7, bark, 0, 0.8, 0, 0, 0, 0.15);
+      p.cyl(0.12, 0.16, 1.2, 6, bark, 0.25, 1.9, 0, 0, 0, -0.5);
+      p.cyl(0.1, 0.15, 1.1, 6, bark, -0.2, 1.8, 0.1, 0.3, 0, 0.45);
+      const leaf = flat(m.tree!, 0.9);
+      const leaf2 = flat(new THREE.Color(m.tree!).lerp(new THREE.Color('#b8c4a0'), 0.35), 0.9);
+      const r = rng(3);
+      for (let k = 0; k < (Q.detail >= 1 ? 6 : 3); k++) {
+        const c = p.add(new THREE.IcosahedronGeometry(0.75 + r() * 0.5, 0), k % 2 ? leaf : leaf2, (r() - 0.5) * 2, 2.6 + r() * 0.9, (r() - 0.5) * 1.8);
+        c.scale.y = 0.7;
+      }
+      this.protos.tree = p.bake(this.castDecor);
+    }
+    // cypress
+    {
+      const p = new Proto();
+      p.cyl(0.1, 0.14, 0.8, 6, flat(m.trunk!), 0, 0.4, 0);
+      p.add(new THREE.ConeGeometry(0.75, 6.5, 8), flat('#2f4a2a', 0.95), 0, 3.9, 0);
+      this.protos.cypress = p.bake(this.castDecor);
+    }
+    // pine (roadside on the way to Jerusalem)
+    {
+      const p = new Proto();
+      p.cyl(0.14, 0.2, 2.4, 6, flat(m.trunk!), 0, 1.2, 0);
+      for (let k = 0; k < 3; k++) p.add(new THREE.ConeGeometry(1.6 - k * 0.4, 1.8, 8), flat('#3b5a2e', 0.95), 0, 2.4 + k * 1.0, 0);
+      this.protos.pine = p.bake(this.castDecor);
+    }
+    // rocks
+    {
+      const p = new Proto();
+      const rock = flat('#bdb2a0', 1);
+      p.add(new THREE.DodecahedronGeometry(0.8, 0), rock, 0, 0.4, 0).scale.set(1.4, 0.7, 1);
+      p.add(new THREE.DodecahedronGeometry(0.5, 0), rock, 1.1, 0.25, 0.6);
+      this.protos.rocks = p.bake();
+    }
+    // street lamp (the bulb glows; at sunset on the road it lights a pool on the ground)
+    {
+      const p = new Proto();
+      p.cyl(0.07, 0.1, 5, 8, darkMetal, 0, 2.5, 0);
+      p.cyl(0.14, 0.18, 0.5, 8, darkMetal, 0, 0.25, 0);
+      p.box(1.3, 0.08, 0.1, darkMetal, 0.62, 5, 0);
+      p.box(0.5, 0.12, 0.28, darkMetal, 1.2, 4.95, 0);
+      p.box(0.4, 0.04, 0.2, glow('#fff1cc', isBus ? 3 : 1.4), 1.2, 4.88, 0);
+      if (isBus && Q.detail >= 1) p.plane(4, 4, additive('#ffd99a', radialTex(), 0.22), 1.2, 0.04, 0, -Math.PI / 2);
+      this.protos.lamp = p.bake(this.castDecor);
+    }
+    // parked cars
+    ['#c0392b', '#e8e8e8', '#2c3e50', '#7f8c8d'].forEach((color, i) => {
+      const p = new Proto();
+      const body = mat({ color, rough: 0.3, metal: 0.5 });
+      p.box(1.8, 0.65, 4.2, body, 0, 0.6, 0);
+      p.box(1.6, 0.6, 2.2, body, 0, 1.2, -0.2);
+      p.box(1.62, 0.5, 2.0, glass, 0, 1.22, -0.2);
+      p.box(1.7, 0.12, 0.1, flat('#222'), 0, 0.45, 2.1);
+      for (const s of [-1, 1]) for (const z of [-1.3, 1.3]) {
+        const w = new THREE.CylinderGeometry(0.33, 0.33, 0.24, 12);
+        w.rotateZ(Math.PI / 2);
+        p.add(w, flat('#151515', 0.9), s * 0.86, 0.33, z);
+      }
+      this.protos['car' + i] = p.bake(this.castDecor);
+    });
+    // garden wall with a hedge (efrat)
+    {
+      const p = new Proto();
+      const st = mat({ map: stoneTex('#e0d4b8', 3, 'gardenwall'), rough: 0.95 });
+      p.box(0.4, 0.8, SEG - 2, st, 0, 0.4, -SEG / 2);
+      if (Q.detail >= 1) for (let z = -2; z > -SEG + 2; z -= 2.2) p.sph(0.7, flat('#4f6b35', 1), 0.6, 0.9, z, 7, 5);
+      this.protos.gardenwall = p.bake();
+    }
+    // bus stop shelter with a bench and a glass back
+    {
+      const p = new Proto();
+      p.box(0.06, 2.5, 3.6, mat({ color: '#a9c6d6', rough: 0.05, metal: 0.2, transparent: true, opacity: 0.35 }), -0.7, 1.35, 0);
+      p.box(1.7, 0.1, 3.9, mat({ color: '#0f5d9c', rough: 0.4, metal: 0.3 }), 0, 2.6, 0);
+      for (const z of [-1.75, 1.75]) for (const x of [-0.7, 0.7]) p.box(0.08, 2.55, 0.08, metal, x, 1.28, z);
+      p.box(0.45, 0.06, 2.6, flat('#8a8a8a', 0.5, 0.5), -0.35, 0.5, 0);
+      p.box(0.1, 3, 0.08, metal, 0.9, 1.5, 2.2);
+      const busSign = canvasTexture(64, 64, (ctx) => {
+        ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.arc(32, 32, 30, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#0f5d9c'; ctx.font = 'bold 34px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('🚌', 32, 34);
+      });
+      p.add(new THREE.CircleGeometry(0.35, 16), mat({ map: busSign, rough: 0.5 }), 0.9, 3.1, 2.2, 0, Math.PI / 2);
+      this.protos.stop = p.bake(this.castDecor);
+    }
+    // guard rail posts (one decoration segment)
+    {
+      const p = new Proto();
+      for (let z = 0; z > -SEG; z -= 2) p.box(0.12, 0.8, 0.12, metal, 0, 0.4, z);
+      this.protos.posts = p.bake();
+    }
+    // Chords-bridge-style white pylon with cables
+    {
+      const p = new Proto();
+      p.box(0.6, 26, 0.6, flat('#f4f4f4', 0.5), 0, 13, 0, 0, 0, 0.12);
+      for (let i = 0; i < 7; i++) p.box(0.04, 18 - i * 1.6, 0.04, flat('#dddddd', 0.4, 0.6), 2 + i * 1.2, 15 - i * 1.6, 0, 0, 0, 0.55 + i * 0.06);
+      this.protos.pylon = p.bake();
+    }
+    // highway sign on two posts
+    {
+      const p = new Proto();
+      p.box(0.15, 4.5, 0.15, metal, -1.4, 2.25, 0);
+      p.box(0.15, 4.5, 0.15, metal, 1.4, 2.25, 0);
+      this.protos.hwy = p.bake();
+    }
+  }
+
   // ------------------------------------------------------------------ decorations
-  private makeDecor(i: number, d: number): THREE.Object3D {
+  /**
+   * Static props of a segment are baked into a few meshes and cached (segments repeat every 24),
+   * so a segment costs ~15 draw calls instead of ~60. People and signs are added per segment.
+   */
+  private staticCache = new Map<string, THREE.Group>();
+
+  private makeDecor(i: number, d: number): { obj: THREE.Object3D; actors: Actor[] } {
+    const m0 = this.map;
+    const jer = m0.style === 'bus' && d >= (m0.jerusalemAfterMeters ?? Infinity);
+    const gate = m0.style === 'bus' && !jer && Math.abs(d - (m0.jerusalemAfterMeters ?? 0)) < SEG / 2;
+    const key = `${i % 24}|${jer}|${gate}`;
+    const cached = this.staticCache.get(key);
+    const st = new THREE.Group();
     const g = new THREE.Group();
+    const actors: Actor[] = [];
+    const r = rng((i % 24) * 7919 + 17 + (jer ? 1 : 0)); // same layout for segments sharing a cached static part
     const tw = this.trackW;
     const side = i % 2 ? 1 : -1;
-    const put = (proto: string, x: number, z: number, rotY = 0) => {
+    const put = (proto: string, x: number, z: number, rotY = 0, scale = 1) => {
+      if (cached) return;
       const o = this.protos[proto].clone();
       o.position.set(x, 0, z);
       o.rotation.y = rotY;
-      g.add(o);
-      return o;
+      o.scale.setScalar(scale);
+      st.add(o);
     };
+    const done = () => {
+      let s = cached;
+      if (!s) { s = bake(st, { cast: this.castDecor, receive: false }); this.staticCache.set(key, s); }
+      g.add(s.clone());
+      return { obj: g, actors };
+    };
+    const addPerson = (pose: 'stand' | 'sit', type: Actor['type'], x: number, z: number, rotY: number, speed = 0) =>
+      this.addPerson(g, st, !!cached, actors, r, pose, type, x, z, rotY, speed);
+    const people = (n: number) => Math.round(n * Q.people + r() * 0.4);
     const m = this.map;
 
     if (m.style === 'yeshiva') {
-      g.add(this.protos.frame.clone());
+      const wallX = tw / 2 + 6;
+      put('arch', 0, 0);
+      put('chandelier', 0, -SEG / 2);
+      for (const s of [-1, 1]) {
+        put('window' + s, 0, -5);
+        put('window' + s, 0, -19);
+        const mid = (i + (s > 0 ? 1 : 0)) % 3;
+        if (mid === 0 && i % 4 === (s > 0 ? 1 : 3)) put('aron' + s, 0, -12);
+        else {
+          put('shelf' + s, 0, -12);
+          if (Q.detail >= 2) put('shelf' + s, 0, -9.3);
+          if (people(1) > 0 && r() < 0.5) addPerson('stand', 'idle', s * (wallX - 1.3), -11 - r() * 2, s > 0 ? -Math.PI / 2 : Math.PI / 2);
+        }
+      }
       const sign = this.sign(i, 2.4, 0.6, side);
-      sign.position.set(side * (tw / 2 + 5.95), 4.2, -SEG / 2);
+      sign.position.set(side * (wallX - 0.05), 5.0, -12);
       g.add(sign);
-      const kind = i % 4;
-      if (kind === 0) put('table', -side * (tw / 2 + 3), -SEG / 2);
-      else if (kind === 1) put('bench', side * (tw / 2 + 2.2), -SEG / 2);
-      else if (kind === 2) put('shelf', -side * (tw / 2 + 5.5), -SEG / 2);
-      return g;
+      // a learning table with learners, on alternating sides
+      const ts = i % 2 ? 1 : -1;
+      if (Q.detail >= 1 || i % 2 === 0) {
+        const tx = ts * (tw / 2 + 3.3);
+        put('table', tx, -SEG / 2 + 3);
+        const n = people(4);
+        const seats: [number, number][] = [[-0.85, -0.6], [0.85, -0.6], [-0.85, 0.6], [0.85, 0.6]];
+        for (let k = 0; k < Math.min(n, seats.length); k++) {
+          const [sx, sz] = seats[k];
+          addPerson('sit', 'sway', tx + sx * 1.02, -SEG / 2 + 3 + sz, sx < 0 ? -Math.PI / 2 : Math.PI / 2);
+        }
+      }
+      return done();
     }
 
     const sideOff = tw / 2 + 3.2;
     const jerusalem = m.style === 'bus' && d >= (m.jerusalemAfterMeters ?? Infinity);
     for (const s of [-1, 1]) {
       const pick = (i * 7 + (s > 0 ? 3 : 0)) % 5;
+      const face = s > 0 ? -Math.PI / 2 : Math.PI / 2; // facade toward the track
       if (m.style === 'efrat') {
         const houses = (m.houseColors ?? []).length || 1;
-        put('house' + ((i + (s > 0 ? 1 : 0)) % houses), s * (sideOff + 7), -SEG / 2);
-        if (pick < 3) put('tree', s * (sideOff + 1.8), -SEG / 4 - pick * 3);
+        put('house' + ((i + (s > 0 ? 1 : 0)) % houses), s * (sideOff + 8), -SEG / 2, face);
+        put('gardenwall', s * (sideOff + 0.4), 0, s > 0 ? 0 : Math.PI);
+        if (pick < 3) put(pick === 1 ? 'cypress' : 'tree', s * (sideOff + 2.2), -SEG / 4 - pick * 3);
         put('lamp', s * (tw / 2 + 0.7), 0, s > 0 ? Math.PI : 0);
+        if (Q.detail >= 1 && pick === 3) put('car' + (i % 4), s * (sideOff + 2.6), -SEG * 0.7);
+        if (people(1) > 0 && r() < 0.6) addPerson('stand', 'walk', s * (tw / 2 + 1.4 + r() * 1.4), -r() * SEG, r() < 0.5 ? 0 : Math.PI, 1 + r() * 0.5);
       } else if (jerusalem) {
-        put('jlm', s * (sideOff + 8 + (pick % 2) * 3), -SEG / 2);
+        put('jlm', s * (sideOff + 9 + (pick % 2) * 3), -SEG / 2, face);
         if (pick === 0) put('tree', s * (sideOff + 1.5), -SEG / 3);
         put('lamp', s * (tw / 2 + 0.7), 0, s > 0 ? Math.PI : 0);
+        if (people(1) > 0 && r() < 0.5) addPerson('stand', 'walk', s * (tw / 2 + 1.5 + r()), -r() * SEG, r() < 0.5 ? 0 : Math.PI, 1.1);
       } else {
-        if (pick < 2) put('tree', s * (sideOff + 3 + pick * 6), -SEG / 3);
-        if (pick === 3) put('house' + (i % 3), s * (sideOff + 16), -SEG / 2);
+        put('posts', s * (tw / 2 + 0.3), 0);
+        if (pick < 2) put(pick ? 'pine' : 'tree', s * (sideOff + 2 + pick * 5), -SEG / 3);
+        if (pick === 2 && Q.detail >= 1) put('rocks', s * (sideOff + 1.5), -SEG * 0.6);
+        if (pick === 3) put('house' + (i % 3), s * (sideOff + 16), -SEG / 2, face);
+        if (i % 3 === 0) put('lamp', s * (tw / 2 + 0.9), -SEG / 2, s > 0 ? Math.PI : 0);
       }
     }
     if (m.style === 'efrat' && i % 3 === 0) {
-      const post = put('lamp', side * (tw / 2 + 2.2), -SEG / 2);
-      post.scale.setScalar(0.6);
+      put('lamp', side * (tw / 2 + 2.2), -SEG / 2, 0, 0.6);
       const sign = this.sign(i, 2.2, 0.55, side);
       sign.position.set(side * (tw / 2 + 2.1), 3.2, -SEG / 2);
       g.add(sign);
     }
     if (m.style === 'bus' && !jerusalem) {
       if (i % 4 === 1) {
-        put('stop', side * (tw / 2 + 1.8), -SEG / 2, side > 0 ? 0 : Math.PI);
+        const sx = side * (tw / 2 + 1.8);
+        put('stop', sx, -SEG / 2, side > 0 ? 0 : Math.PI);
         const sign = this.sign(i, 2.0, 0.5, side);
         sign.position.set(side * (tw / 2 + 1.75), 2.95, -SEG / 2);
         g.add(sign);
+        // people waiting for the bus
+        const n = people(3);
+        for (let k = 0; k < n; k++) addPerson('stand', 'idle', sx + side * (0.1 + r() * 0.3), -SEG / 2 - 1.2 + k * 1.1, side > 0 ? -Math.PI / 2 : Math.PI / 2);
       }
       if (i % 6 === 3) {
         put('hwy', side * (tw / 2 + 2.5), -SEG / 2, Math.PI / 2);
@@ -371,21 +742,27 @@ export class Environment {
       }
     }
     if (jerusalem && i % 8 === 0) put('pylon', side * (tw / 2 + 6), -SEG / 2, side > 0 ? Math.PI : 0);
-    if (m.style === 'bus' && !jerusalem && Math.abs(d - (m.jerusalemAfterMeters ?? 0)) < SEG / 2) g.add(this.welcomeGate());
-    return g;
+    if (gate && !cached) st.add(this.welcomeGate());
+    return done();
   }
 
   private welcomeGate() {
     const g = new THREE.Group();
     const tw = this.trackW;
-    g.add(this.box(0.4, 7, 0.4, '#d9cbb0', -tw / 2 - 1, 3.5, 0), this.box(0.4, 7, 0.4, '#d9cbb0', tw / 2 + 1, 3.5, 0));
+    const st = mat({ map: stoneTex('#d9cbb0', 10, 'gate'), rough: 0.9 });
+    for (const s of [-1, 1]) {
+      const p = new THREE.Mesh(new THREE.BoxGeometry(0.6, 7, 0.6), st);
+      p.position.set(s * (tw / 2 + 1), 3.5, 0);
+      p.castShadow = Q.shadows;
+      g.add(p);
+    }
     const tex = canvasTexture(512, 96, (ctx) => {
       ctx.fillStyle = '#0f5d9c'; ctx.fillRect(0, 0, 512, 96);
       ctx.strokeStyle = '#e8c252'; ctx.lineWidth = 5; ctx.strokeRect(5, 5, 502, 86);
       hebrewText(ctx, 'ברוכים הבאים לירושלים', 256, 50, 46, '#ffffff');
     });
-    const sign = new THREE.Mesh(new THREE.PlaneGeometry(tw + 2.4, 1.4), new THREE.MeshBasicMaterial({ map: tex }));
-    sign.position.set(0, 6.4, 0.25);
+    const sign = new THREE.Mesh(new THREE.PlaneGeometry(tw + 2.4, 1.4), glow('#ffffff', 1.2, tex));
+    sign.position.set(0, 6.4, 0.32);
     g.add(sign);
     return g;
   }
@@ -396,6 +773,26 @@ export class Environment {
     this.nextDecor = 0;
   }
 
+  /** Background people: learners sway, people waiting shift a little, walkers walk. */
+  animate(dt: number) {
+    this.time += dt;
+    const t = this.time;
+    for (const seg of this.decor) for (const a of seg.actors) {
+      if (a.type === 'sway' && a.upper) a.upper.rotation.x = 0.12 + Math.sin(t * 2.6 + a.phase) * 0.16;
+      else if (a.type === 'idle' && a.upper) { a.upper.rotation.z = Math.sin(t * 0.9 + a.phase) * 0.04; a.upper.rotation.x = Math.sin(t * 0.6 + a.phase) * 0.03; }
+      else if (a.type === 'walk') {
+        const dir = Math.abs(a.obj.rotation.y) < 0.1 ? -1 : 1; // facing -Z walks away from the camera
+        a.obj.position.z += dir * a.speed * dt;
+        if (a.obj.position.z < -SEG) a.obj.position.z += SEG;
+        if (a.obj.position.z > 0) a.obj.position.z -= SEG;
+        const s = Math.sin(t * 6 * a.speed + a.phase);
+        if (a.legL) a.legL.rotation.x = s * 0.5;
+        if (a.legR) a.legR.rotation.x = -s * 0.5;
+        if (a.upper) a.upper.position.y = 0.9 + Math.abs(s) * 0.03;
+      }
+    }
+  }
+
   update(playerD: number) {
     for (const s of this.scrolls) {
       const v = ((playerD / s.metersPerRepeat) % 1) * s.sign;
@@ -404,9 +801,9 @@ export class Environment {
     const ahead = playerD + this.cfg.render.viewDistance;
     while (this.nextDecor * SEG < ahead) {
       const i = this.nextDecor++;
-      const obj = this.makeDecor(i, i * SEG);
+      const { obj, actors } = this.makeDecor(i, i * SEG);
       this.group.add(obj);
-      this.decor.push({ d: i * SEG, obj });
+      this.decor.push({ d: i * SEG, obj, actors });
     }
     while (this.decor.length && this.decor[0].d < playerD - 30) this.decor.shift()!.obj.removeFromParent();
     for (const d of this.decor) d.obj.position.z = -(d.d - playerD);

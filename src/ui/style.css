@@ -186,3 +186,10 @@ h2 { margin: 0; font-size: 28px; }
 .word-tiles.weekly .tile.on { background: #6a1fa8; }
 #word .wk-title { margin: 14px 0 4px; font-size: 18px; }
 .pause-info .word-tiles.weekly { margin-top: 4px; }
+
+/* ---------- resume countdown ---------- */
+.countdown { position: absolute; inset: 0; display: grid; place-items: center; font-size: 140px; font-weight: 900; color: #fff; text-shadow: 0 6px 0 rgba(0,0,0,.45), 0 0 30px rgba(255,216,74,.8); pointer-events: none; z-index: 40; }
+.countdown[hidden] { display: none; }
+.countdown.pop { animation: countPop 1s ease-out both; }
+@keyframes countPop { 0% { transform: scale(2.2); opacity: 0; } 18% { transform: scale(1); opacity: 1; } 80% { transform: scale(.92); opacity: 1; } 100% { transform: scale(.7); opacity: 0; } }
+.shop-note { text-align: center; padding: 2px 6px; }

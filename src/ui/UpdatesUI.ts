@@ -1,5 +1,6 @@
 // "Available updates" screen, settings screen, and the notification permission prompt.
-import { APP_NAME_HTML, Lang, LANGS, lang, t } from '../core/config';
+import { APP_NAME_HTML, Lang, LANGS, QualityLevel, lang, t } from '../core/config';
+import { QUALITY_LEVELS } from '../game/Quality';
 import { SaveManager } from '../core/Save';
 import { Updates, UpdateStatus, isNative } from '../core/Updates';
 import { Push } from '../core/Push';
@@ -174,6 +175,8 @@ export class UpdatesUI {
             `<button class="btn small${l === lang ? '' : ' gray'}" data-lang="${l}">${t(l === 'he' ? 'langHe' : 'langEn')}</button>`).join('')}</span></div>
           <div class="toggle-row"><span>${t('sound')}</span><button class="btn small" id="st-sfx"></button></div>
           <div class="toggle-row"><span>${t('music')}</span><button class="btn small" id="st-music"></button></div>
+          <div class="toggle-row"><span>${t('graphics')}</span><span class="lang-pick" id="st-gfx">${QUALITY_LEVELS.map((q) =>
+            `<button class="btn small${q === this.save.data.settings.graphics ? '' : ' gray'}" data-gfx="${q}">${t('gfx_' + q)}</button>`).join('')}</span></div>
           <div class="toggle-row"><span>${t('notifications')}</span><button class="btn small" id="st-notif"></button></div>
           <button class="btn" id="st-updates" style="position:relative">${t('updates')}<span class="badge" id="st-badge" hidden>!</span></button>
           <div class="st-about"><b>${APP_NAME_HTML}</b><div class="muted" id="st-version"></div></div>
@@ -204,6 +207,15 @@ export class UpdatesUI {
       const l = b.dataset.lang as Lang;
       if (l === lang) return;
       this.onLanguage(l);
+    }));
+    s.querySelectorAll<HTMLButtonElement>('[data-gfx]').forEach((b) => b.addEventListener('click', () => {
+      const q = b.dataset.gfx as QualityLevel;
+      const st = this.save.data.settings;
+      if (q === st.graphics) return;
+      st.graphics = q;
+      st.graphicsAuto = false; // the player chose: no more automatic changes
+      this.save.save(false);
+      location.reload(); // materials are built for the chosen level
     }));
     s.querySelector('#st-updates')!.addEventListener('click', () => this.open('settings'));
     s.querySelector('#st-back')!.addEventListener('click', () => this.ui.show('menu'));

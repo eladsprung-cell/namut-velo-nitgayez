@@ -89,7 +89,7 @@
   "render": {
     "maxPixelRatio": 1.5,
     "viewDistance": 130,
-    "fogStart": 55,
+    "fogStart": 40,
     "antialias": false
   },
   "input": {
@@ -139,7 +139,15 @@
     "magnetRange": 10,
     "magnetPullSpeed": 35,
     "currencyMultiplier": 2,
-    "invulnerableAfterBoardBreak": 1.2
+    "invulnerableAfterBoardBreak": 1.2,
+    "shakshukaMagnet": {
+      "_doc": "While the shakshuka super-jump is in the air: currency and power-ups below the player (in his lane and the lane he is moving into) fly up to him. aheadMeters/behindMeters = how far along the track; pullSpeed = m/s; belowMargin = how far above the feet still counts as 'below'.",
+      "aheadMeters": 14,
+      "behindMeters": 1,
+      "pullSpeed": 42,
+      "belowMargin": 0.4
+    },
+    "boardBreakSafeMeters": 50
   },
   "boosters": {
     "_doc": "Single-use boosters offered at the start of a run.",
@@ -197,5 +205,87 @@
         1.0
       ]
     ]
+  },
+  "pause": {
+    "_doc": "After Resume: a countdown (game frozen) before the run continues.",
+    "resumeCountdownSeconds": 3
+  },
+  "board": {
+    "_doc": "Looks only. The skateboard hovers under the runner (meters), bobs a little, and leans into lane changes.",
+    "hoverHeight": 0.22,
+    "bobHeight": 0.03,
+    "bobSpeed": 5,
+    "leanDegrees": 16
+  },
+  "flightPose": {
+    "_doc": "'Summoned to the rabbi' flight pose (60 seconds with Rabbi Milner): body tilt, dangling swing, and the blend time in/out of the pose.",
+    "tiltDegrees": 32,
+    "swingDegrees": 11,
+    "swingSpeed": 2.4,
+    "blendSeconds": 0.35
+  },
+  "dog": {
+    "_doc": "The police dog that runs with the first officer. sideOffset = meters beside the officer (toward the middle of the track); aheadOffset = meters in front of him; it hops every few seconds (random between the two numbers).",
+    "sideOffset": 0.7,
+    "aheadOffset": 0.9,
+    "hopEverySeconds": [
+      3,
+      7
+    ],
+    "hopHeight": 0.55
+  },
+  "graphics": {
+    "_doc": "Graphics quality levels (Settings → Graphics). On first launch the level is guessed from the phone's GPU; during the first autoCheck.runs runs it drops one level if the average FPS is below lowerBelowFps. pixelRatio = render resolution; shadows = real shadows (shadowMapSize = their sharpness); bloom = glow around lamps/signs; pbr = realistic materials; particles = 0..1 amount; detail = 0..2 environment props; people = 0..1 background people.",
+    "levels": {
+      "low": {
+        "pixelRatio": 1,
+        "shadows": false,
+        "shadowMapSize": 512,
+        "softShadows": false,
+        "bloom": false,
+        "pbr": false,
+        "envMap": false,
+        "particles": 0.4,
+        "detail": 0,
+        "people": 0.3,
+        "antialias": false
+      },
+      "medium": {
+        "pixelRatio": 1.25,
+        "shadows": true,
+        "shadowMapSize": 1024,
+        "softShadows": false,
+        "bloom": false,
+        "pbr": true,
+        "envMap": true,
+        "particles": 0.8,
+        "detail": 1,
+        "people": 0.7,
+        "antialias": false
+      },
+      "high": {
+        "pixelRatio": 1.6,
+        "shadows": true,
+        "shadowMapSize": 2048,
+        "softShadows": true,
+        "bloom": true,
+        "pbr": true,
+        "envMap": true,
+        "particles": 1,
+        "detail": 2,
+        "people": 1,
+        "antialias": false
+      }
+    },
+    "bloom": {
+      "strength": 0.6,
+      "radius": 0.5,
+      "threshold": 2.0
+    },
+    "autoCheck": {
+      "runs": 3,
+      "sampleSeconds": 8,
+      "lowerBelowFps": 30
+    }
   }
 }

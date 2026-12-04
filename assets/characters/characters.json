@@ -1,5 +1,5 @@
 {
-  "_doc": "Put .glb files in runners/ and chasers/. 'model' is relative to assets/characters/. If the file is missing, a placeholder is used. rotationY is in degrees (most .glb files face +Z; the game needs them facing away from the camera, so 180 is the usual value). See docs/CHARACTERS.md price = cost in הגעת לתפילה; keyPrice (optional) = cost in keys instead. police/: skins for the police officers who join the chase (one is picked at random for each officer). Add as many as you like.",
+  "_doc": "Put .glb files in runners/, chasers/, police/ and dog/. 'model' is relative to assets/characters/. If the file is missing, a placeholder is used. rotationY is in degrees (most .glb files face +Z; the game needs them facing away from the camera, so 180 is the usual value). See docs/CHARACTERS.md. price = cost in הגעת לתפילה; keyPrice (optional) = cost in keys instead. police: the skins of the officers who join the chase, bought in the shop's Police tab (price 0 = free and always owned). Each officer gets a random skin from the owned ones. dog: the police dog that runs with the first officer (clips: run, jump, caught; idle optional). animationClips: the clip names the game looks for. ride/rideJump/rideRoll = on the skateboard, summoned = the Milner flight; all optional (code-driven poses are used if missing).",
   "animationClips": {
     "run": [
       "run",
@@ -41,6 +41,33 @@
     "laneRight": [
       "laneRight",
       "dodgeRight"
+    ],
+    "ride": [
+      "ride",
+      "Ride",
+      "riding",
+      "Riding",
+      "skate",
+      "Skate",
+      "surf"
+    ],
+    "rideJump": [
+      "rideJump",
+      "RideJump",
+      "ride_jump"
+    ],
+    "rideRoll": [
+      "rideRoll",
+      "RideRoll",
+      "ride_roll",
+      "rideDuck"
+    ],
+    "summoned": [
+      "summoned",
+      "Summoned",
+      "dragged",
+      "hanging",
+      "Hanging"
     ]
   },
   "runners": [
@@ -159,12 +186,12 @@
       "id": "police_2",
       "name": {
         "he": "שוטרת",
-        "en": "Police officer"
+        "en": "Policewoman"
       },
       "model": "police/police_2.glb",
       "scale": 1.0,
       "rotationY": 180,
-      "price": 0,
+      "price": 2000,
       "placeholder": {
         "uniform": "#24457a",
         "shirt": "#8db4e2",
@@ -183,7 +210,7 @@
       "model": "police/police_3.glb",
       "scale": 1.08,
       "rotationY": 180,
-      "price": 0,
+      "price": 4000,
       "placeholder": {
         "uniform": "#1b3159",
         "shirt": "#6f97c9",
@@ -193,5 +220,46 @@
         "badge": "#e8c252"
       }
     }
-  ]
+  ],
+  "dog": {
+    "id": "police_dog",
+    "name": {
+      "he": "כלב משטרה",
+      "en": "Police dog"
+    },
+    "model": "dog/dog.glb",
+    "scale": 1,
+    "rotationY": 180,
+    "price": 0,
+    "placeholder": {
+      "fur": "#8a5a2b",
+      "dark": "#2a1d12",
+      "light": "#c89a5a",
+      "vest": "#1f3a68"
+    },
+    "animationClips": {
+      "run": [
+        "run",
+        "Run",
+        "running",
+        "gallop"
+      ],
+      "jump": [
+        "jump",
+        "Jump"
+      ],
+      "caught": [
+        "caught",
+        "Caught",
+        "bark",
+        "Bark",
+        "attack"
+      ],
+      "idle": [
+        "idle",
+        "Idle",
+        "sit"
+      ]
+    }
+  }
 }
