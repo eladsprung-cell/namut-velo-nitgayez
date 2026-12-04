@@ -7,6 +7,7 @@ import { AudioManager } from '../core/Audio';
 import { Game } from '../game/Game';
 import { POWERUPS, POWER_ICONS, PowerType } from '../game/powerups';
 import { UI } from './UI';
+import type { BoxOpener } from './BoxOpener';
 
 type Tab = 'characters' | 'police' | 'boards' | 'upgrades' | 'boosters' | 'boxes';
 const TABS: Tab[] = ['characters', 'police', 'boards', 'upgrades', 'boosters', 'boxes'];
@@ -232,8 +233,12 @@ export class ShopUI {
     this.showPrize(prize, kind === 'super');
   }
 
-  /** Box-opening animation + prize reveal. Also used for boxes won elsewhere (stage 7). */
+  /** the full-screen box opening (set by main) */
+  boxOpener: BoxOpener | null = null;
+
+  /** Box-opening animation + prize reveal. */
   showPrize(prize: Prize, superBox = false) {
+    if (this.boxOpener) { this.boxOpener.show([{ kind: superBox ? 'super' : 'normal', prize }], () => this.render()); return; }
     const m = this.s.querySelector('#sh-modal') as HTMLElement;
     const body = this.s.querySelector('#sh-modal-body') as HTMLElement;
     m.hidden = false;

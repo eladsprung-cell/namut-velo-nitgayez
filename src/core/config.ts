@@ -1,3 +1,4 @@
+import type { ChallengesConfig } from './Challenges';
 // Loads the JSON config files from the "assets" folder at runtime.
 // Every tunable number lives in those files, not in code.
 import { loadWords, type WordLists } from './Words';
@@ -27,6 +28,8 @@ export interface GameConfig {
   coins: {
     spacing: number; lineCount: number; rowOdds: number; collectRadius: number; value: number;
     heightAboveGround: number; arcHeight: number;
+    /** currency on bus roofs only where it can be reached: a neighboring roof (next to a ramp convoy) / a shakshuka super jump */
+    roofCoins: { neighborOdds: number; superJumpOdds: number };
   };
   score: { pointsPerMeter: number; baseMultiplier: number };
   camera: { height: number; distance: number; lookAhead: number; fov: number; followSmoothing: number };
@@ -36,7 +39,10 @@ export interface GameConfig {
     spawnOddsPerRow: number; minMetersBetween: number; weights: Record<string, number>;
     durations: Record<string, { base: number; perLevel: number }>; maxLevel: number;
     superJumpHeightMultiplier: number; flightHeight: number; flightRiseSpeed: number; flightCoinSpacing: number;
-    landingClearDistance: number; landingInvulnerableSeconds: number; magnetRange: number; magnetPullSpeed: number;
+    landingClearDistance: number; landingInvulnerableSeconds: number;
+    /** swipe down while flying: drop speed (negative), roll on landing, invulnerability, meters cleared past the landing spot */
+    flightDrop: { enabled: boolean; velocity: number; rollOnLanding: boolean; invulnerableSeconds: number; clearAfterLanding: number };
+    magnetRange: number; magnetPullSpeed: number;
     currencyMultiplier: number; invulnerableAfterBoardBreak: number;
     /** shakshuka in the air: pull currency + power-ups below the player in his lanes */
     shakshukaMagnet: { aheadMeters: number; behindMeters: number; pullSpeed: number; belowMargin: number };
@@ -51,6 +57,13 @@ export interface GameConfig {
   /** the police dog that comes with the first officer */
   dog: { sideOffset: number; aheadOffset: number; hopEverySeconds: [number, number]; hopHeight: number };
   graphics: GraphicsConfig;
+  /** tunnels on every map (looks per map: MapDef.tunnel) */
+  tunnels: {
+    enabled: boolean; firstAfterMeters: number; gapMeters: [number, number]; lengthSegments: [number, number];
+    fadeMeters: number; lampEveryMeters: number; shadeOpacity: number; exitGlow: number;
+    /** a light that follows the runner inside (Medium/High) */
+    lightIntensity: number; lightDistance: number;
+  };
   boosters: { scoreBoosterAdd: number; headstartDistance: number; headstartSpeedMultiplier: number; offerSeconds: number };
   startingInventory: { skateboards: number; headstart: number; scoreBooster: number; currency: number; keys: number };
   boxes: { oddsPerRow: number; minMetersBetween: number; superShare: number };
@@ -77,6 +90,8 @@ export interface GraphicsConfig {
 export interface MissionDef { type: string; n: number }
 export interface MissionsConfig {
   maxMultiplier: number; growthAfterLast: number; skipKeyPrice: number;
+  /** all set targets are multiplied by this (difficulty knob) */
+  targetMultiplier?: number;
   setReward: { box: 'normal' | 'super' };
   sets: MissionDef[][];
 }
@@ -124,6 +139,15 @@ export interface CharactersConfig {
   dog?: CharacterDef & { animationClips?: Record<string, string[]> };
 }
 
+export interface TunnelTheme {
+  style: 'stone' | 'concrete';
+  wall: string; rib: string; roof: string; lamp: string; portal: string;
+  roofHeight: number;
+  label: LocalizedName; signColor: string;
+  /** light multipliers inside (1 = unchanged), fog color and how much of it */
+  dark: { hemi: number; sun: number; env: number; exposure: number; fog: string; fogMix: number };
+}
+
 export interface MapDef {
   id: string;
   style: 'yeshiva' | 'efrat' | 'bus';
@@ -136,6 +160,8 @@ export interface MapDef {
   // outdoor
   laneLine?: string; sidewalk?: string; ground?: string; houseColors?: string[]; roof?: string;
   tree?: string; trunk?: string; hill?: string; rail?: string; jerusalemAfterMeters?: number;
+  /** how tunnels look on this map and how dark it gets inside */
+  tunnel?: TunnelTheme;
   /** lighting for this map */
   light?: { sun: string; sunIntensity: number; sky: string; ground: string; hemiIntensity: number; envIntensity: number; exposure: number };
 }
@@ -151,6 +177,8 @@ export interface AudioConfig {
 export interface Prize { type: 'currency' | 'keys' | 'skateboards' | 'headstart' | 'scoreBooster' | 'jackpot'; amount: number; weight: number }
 
 export interface EconomyConfig {
+  /** box opening: a prize whose chance in its box is below rareBelowChance shows as rare */
+  boxReveal?: { rareBelowChance: number };
   upgradePrices: number[];
   boosters: {
     skateboards: { price: number; amount: number; packPrice: number; packAmount: number };
@@ -182,6 +210,7 @@ export interface AllConfigs {
   maps: MapDef[];
   audio: AudioConfig;
   missions: MissionsConfig;
+  challenges: ChallengesConfig;
   awards: AwardDef[];
   words: WordsConfig;
   events: EventsConfig;
@@ -212,7 +241,7 @@ async function fetchJson<T>(path: string): Promise<T> {
 export let CFG: AllConfigs;
 
 export async function loadConfigs(): Promise<AllConfigs> {
-  const [game, characters, maps, audio, he, en, economy, boards, missions, awards, words, events, leaderboard] = await Promise.all([
+  const [game, characters, maps, audio, he, en, economy, boards, missions, awards, words, events, leaderboard, challenges] = await Promise.all([
     fetchJson<GameConfig>('config/game.json'),
     fetchJson<CharactersConfig>('characters/characters.json'),
     fetchJson<{ maps: MapDef[] }>('config/maps.json'),
@@ -226,11 +255,12 @@ export async function loadConfigs(): Promise<AllConfigs> {
     fetchJson<WordsConfig>('config/words.json'),
     fetchJson<EventsConfig>('config/events.json'),
     fetchJson<LeaderboardConfig>('config/leaderboard.json'),
+    fetchJson<ChallengesConfig>('config/challenges.json'),
   ]);
   words.lists = await loadWords(words.file || 'data/words.txt');
   CFG = {
     game, characters, maps: maps.maps, audio, strings: he, stringsByLang: { he, en }, economy, boards,
-    missions, awards: awards.awards, words, events, leaderboard,
+    missions, challenges, awards: awards.awards, words, events, leaderboard,
   };
   return CFG;
 }

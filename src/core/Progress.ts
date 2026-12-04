@@ -5,6 +5,7 @@ import { Economy } from './Economy';
 import { SaveManager } from './Save';
 import { wordLetters } from './Words';
 import type { RunStats } from '../game/Game';
+import { Challenges, RUN_STATS } from './Challenges';
 
 /** What the game reports while running (polled) and at the end of a run. */
 export interface LiveRun { stats: RunStats; score: number; distance: number }
@@ -15,19 +16,7 @@ export interface Granted { title: string; prize: Prize; box?: 'normal' | 'super'
 export interface MissionView { def: MissionDef; progress: number; done: boolean }
 
 /** Lifetime counters fed by each run. */
-const RUN_TO_LIFETIME: Record<string, (r: LiveRun) => number> = {
-  coins: (r) => r.stats.coins,
-  jumps: (r) => r.stats.jumps,
-  rolls: (r) => r.stats.rolls,
-  distance: (r) => r.distance,
-  powerups: (r) => r.stats.powerups,
-  boards: (r) => r.stats.boardsUsed,
-  boxes: (r) => r.stats.boxes,
-  stumbles: (r) => r.stats.stumbles,
-  busRoof: (r) => Math.floor(r.stats.busRoofMeters),
-  laneChanges: (r) => r.stats.laneChanges,
-  letters: (r) => r.stats.letters,
-};
+const RUN_TO_LIFETIME = RUN_STATS;
 
 /** Missions that must be done within one run. */
 const IN_RUN: Record<string, (r: LiveRun) => number> = {
@@ -45,10 +34,27 @@ export class Progress {
   onToast: (text: string) => void = () => {};
   /** rewards waiting to be shown (box reveals etc.) */
   pending: Granted[] = [];
+  /** daily (3) and weekly (5) missions */
+  readonly ch: Challenges;
 
   constructor(private cfg: AllConfigs, private save: SaveManager, private eco: Economy, private cal: Calendar,
     private tr: (key: string) => string) {
     this.ensureMissionBase();
+    this.ch = new Challenges(cfg, save, cal, tr, (s) => this.lifetime(s));
+    this.ch.onDone = (kind, text) => this.onToast(`${kind === 'daily' ? '📅' : '🏆'} ${this.tr(kind === 'daily' ? 'dailyDone' : 'weeklyDone')}: ${text}`);
+  }
+
+  /** Claim a finished daily/weekly mission; its rewards are queued for display. */
+  claimChallenge(kind: 'daily' | 'weekly', i: number): boolean {
+    const rewards = this.ch.claim(kind, i);
+    if (!rewards) return false;
+    const title = this.tr(kind === 'daily' ? 'dailyMissions' : 'weeklyMissions');
+    for (const r of rewards) {
+      if ((r.type === 'box' || r.type === 'superBox') && r.amount > 1) for (let k = 0; k < r.amount; k++) this.grant({ type: r.type, amount: 1 }, title);
+      else this.grant(r, title);
+    }
+    this.save.save();
+    return true;
   }
 
   private get d() { return this.save.data; }
@@ -68,8 +74,9 @@ export class Progress {
   setDefs(i: number): MissionDef[] {
     const sets = this.cfg.missions.sets;
     const round = Math.floor(i / sets.length);
-    const k = Math.pow(this.cfg.missions.growthAfterLast, round);
-    return sets[i % sets.length].map((m) => ({ type: m.type, n: Math.round(m.n * k) }));
+    const k = Math.pow(this.cfg.missions.growthAfterLast, round) * (this.cfg.missions.targetMultiplier ?? 1);
+    const nice = (v: number) => (v < 20 ? Math.round(v) : v < 200 ? Math.round(v / 5) * 5 : Math.round(v / 50) * 50);
+    return sets[i % sets.length].map((m) => ({ type: m.type, n: nice(m.n * k) }));
   }
 
   private isInRun(type: string) { return type in IN_RUN; }
@@ -108,6 +115,7 @@ export class Progress {
     });
     if (m.done.every(Boolean)) { this.completeSet(live); changed = true; }
     if (changed) this.save.save();
+    this.ch.check(live);
   }
 
   private completeSet(live: LiveRun | null) {

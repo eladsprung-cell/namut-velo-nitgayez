@@ -7,11 +7,11 @@
 //             road signs, light poles; Jerusalem (stone buildings, the bridge) after N meters
 // Colors come from maps.json; the amount of detail follows the graphics quality (Quality.ts).
 import * as THREE from 'three';
-import { GameConfig, MapDef } from '../core/config';
+import { GameConfig, L, MapDef, TunnelTheme } from '../core/config';
 import { canvasTexture, hebrewText } from './Meshes';
 import {
   additive, asphaltTex, bake, beamTex, carpetTex, flat, glow, mat, noiseTex, paversTex, plasterWallTex, radialTex,
-  rng, roofTex, spinesTex, stoneTex, terraceTex, texCopy, tileTex, woodTex,
+  rng, roofTex, spinesTex, stoneTex, terraceTex, tex, texCopy, tileTex, woodTex,
 } from './Materials';
 import { Q } from './Quality';
 
@@ -41,6 +41,17 @@ class Proto {
   bake(cast = false, receive = false) { return bake(this.g, { cast, receive }); }
 }
 
+/** A tunnel: track meters [d0, d1]. counted = already added to the "tunnels passed" stat. */
+export interface TunnelZone { d0: number; d1: number; roof: number; counted?: boolean }
+
+const smooth = (x: number) => { const t = Math.max(0, Math.min(1, x)); return t * t * (3 - 2 * t); };
+
+const DEFAULT_TUNNEL: TunnelTheme = {
+  style: 'concrete', wall: '#8b8b86', rib: '#5d5d5a', roof: '#4a4a48', lamp: '#ffd9a0', portal: '#a09a8e', roofHeight: 9,
+  label: { he: 'מנהרה', en: 'Tunnel' }, signColor: '#1f6b3a',
+  dark: { hemi: 0.35, sun: 0.12, env: 0.5, exposure: 0.9, fog: '#15120e', fogMix: 0.55 },
+};
+
 export class Environment {
   readonly group = new THREE.Group();
   private scrolls: Scroll[] = [];
@@ -53,7 +64,18 @@ export class Environment {
   /** props near the track cast shadows on High */
   private castDecor = Q.shadows && Q.detail >= 2;
 
+  /** tunnels planned for this run (track meters) */
+  tunnels: TunnelZone[] = [];
+  private tunnelSegs = new Map<number, 'start' | 'mid' | 'end' | 'single'>();
+  private nextTunnelSeg = -1;
+  readonly tunnel: TunnelTheme;
+  /** floor darkening seen from outside, and the bright exit seen from inside (opacity driven by Game) */
+  readonly shadeMat = new THREE.MeshBasicMaterial({ color: '#000000', transparent: true, opacity: 0.5, depthWrite: false, fog: false });
+  readonly exitMat = new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending, fog: false });
+
   constructor(private cfg: GameConfig, private map: MapDef, scene: THREE.Scene) {
+    this.tunnel = map.tunnel ?? DEFAULT_TUNNEL;
+    this.exitMat.color.set(map.sky);
     scene.background = new THREE.Color(map.sky);
     scene.fog = new THREE.Fog(map.fogColor, cfg.render.fogStart, cfg.render.viewDistance);
     this.trackW = cfg.lanes.width * 3 + 0.6;
@@ -68,6 +90,9 @@ export class Environment {
     for (const p of Object.values(this.protos)) p.traverse((o) => { if (o instanceof THREE.Mesh) o.geometry.dispose(); });
     for (const s of this.scrolls) s.tex.dispose();
     for (const g of this.staticCache.values()) g.traverse((o) => { if (o instanceof THREE.Mesh) o.geometry.dispose(); });
+    for (const g of this.tunnelCache.values()) g.traverse((o) => { if (o instanceof THREE.Mesh) o.geometry.dispose(); });
+    this.shadeMat.dispose();
+    this.exitMat.dispose();
   }
 
   // ------------------------------------------------------------------ helpers
@@ -628,6 +653,8 @@ export class Environment {
   private staticCache = new Map<string, THREE.Group>();
 
   private makeDecor(i: number, d: number): { obj: THREE.Object3D; actors: Actor[] } {
+    const tpos = this.tunnelSegs.get(i);
+    if (tpos) return { obj: this.tunnelSegment(tpos), actors: [] };
     const m0 = this.map;
     const jer = m0.style === 'bus' && d >= (m0.jerusalemAfterMeters ?? Infinity);
     const gate = m0.style === 'bus' && !jer && Math.abs(d - (m0.jerusalemAfterMeters ?? 0)) < SEG / 2;
@@ -771,6 +798,150 @@ export class Environment {
     for (const d of this.decor) d.obj.removeFromParent();
     this.decor = [];
     this.nextDecor = 0;
+    this.tunnels = [];
+    this.tunnelSegs.clear();
+    this.nextTunnelSeg = -1;
+  }
+
+  // ------------------------------------------------------------------ tunnels
+  /** Decide where tunnels go, a little ahead of the decorations (whole segments, random gaps). */
+  private planTunnels(uptoSeg: number) {
+    const tc = this.cfg.tunnels;
+    if (!tc?.enabled) return;
+    const rand = (a: number, b: number) => a + Math.random() * (b - a);
+    if (this.nextTunnelSeg < 0) this.nextTunnelSeg = Math.ceil(tc.firstAfterMeters / SEG);
+    while (this.nextTunnelSeg <= uptoSeg + 1) {
+      const start = this.nextTunnelSeg;
+      const n = Math.round(rand(tc.lengthSegments[0], tc.lengthSegments[1]));
+      for (let k = 0; k < n; k++) this.tunnelSegs.set(start + k, n === 1 ? 'single' : k === 0 ? 'start' : k === n - 1 ? 'end' : 'mid');
+      this.tunnels.push({ d0: start * SEG, d1: (start + n) * SEG, roof: this.tunnel.roofHeight });
+      this.nextTunnelSeg = start + n + Math.ceil(rand(tc.gapMeters[0], tc.gapMeters[1]) / SEG);
+    }
+  }
+
+  /** 0 outside, 1 deep inside a tunnel; smooth through the portals. */
+  tunnelFactor(d: number): number {
+    const fade = this.cfg.tunnels?.fadeMeters ?? 12;
+    let f = 0;
+    for (const z of this.tunnels) {
+      if (d < z.d0 - fade || d > z.d1 + fade) continue;
+      f = Math.max(f, Math.min(smooth((d - (z.d0 - fade * 0.4)) / fade), smooth((z.d1 + fade * 0.4 - d) / fade)));
+    }
+    return f;
+  }
+
+  /** The tunnel the runner is inside of (or null). */
+  tunnelAt(d: number): TunnelZone | null {
+    for (const z of this.tunnels) if (d >= z.d0 && d <= z.d1) return z;
+    return null;
+  }
+
+  private tunnelTex(): THREE.Texture {
+    const th = this.tunnel;
+    if (th.style === 'stone') return stoneTex(th.wall, 7, 'tunnel');
+    // concrete panels with seams, stains and a dark band at the bottom
+    return tex(`concrete${th.wall}`, 256, 256, (ctx, r) => {
+      ctx.fillStyle = th.wall; ctx.fillRect(0, 0, 256, 256);
+      for (let k = 0; k < 2600; k++) {
+        ctx.fillStyle = `rgba(${r() < 0.5 ? '0,0,0' : '255,255,255'},${0.03 + r() * 0.05})`;
+        ctx.fillRect(r() * 256, r() * 256, 1 + r() * 3, 1 + r() * 3);
+      }
+      for (let k = 0; k < 6; k++) {
+        const g = ctx.createLinearGradient(0, 0, 0, 256);
+        g.addColorStop(0, 'rgba(0,0,0,0.12)'); g.addColorStop(1, 'rgba(0,0,0,0)');
+        ctx.fillStyle = g; ctx.fillRect(r() * 256, 0, 6 + r() * 20, 256);
+      }
+      ctx.fillStyle = 'rgba(0,0,0,0.35)';
+      ctx.fillRect(0, 0, 256, 3); ctx.fillRect(0, 0, 3, 256);
+      ctx.fillStyle = 'rgba(0,0,0,0.25)'; ctx.fillRect(0, 226, 256, 30);
+    });
+  }
+
+  private tunnelCache = new Map<string, THREE.Group>();
+
+  /** One 24 m piece of tunnel: walls, roof, ribs, lamps; portals on the first/last piece. */
+  private tunnelSegment(pos: 'start' | 'mid' | 'end' | 'single'): THREE.Object3D {
+    const g = new THREE.Group();
+    let st = this.tunnelCache.get(pos);
+    const th = this.tunnel;
+    const H = th.roofHeight;
+    const wx = this.trackW / 2 + 1.3;
+    if (!st) {
+      const p = new Proto();
+      const wallTex = texCopy(this.tunnelTex());
+      wallTex.repeat.set(SEG / 4, H / 4);
+      const wallMat = mat({ map: wallTex, bump: Q.detail >= 1 ? wallTex : null, bumpScale: 0.5, rough: 0.9 }, false);
+      for (const s of [-1, 1]) {
+        p.plane(SEG, H, wallMat, s * wx, H / 2, -SEG / 2, 0, -s * Math.PI / 2);
+        // walkway ledge + cable pipe
+        p.box(0.9, 0.35, SEG, flat(th.rib, 0.9), s * (wx - 0.45), 0.175, -SEG / 2);
+        p.cyl(0.09, 0.09, SEG, 6, flat('#3a3a3a', 0.5, 0.6), s * (wx - 0.15), H * 0.82, -SEG / 2, Math.PI / 2);
+      }
+      const roofTex2 = texCopy(this.tunnelTex());
+      roofTex2.repeat.set(wx / 2, SEG / 4);
+      p.plane(wx * 2, SEG, mat({ map: roofTex2, color: th.roof, rough: 1 }, false), 0, H, -SEG / 2, Math.PI / 2);
+      // ribs (frames) and lamps
+      const ribMat = flat(th.rib, 0.85);
+      const every = this.cfg.tunnels?.lampEveryMeters ?? 6;
+      const lampMat = glow(th.lamp, 3.2);
+      const halo = additive(th.lamp, radialTex(), 0.45);
+      for (let z = -every / 2; z > -SEG; z -= every) {
+        for (const s of [-1, 1]) {
+          p.box(0.35, H, 0.6, ribMat, s * (wx - 0.17), H / 2, z);
+          p.box(0.12, 0.22, 1.3, lampMat, s * (wx - 0.4), H * 0.62, z + every / 2);
+          if (Q.detail >= 1) p.plane(2.2, 2.2, halo, s * (wx - 0.47), H * 0.62, z + every / 2, 0, -s * Math.PI / 2);
+        }
+        p.box(wx * 2, 0.45, 0.6, ribMat, 0, H - 0.22, z);
+        if (th.style === 'concrete') p.box(0.25, 0.08, 2.2, lampMat, 0, H - 0.05, z + every / 2);
+      }
+      const portal = (z: number, face: number) => {
+        const ptex = texCopy(this.tunnelTex());
+        ptex.repeat.set(4, 2);
+        const pm = mat({ map: ptex, color: th.portal, rough: 0.9 }, false);
+        const side = 8;
+        const top = 3.5;
+        for (const s of [-1, 1]) p.box(side, H + top, 1.4, pm, s * (wx + side / 2), (H + top) / 2, z);
+        p.box(wx * 2, top, 1.4, pm, 0, H + top / 2, z);
+        // a heavy frame around the opening + hazard stripes
+        p.box(wx * 2 + 0.8, 0.5, 1.6, ribMat, 0, H + 0.1, z);
+        for (const s of [-1, 1]) p.box(0.5, H, 1.6, ribMat, s * (wx + 0.15), H / 2, z);
+        // sign with the tunnel's name
+        const sign = canvasTexture(512, 96, (ctx) => {
+          ctx.fillStyle = th.signColor; ctx.fillRect(0, 0, 512, 96);
+          ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 5; ctx.strokeRect(6, 6, 500, 84);
+          hebrewText(ctx, L(th.label), 256, 50, 50, '#ffffff');
+        });
+        const sm = mat({ map: sign, rough: 0.6, emissive: '#ffffff', emissiveIntensity: 0.25, emissiveMap: sign }, false);
+        const sp = p.plane(6.4, 1.2, sm, 0, H + top * 0.5, z + face * 0.72, 0, face > 0 ? 0 : Math.PI);
+        sp.userData.keep = true;
+      };
+      if (pos === 'start' || pos === 'single') portal(0, 1);
+      if (pos === 'end' || pos === 'single') portal(-SEG, -1);
+      st = p.bake(Q.shadows && Q.detail >= 1, true);
+      st.traverse((o) => { if (o instanceof THREE.Mesh && o.material === wallMat) o.castShadow = false; });
+      this.tunnelCache.set(pos, st);
+    }
+    g.add(st.clone());
+    // floor shade (dark when looking in from outside) and the bright exit (seen from inside)
+    const shade = new THREE.Mesh(this.planeGeo(wx * 2, SEG), this.shadeMat);
+    shade.rotation.x = -Math.PI / 2;
+    shade.position.set(0, 0.04, -SEG / 2);
+    shade.renderOrder = 1;
+    g.add(shade);
+    if (pos === 'end' || pos === 'single') {
+      const ex = new THREE.Mesh(this.planeGeo(wx * 2, H), this.exitMat);
+      ex.position.set(0, H / 2, -SEG + 0.8);
+      ex.renderOrder = 2;
+      g.add(ex);
+    }
+    return g;
+  }
+
+  private planeGeo(w: number, h: number) {
+    const k = `${w.toFixed(2)}x${h.toFixed(2)}`;
+    let geo = this.planes.get(k);
+    if (!geo) { geo = new THREE.PlaneGeometry(w, h); this.planes.set(k, geo); }
+    return geo;
   }
 
   /** Background people: learners sway, people waiting shift a little, walkers walk. */
@@ -799,6 +970,8 @@ export class Environment {
       if (s.axis === 'y') s.tex.offset.y = v; else s.tex.offset.x = v;
     }
     const ahead = playerD + this.cfg.render.viewDistance;
+    this.planTunnels(Math.ceil(ahead / SEG) + 1);
+    while (this.tunnels.length && this.tunnels[0].d1 < playerD - 200) this.tunnels.shift();
     while (this.nextDecor * SEG < ahead) {
       const i = this.nextDecor++;
       const { obj, actors } = this.makeDecor(i, i * SEG);

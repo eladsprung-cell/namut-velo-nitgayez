@@ -1,7 +1,8 @@
 {
-  "_doc": "Missions come in sets of 3. Finishing a whole set raises the permanent score multiplier by 1 (up to maxMultiplier) and gives a free mystery box. Types ending in 'InRun' must be done in ONE run; the others add up across runs. After the last set, sets repeat with targets x growthAfterLast each round. skipKeyPrice: keys to skip one mission.",
+  "_doc": "Missions come in sets of 3. Finishing a whole set raises the permanent score multiplier by 1 (up to maxMultiplier) and gives a free mystery box. Types ending in 'InRun' must be done in ONE run; the others add up across runs. After the last set, sets repeat with targets x growthAfterLast each round. targetMultiplier: every set's targets are multiplied by it (the overall difficulty knob). skipKeyPrice: keys to skip one mission.",
   "maxMultiplier": 30,
-  "growthAfterLast": 1.5,
+  "growthAfterLast": 1.8,
+  "targetMultiplier": 2.5,
   "skipKeyPrice": 3,
   "setReward": { "box": "normal" },
   "sets": [

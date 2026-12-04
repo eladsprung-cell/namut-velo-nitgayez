@@ -1,0 +1,37 @@
+{
+  "_doc": "Daily (count 3) and weekly (count 5) missions. Each mission is made from a random template. Target = base[kind] x (1 + growthPerLevel)^level, rounded. The level of a kind goes up by levelPerCompletion every time one of its missions is claimed and never goes down; a claimed mission is replaced right away by a new one at the new level. A new day / week replaces the whole list at the current level. Rewards: currency x (1 + currencyGrowthPerLevel)^level; keys + 1 per keysEveryLevels levels; a mystery box every boxEveryLevels levels; superBoxes super boxes (+1 per superBoxEveryLevels levels). inRun = must be done in ONE run; otherwise counts across runs from the moment the mission appears. Texts: i18n key ch_<id> with {n}.",
+  "daily": {
+    "count": 3,
+    "growthPerLevel": 0.12,
+    "levelPerCompletion": 1,
+    "rewards": { "currency": 400, "currencyGrowthPerLevel": 0.08, "keys": 0, "keysEveryLevels": 6, "boxEveryLevels": 4, "superBoxEveryLevels": 0, "superBoxes": 0 }
+  },
+  "weekly": {
+    "count": 5,
+    "growthPerLevel": 0.15,
+    "levelPerCompletion": 1,
+    "rewards": { "currency": 5000, "currencyGrowthPerLevel": 0.12, "keys": 3, "keysEveryLevels": 3, "boxEveryLevels": 0, "superBoxEveryLevels": 3, "superBoxes": 1 }
+  },
+  "templates": [
+    { "id": "coins",        "stat": "coins",       "kinds": ["daily", "weekly"], "base": { "daily": 1200, "weekly": 15000 } },
+    { "id": "distance",     "stat": "distance",    "kinds": ["daily", "weekly"], "base": { "daily": 6000, "weekly": 60000 } },
+    { "id": "rolls",        "stat": "rolls",       "kinds": ["daily", "weekly"], "base": { "daily": 60, "weekly": 600 } },
+    { "id": "jumps",        "stat": "jumps",       "kinds": ["daily", "weekly"], "base": { "daily": 100, "weekly": 900 } },
+    { "id": "busesOver",    "stat": "busesOver",   "kinds": ["daily", "weekly"], "base": { "daily": 15, "weekly": 150 } },
+    { "id": "powerups",     "stat": "powerups",    "kinds": ["daily", "weekly"], "base": { "daily": 12, "weekly": 100 } },
+    { "id": "roofCoins",    "stat": "roofCoins",   "kinds": ["daily", "weekly"], "base": { "daily": 250, "weekly": 3000 } },
+    { "id": "tunnels",      "stat": "tunnels",     "kinds": ["daily", "weekly"], "base": { "daily": 10, "weekly": 100 } },
+    { "id": "laneChanges",  "stat": "laneChanges", "kinds": ["daily"],           "base": { "daily": 400 } },
+    { "id": "boards",       "stat": "boards",      "kinds": ["daily", "weekly"], "base": { "daily": 4, "weekly": 30 }, "weight": 0.6 },
+    { "id": "busRoof",      "stat": "busRoof",     "kinds": ["daily", "weekly"], "base": { "daily": 700, "weekly": 7000 } },
+    { "id": "letters",      "stat": "letters",     "kinds": ["weekly"],          "base": { "weekly": 25 }, "weight": 0.5 },
+    { "id": "coinsRun",     "stat": "coins",       "inRun": true, "kinds": ["daily", "weekly"], "base": { "daily": 450, "weekly": 1800 } },
+    { "id": "distanceRun",  "stat": "distance",    "inRun": true, "kinds": ["daily", "weekly"], "base": { "daily": 2500, "weekly": 8000 } },
+    { "id": "scoreRun",     "stat": "score",       "inRun": true, "kinds": ["daily", "weekly"], "base": { "daily": 40000, "weekly": 300000 } },
+    { "id": "rollsRun",     "stat": "rolls",       "inRun": true, "kinds": ["daily", "weekly"], "base": { "daily": 30, "weekly": 90 } },
+    { "id": "jumpsRun",     "stat": "jumps",       "inRun": true, "kinds": ["daily", "weekly"], "base": { "daily": 40, "weekly": 120 } },
+    { "id": "busesOverRun", "stat": "busesOver",   "inRun": true, "kinds": ["daily", "weekly"], "base": { "daily": 8, "weekly": 30 } },
+    { "id": "powerupsRun",  "stat": "powerups",    "inRun": true, "kinds": ["weekly"],          "base": { "weekly": 15 } },
+    { "id": "tunnelsRun",   "stat": "tunnels",     "inRun": true, "kinds": ["weekly"],          "base": { "weekly": 12 } }
+  ]
+}

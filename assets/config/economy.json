@@ -8,6 +8,7 @@
     "scoreBooster": { "price": 800, "amount": 1 }
   },
   "revive": { "baseKeys": 1, "multiplierPerRevive": 2, "offerSeconds": 5, "invulnerableSeconds": 2.5, "clearDistance": 40 },
+  "boxReveal": { "_doc": "Box opening screen: a prize with a chance below rareBelowChance (in its own box) shows as 'rare' (purple glow); jackpot always gets the gold celebration.", "rareBelowChance": 0.12 },
   "mysteryBox": {
     "price": 500,
     "prizes": [

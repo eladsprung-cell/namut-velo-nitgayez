@@ -26,6 +26,8 @@ export interface RunStats {
   jumps: number; rolls: number; laneChanges: number; stumbles: number;
   powerups: number; boardsUsed: number; coins: number; busRoofMeters: number;
   boxes: number; letters: number;
+  /** buses passed while on/above their roof; coins picked up on bus-roof height; tunnels passed */
+  busesOver: number; roofCoins: number; tunnels: number;
 }
 
 /** Modifiers from day events and missions, applied to every run. */
@@ -55,7 +57,7 @@ export interface GameEvents {
   onWeekLetter(): string | null;
 }
 
-const newStats = (): RunStats => ({ jumps: 0, rolls: 0, laneChanges: 0, stumbles: 0, powerups: 0, boardsUsed: 0, coins: 0, busRoofMeters: 0, boxes: 0, letters: 0 });
+const newStats = (): RunStats => ({ jumps: 0, rolls: 0, laneChanges: 0, stumbles: 0, powerups: 0, boardsUsed: 0, coins: 0, busRoofMeters: 0, boxes: 0, letters: 0, busesOver: 0, roofCoins: 0, tunnels: 0 });
 
 export class Game {
   readonly renderer: THREE.WebGLRenderer;
@@ -114,6 +116,11 @@ export class Game {
   private clock = new THREE.Clock();
   private hemi: THREE.HemisphereLight;
   private sun: THREE.DirectionalLight;
+  /** a warm light that follows the runner inside tunnels (Medium/High; always in the scene so shaders don't recompile) */
+  private tunnelLight: THREE.PointLight | null = null;
+  /** the map's normal lighting (tunnels dim it) */
+  private baseLight = { hemi: 1, sun: 1, env: 1, exposure: 1, fog: new THREE.Color() };
+  private tunnelF = -1;
   private composer: EffectComposer | null = null;
   private particles = new Particles();
   /** what started the current flight: the Milner power-up (summoned pose) or the headstart booster */
@@ -152,6 +159,10 @@ export class Game {
     this.sun.shadow.normalBias = 0.03;
     this.sun.shadow.radius = 3;
     this.scene.add(this.sun, this.sun.target);
+    if (Q.detail >= 1) {
+      this.tunnelLight = new THREE.PointLight('#ffd9a0', 0, this.cfg.tunnels.lightDistance, 1.6);
+      this.scene.add(this.tunnelLight);
+    }
     if (Q.envMap) {
       // soft studio reflections for metal and glass (computed once)
       const pmrem = new THREE.PMREMGenerator(this.renderer);
@@ -346,6 +357,9 @@ export class Game {
     this.hemi.intensity = l.hemiIntensity * (Q.pbr ? 1 : 1.25); // Lambert (Low) has no reflections: a bit more ambient
     this.scene.environmentIntensity = l.envIntensity;
     this.renderer.toneMappingExposure = l.exposure;
+    this.baseLight = { hemi: this.hemi.intensity, sun: l.sunIntensity, env: l.envIntensity, exposure: l.exposure, fog: new THREE.Color(map.fogColor) };
+    this.tunnelLight?.color.set(this.env.tunnel.lamp);
+    this.tunnelF = -1;
     this.dustColor = map.style === 'yeshiva' ? '#d9ccb0' : map.ground ?? '#b8a88a';
     if (goToMenu) this.toMenu();
   }
@@ -612,6 +626,36 @@ export class Game {
     this.track.clearRange(this.playerD - 5, this.playerD + pu.landingClearDistance);
   }
 
+  /**
+   * Swipe down while flying: the flight ends right away and the runner drops fast, rolling on landing.
+   * The landing spot is made safe: everything in the way is cleared, except a parked bus he will land on
+   * the roof of (he never lands inside a bus or an obstacle).
+   */
+  private dropFromFlight() {
+    const pu = this.cfg.powerups;
+    const fd = pu.flightDrop;
+    if (!fd.enabled) return;
+    this.timers.delete('milner');
+    this.headstartLeft = 0;
+    this.events.onPowerups([...this.timers.values()]);
+    this.flight = 'down';
+    this.vy = fd.velocity;
+    this.dropRoll = fd.rollOnLanding;
+    this.invuln = Math.max(this.invuln, fd.invulnerableSeconds);
+    // where he lands: time to fall to the ground and to bus-roof height (gravity is ×0.6 while 'down')
+    const a = this.cfg.physics.gravity * 0.6;
+    const v = -fd.velocity;
+    const fall = (h: number) => (h <= 0 ? 0 : (-v + Math.sqrt(v * v + 2 * a * h)) / a);
+    const H = this.cfg.obstacles.busHeight;
+    const landGround = this.playerD + this.speed * fall(this.y);
+    const landRoof = this.playerD + this.speed * fall(this.y - H);
+    this.track.clearRange(this.playerD - 2, landGround + fd.clearAfterLanding,
+      (o) => o.kind === 'bus' && !o.moving && o.d0 <= landRoof - 0.5 && o.d1 >= landGround + 4);
+    // the flight's air coins can't be reached any more
+    this.track.coins = this.track.coins.filter((c) => c.pulled || c.d < this.playerD || c.y < H + 1.5);
+    this.audio.play('roll');
+  }
+
   private tickPowerups(dt: number) {
     let changed = false;
     for (const t of this.timers.values()) {
@@ -663,6 +707,7 @@ export class Game {
         }
         break;
       case 'down':
+        if (this.flight === 'up' || this.flight === 'cruise') { this.dropFromFlight(); break; }
         if (this.flight !== 'none') break;
         if (!this.grounded) { this.vy = Math.min(this.vy, p.fastDropVelocity); this.dropRoll = true; }
         else this.startRoll();
@@ -713,6 +758,7 @@ export class Game {
       this.env.animate(dt);
     }
     this.placeActors(dt);
+    this.applyTunnelLight();
     if (this.composer) this.composer.render(); else this.renderer.render(this.scene, this.camera);
     // automatic quality check: average FPS over a few seconds of running
     if (this.fps.active && this.state === 'running' && raw < 1) {
@@ -792,8 +838,19 @@ export class Game {
       this.rollT -= dt;
       if (this.rollT <= 0) { this.rolling = false; this.rollT = 0; }
     }
+    // tunnel ceiling: a high jump inside a tunnel stops under the roof
+    const tz = this.env.tunnelAt(this.playerD);
+    if (tz && this.flight === 'none') {
+      const top = tz.roof - p.standHeight - 0.25;
+      if (this.y > top) { this.y = top; this.vy = Math.min(this.vy, 0); }
+    }
     this.syncAnim();
     if (this.grounded && this.y > 2) this.stats.busRoofMeters += moved;
+    for (const o of this.track.obstacles) {
+      if (o.kind !== 'bus' || o.passed || o.d1 > this.playerD) continue;
+      o.passed = true;
+      if (this.y >= o.y1 - 0.6) this.stats.busesOver++;
+    }
 
     // collisions (none while flying or invulnerable)
     this.stumbleCooldown -= dt;
@@ -868,6 +925,7 @@ export class Game {
         coin.active = false;
         this.currency += value;
         this.stats.coins += value;
+        if (coin.y >= this.cfg.obstacles.busHeight - 0.5) this.stats.roofCoins += value;
         this.audio.play('coin');
         this.particles.sparkle(coin.x, coin.y, coin.d, '#ffd34d', 4, 2, this.speed);
       }
@@ -893,9 +951,38 @@ export class Game {
     if (this.rolling && this.grounded && Math.random() < dt * 25) this.particles.landDust(this.x, this.y, this.playerD - 0.3, 0.25, this.dustColor);
 
     this.score += moved * c.score.pointsPerMeter * this.multiplier;
+    const shak = this.timers.get('shakshuka');
+    this.track.superJumpUntil = shak ? this.playerD + Math.max(0, shak.left - 0.6) * this.speed : -Infinity;
     this.track.update(dt, this.playerD, this.speed, this.playerD);
     this.env.update(this.playerD);
+    for (const z of this.env.tunnels) if (!z.counted && z.d1 < this.playerD) { z.counted = true; this.stats.tunnels++; }
     this.events.onHud(Math.floor(this.score), this.currency, this.multiplier);
+  }
+
+  /** Darken the lights smoothly inside tunnels; the floor shade / exit glow / runner light follow. */
+  private applyTunnelLight() {
+    const f = this.env.tunnelFactor(this.playerD);
+    const tc = this.cfg.tunnels;
+    const th = this.env.tunnel;
+    // lamps passing overhead: the follow light pulses with the lamp spacing
+    if (this.tunnelLight) {
+      const ph = (this.playerD % tc.lampEveryMeters) / tc.lampEveryMeters;
+      this.tunnelLight.intensity = f * tc.lightIntensity * (0.7 + 0.3 * Math.cos(ph * Math.PI * 2));
+      this.tunnelLight.position.set(this.x * 0.5, th.roofHeight - 1.4, -2.5);
+    }
+    this.env.exitMat.opacity = f * tc.exitGlow;
+    this.env.shadeMat.opacity = (1 - f) * tc.shadeOpacity;
+    if (Math.abs(f - this.tunnelF) < 0.002) return;
+    this.tunnelF = f;
+    const b = this.baseLight;
+    const k = th.dark;
+    const lerp = (a: number, m: number) => a * (1 + (m - 1) * f);
+    this.hemi.intensity = lerp(b.hemi, k.hemi);
+    this.sun.intensity = lerp(b.sun, k.sun);
+    this.scene.environmentIntensity = lerp(b.env, k.env);
+    this.renderer.toneMappingExposure = lerp(b.exposure, k.exposure);
+    const fog = this.scene.fog as THREE.Fog | null;
+    if (fog) fog.color.copy(b.fog).lerp(new THREE.Color(k.fog), f * k.fogMix);
   }
 
   private overlaps(o: Obstacle, x: number, h: number) {

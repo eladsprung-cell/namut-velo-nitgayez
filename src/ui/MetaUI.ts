@@ -6,6 +6,7 @@ import { Granted, Progress } from '../core/Progress';
 import { Leaderboard } from '../core/Leaderboard';
 import { AudioManager } from '../core/Audio';
 import { UI } from './UI';
+import { BoxOpener } from './BoxOpener';
 
 const esc = (s: string) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 const fmt = (n: number) => Math.floor(n).toLocaleString();
@@ -34,13 +35,24 @@ export function duration(ms: number): string {
   return `${mm} ${t('minutes')}`;
 }
 
+/** A ticking countdown: "1 d 04:12:09" / "04:12:09". */
+export function durationShort(ms: number): string {
+  const sec = Math.max(0, Math.floor(ms / 1000));
+  const d = Math.floor(sec / 86400), h = Math.floor((sec % 86400) / 3600), m = Math.floor((sec % 3600) / 60), x = sec % 60;
+  const p = (n: number) => String(n).padStart(2, '0');
+  return `${d > 0 ? `${d} ${t('days')} ` : ''}${p(h)}:${p(m)}:${p(x)}`;
+}
+
 export class MetaUI {
   private rewardQueue: Granted[] = [];
   private rewardDone: (() => void) | null = null;
   private lbBusy = false;
+  /** the full-screen box opening (shared with the shop) */
+  readonly boxes: BoxOpener;
 
   constructor(private ui: UI, private cfg: AllConfigs, private progress: Progress, private lb: Leaderboard,
     private cal: Calendar, private audio: AudioManager) {
+    this.boxes = new BoxOpener(cfg, audio);
     this.buildMenuExtras();
     this.buildMissions();
     this.buildAwards();
@@ -66,7 +78,7 @@ export class MetaUI {
     const menu = this.screen('menu');
     const side = this.ui.el(`
       <div class="menu-side">
-        <button class="btn small gray side-btn" id="mx-missions">🎯<span class="side-lbl" id="mx-mult">x1</span></button>
+        <button class="btn small gray side-btn" id="mx-missions">🎯<span class="side-lbl" id="mx-mult">x1</span><span class="badge" id="mx-mi-badge" hidden>0</span></button>
         <button class="btn small gray side-btn" id="mx-word">🔤<span class="side-lbl" id="mx-wordp">0/0</span></button>
         <button class="btn small gray side-btn" id="mx-awards">🎖️<span class="badge" id="mx-aw-badge" hidden>0</span></button>
         <button class="btn small gray side-btn" id="mx-lb">🏆</button>
@@ -89,6 +101,10 @@ export class MetaUI {
     const m = this.screen('menu');
     m.querySelector('#mx-mult')!.textContent = `x${this.progress.missionMultiplier()}`;
     m.querySelector('#mx-wordp')!.textContent = this.progress.wordDone() ? '✓' : `${this.progress.wordGot()}/${this.progress.word().length}`;
+    const cn = this.progress.ch.claimable();
+    const cb = m.querySelector('#mx-mi-badge') as HTMLElement;
+    cb.hidden = cn === 0;
+    cb.textContent = String(cn);
     const n = this.progress.claimableAwards();
     const b = m.querySelector('#mx-aw-badge') as HTMLElement;
     b.hidden = n === 0;
@@ -106,17 +122,30 @@ export class MetaUI {
   }
 
   // ================================================================ missions
+  private missionTab: 'sets' | 'daily' | 'weekly' = 'daily';
+  private missionTimer = 0;
+
   private buildMissions() {
     const s = this.ui.add('missions', `
       <div class="screen dim" id="missions">
-        <div class="panel">
-          <h2>🎯 ${t('missions')} <span class="gold" id="mi-mult"></span></h2>
-          <div class="muted" id="mi-hint"></div>
-          <div class="mission-list" id="mi-list"></div>
+        <div class="panel tall">
+          <h2>🎯 ${t('missions')}</h2>
+          <div class="tabs seg">
+            <button class="tab" data-mt="daily">📅 ${t('dailyMissions')}<span class="badge" hidden></span></button>
+            <button class="tab" data-mt="weekly">🏆 ${t('weeklyMissions')}<span class="badge" hidden></span></button>
+            <button class="tab" data-mt="sets">⭐ ${t('missionSetsTab')} <span class="gold" id="mi-mult"></span></button>
+          </div>
+          <div class="mi-head"><span class="muted" id="mi-hint"></span><span class="refresh-pill" id="mi-timer" hidden></span></div>
+          <div class="mission-list scroll-list" id="mi-list"></div>
           <button class="btn gray" id="mi-back">${t('back')}</button>
         </div>
       </div>`);
     s.querySelector('#mi-back')!.addEventListener('click', () => this.ui.show('menu'));
+    s.querySelectorAll<HTMLButtonElement>('[data-mt]').forEach((b) => b.addEventListener('click', () => {
+      this.audio.play('button');
+      this.missionTab = b.dataset.mt as 'sets' | 'daily' | 'weekly';
+      this.openMissions();
+    }));
   }
 
   private missionRows(container: HTMLElement, withSkip: boolean, live = this.progress.missions()) {
@@ -140,13 +169,70 @@ export class MetaUI {
     }));
   }
 
+  /** Daily / weekly mission cards with progress, reward and a claim button. */
+  private challengeRows(container: HTMLElement, kind: 'daily' | 'weekly') {
+    const ch = this.progress.ch;
+    const st = ch.state(kind);
+    container.innerHTML = '';
+    st.list.forEach((c, i) => {
+      const prog = ch.progressOf(c);
+      const pct = Math.round((prog / c.n) * 100);
+      const tpl = ch.template(c.tpl);
+      const reward = c.reward.map((r) => `<span class="rw-chip">${prizeIcon(r.type)} ${r.type === 'box' || r.type === 'superBox' ? (r.amount > 1 ? `×${r.amount} ` : '') + t('rw_' + r.type) : fmt(r.amount)}</span>`).join('');
+      const row = this.ui.el(`
+        <div class="mission ch-card ${kind}${c.done ? ' ready' : ''}" style="animation-delay:${i * 60}ms">
+          <div class="m-text">${tpl?.inRun ? '⚡ ' : ''}${esc(ch.text(c))}</div>
+          <div class="m-bar"><i style="width:${pct}%"></i></div>
+          <div class="m-foot"><span>${fmt(prog)} / ${fmt(c.n)} · ${t('level')} ${c.level + 1}</span><span class="rw-row">${reward}</span></div>
+          ${c.done ? `<button class="btn small claim-btn" data-claim="${i}">🎁 ${t('claim')}</button>` : ''}
+        </div>`);
+      container.appendChild(row);
+    });
+    container.appendChild(this.ui.el(`<div class="muted small-note">${t('challengesNote')}</div>`));
+    container.querySelectorAll<HTMLButtonElement>('[data-claim]').forEach((b) => b.addEventListener('click', () => {
+      if (!this.progress.claimChallenge(kind, Number(b.dataset.claim))) return;
+      this.audio.play('powerup');
+      this.showPending(() => this.openMissions());
+    }));
+  }
+
   openMissions() {
     const s = this.screen('missions');
     const mult = this.progress.missionMultiplier();
     const max = this.cfg.missions.maxMultiplier;
+    const tab = this.missionTab;
     s.querySelector('#mi-mult')!.textContent = `x${mult}`;
-    s.querySelector('#mi-hint')!.textContent = mult >= max ? t('missionsMax') : t('missionsHint').replace('{m}', String(mult + 1));
-    this.missionRows(s.querySelector('#mi-list') as HTMLElement, true);
+    s.querySelectorAll<HTMLButtonElement>('[data-mt]').forEach((b) => {
+      b.classList.toggle('active', b.dataset.mt === tab);
+      const k = b.dataset.mt;
+      const badge = b.querySelector('.badge') as HTMLElement | null;
+      if (badge && (k === 'daily' || k === 'weekly')) {
+        const n = this.progress.ch.claimable(k);
+        badge.hidden = n === 0;
+        badge.textContent = String(n);
+      }
+    });
+    const list = s.querySelector('#mi-list') as HTMLElement;
+    const hint = s.querySelector('#mi-hint')!;
+    const timer = s.querySelector('#mi-timer') as HTMLElement;
+    clearInterval(this.missionTimer);
+    if (tab === 'sets') {
+      hint.textContent = mult >= max ? t('missionsMax') : t('missionsHint').replace('{m}', String(mult + 1));
+      timer.hidden = true;
+      this.missionRows(list, true);
+    } else {
+      hint.textContent = '';
+      timer.hidden = false;
+      const tick = () => {
+        if (this.ui.current !== 'missions') { clearInterval(this.missionTimer); return; }
+        const left = this.progress.ch.refreshAt(tab) - this.cal.now();
+        if (left <= 0) { this.openMissions(); return; }
+        timer.textContent = `⏳ ${t('newIn').replace('{t}', durationShort(left))}`;
+      };
+      this.challengeRows(list, tab);
+      tick();
+      this.missionTimer = window.setInterval(tick, 1000);
+    }
     this.ui.show('missions');
   }
 
@@ -378,9 +464,11 @@ export class MetaUI {
       body.querySelector('#rw-ok')!.addEventListener('click', () => this.nextReward());
     };
     if (g.box) {
-      body.innerHTML = `<div class="muted">${esc(g.title)}</div><div class="box-anim${g.box === 'super' ? ' super' : ''}">🎁</div>`;
-      this.audio.play('button');
-      setTimeout(reveal, 1100);
+      // boxes in a row open one after another on the full-screen opener ("open next")
+      const items = [{ kind: g.box, prize: g.prize, title: g.title }];
+      while (this.rewardQueue[0]?.box) { const n = this.rewardQueue.shift()!; items.push({ kind: n.box!, prize: n.prize, title: n.title }); }
+      body.innerHTML = '';
+      this.boxes.show(items, () => this.nextReward());
     } else reveal();
   }
 

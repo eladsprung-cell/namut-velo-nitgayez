@@ -39,6 +39,28 @@
         "hemiIntensity": 1.1,
         "envIntensity": 0.45,
         "exposure": 1.05
+      },
+      "tunnel": {
+        "style": "stone",
+        "wall": "#8a7354",
+        "rib": "#4e3d2a",
+        "roof": "#5a4835",
+        "lamp": "#ffc870",
+        "portal": "#c9b48c",
+        "roofHeight": 7.7,
+        "label": {
+          "he": "מעבר לבית המדרש",
+          "en": "Passage to the Beit Midrash"
+        },
+        "signColor": "#5b3a1e",
+        "dark": {
+          "hemi": 0.4,
+          "sun": 0.15,
+          "env": 0.5,
+          "exposure": 0.9,
+          "fog": "#1d140b",
+          "fogMix": 0.6
+        }
       }
     },
     {
@@ -89,6 +111,28 @@
         "hemiIntensity": 1.15,
         "envIntensity": 0.6,
         "exposure": 1.0
+      },
+      "tunnel": {
+        "style": "concrete",
+        "wall": "#9a958a",
+        "rib": "#66625a",
+        "roof": "#55524c",
+        "lamp": "#ffb04a",
+        "portal": "#d8cbb0",
+        "roofHeight": 9,
+        "label": {
+          "he": "מנהרת אפרת",
+          "en": "Efrat Tunnel"
+        },
+        "signColor": "#1f6b3a",
+        "dark": {
+          "hemi": 0.32,
+          "sun": 0.1,
+          "env": 0.45,
+          "exposure": 0.9,
+          "fog": "#1a130a",
+          "fogMix": 0.6
+        }
       }
     },
     {
@@ -139,6 +183,28 @@
         "hemiIntensity": 1.05,
         "envIntensity": 0.55,
         "exposure": 1.0
+      },
+      "tunnel": {
+        "style": "concrete",
+        "wall": "#8e8f8c",
+        "rib": "#5c5e5d",
+        "roof": "#4b4c4b",
+        "lamp": "#e9f3ff",
+        "portal": "#cfc4ad",
+        "roofHeight": 9,
+        "label": {
+          "he": "מנהרות",
+          "en": "Tunnels Road"
+        },
+        "signColor": "#1f6b3a",
+        "dark": {
+          "hemi": 0.3,
+          "sun": 0.1,
+          "env": 0.45,
+          "exposure": 0.92,
+          "fog": "#0e1216",
+          "fogMix": 0.6
+        }
       }
     }
   ]

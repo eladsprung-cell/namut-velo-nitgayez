@@ -53,6 +53,16 @@ const VOICES: Record<string, Voice> = {
   tick: (c, o, t) => tone(c, o, t, 'sine', 880, 880, 0.12, 0.25),
   // a short bark (the police dog)
   bark: (c, o, t) => { tone(c, o, t, 'sawtooth', 420, 260, 0.09, 0.2); tone(c, o, t + 0.13, 'sawtooth', 460, 280, 0.1, 0.18); },
+  // mystery box: rattling, then a bright burst
+  boxShake: (c, o, t) => { for (let i = 0; i < 5; i++) noise(c, o, t + i * 0.07, 0.06, 0.22, 'bandpass', 700 + i * 120, 1400); },
+  boxOpen: (c, o, t) => { noise(c, o, t, 0.5, 0.35, 'highpass', 800, 6000); tone(c, o, t, 'sine', 300, 1200, 0.3, 0.2); },
+  rare: (c, o, t) => [659, 831, 988, 1319, 1661].forEach((f, i) => tone(c, o, t + i * 0.07, 'triangle', f, f, 0.22, 0.17)),
+  // jackpot fanfare: a rising arpeggio, then a held major chord with a shimmer
+  jackpot: (c, o, t) => {
+    [523, 659, 784, 1047, 1319, 1568].forEach((f, i) => tone(c, o, t + i * 0.08, 'square', f, f, 0.16, 0.1));
+    [523, 659, 784, 1047].forEach((f) => tone(c, o, t + 0.55, 'triangle', f, f, 1.1, 0.12));
+    for (let i = 0; i < 8; i++) tone(c, o, t + 0.6 + i * 0.09, 'sine', 2093 + (i % 2) * 540, 2093 + (i % 2) * 540, 0.08, 0.06);
+  },
   // short two-tone police siren
   police: (c, o, t) => [0, 1, 2, 3].forEach((i) => tone(c, o, t + i * 0.28, 'sine', i % 2 ? 960 : 720, i % 2 ? 720 : 960, 0.28, 0.16)),
 };

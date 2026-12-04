@@ -16,7 +16,7 @@ export function canvasTexture(w: number, h: number, draw: (ctx: CanvasRenderingC
   return tex;
 }
 
-const FONT = '"Noto Sans Hebrew", "Arial Hebrew", Arial, sans-serif';
+const FONT = '"Rubik Variable", "Noto Sans Hebrew", "Arial Hebrew", Arial, sans-serif';
 
 export function hebrewText(ctx: CanvasRenderingContext2D, text: string, x: number, y: number, size: number, color: string, weight = 'bold') {
   ctx.save();

@@ -21,6 +21,8 @@ export interface Obstacle {
   objs: THREE.Object3D[];
   offsets: number[];
   hit: boolean;
+  /** counted for the "jump over buses" missions */
+  passed?: boolean;
 }
 
 export interface Coin { d: number; x: number; y: number; active: boolean; pulled?: boolean; fast?: boolean }
@@ -39,6 +41,8 @@ export class Track {
   private lastBoxD = 0;
   /** day-event multipliers for power-up and mystery box chances */
   odds = { powerup: 1, box: 1 };
+  /** the shakshuka super jump lasts until this track meter (set by Game): bus roofs before it are reachable */
+  superJumpUntil = -Infinity;
   /** daily word: the letter to place next (null = none) and the distance from which it may appear */
   letter: string | null = null;
   letterAt = Infinity;
@@ -176,6 +180,7 @@ export class Track {
     let length = 1;
     const start = this.cursor;
 
+    const rc = this.cfg.coins.roofCoins;
     switch (pattern) {
       case 'movingBus': {
         const lane = this.pick(lanes);
@@ -205,10 +210,17 @@ export class Track {
       case 'buses': {
         const k = 1 + Math.floor(Math.random() * Math.min(2, lanes.length - 1));
         let maxLen = 0;
+        let roofDone = false;
         for (const l of this.shuffle(lanes).slice(0, k)) {
           const n = 1 + Math.floor(Math.random() * o.busConvoyMax);
-          maxLen = Math.max(maxLen, this.addBus(l, start, n, false));
+          const len = this.addBus(l, start, n, false);
+          maxLen = Math.max(maxLen, len);
           use[l] = 'bus';
+          // shakshuka: the super jump reaches the roof, so put currency up there (only if it still lasts at the bus)
+          if (!roofDone && start + 1 < this.superJumpUntil && Math.random() < rc.superJumpOdds) {
+            this.coinLine(l, start + 1.5, o.busHeight, Math.floor((len - 2) / this.cfg.coins.spacing));
+            roofDone = true;
+          }
         }
         length = maxLen;
         break;
@@ -222,12 +234,19 @@ export class Track {
         // coins up the ramp and along the roof
         this.coinLine(rampLane, start + 1, o.busHeight * 0, Math.floor(o.rampLength / this.cfg.coins.spacing), true);
         this.coinLine(rampLane, start + o.rampLength + 1, o.busHeight, Math.floor((maxLen - o.rampLength - 2) / this.cfg.coins.spacing));
+        const roofFrom = start + o.rampLength, roofTo = start + maxLen;
         for (const l of lanes) {
           if (l === rampLane || Math.random() < 0.35) continue;
           const m = 1 + Math.floor(Math.random() * o.busConvoyMax);
           const off = Math.random() < 0.5 ? 0 : o.rampLength;
-          maxLen = Math.max(maxLen, off + this.addBus(l, start + off, m, false));
+          const len = this.addBus(l, start + off, m, false);
+          maxLen = Math.max(maxLen, off + len);
           use[l] = 'bus';
+          // a neighboring roof: reachable by hopping across from the ramp lane's roof while both buses are side by side
+          const from = Math.max(roofFrom, start + off) + 2;
+          if (Math.abs(l - rampLane) === 1 && from + 2 < Math.min(roofTo, start + off + len) && Math.random() < rc.neighborOdds) {
+            this.coinLine(l, from, o.busHeight, Math.floor((start + off + len - 1 - from) / this.cfg.coins.spacing));
+          }
         }
         length = maxLen;
         break;
@@ -293,8 +312,9 @@ export class Track {
   }
 
   /** Remove obstacles in [d0, d1] (safe landing), plus moving buses heading into that zone. */
-  clearRange(d0: number, d1: number) {
+  clearRange(d0: number, d1: number, keep?: (o: Obstacle) => boolean) {
     this.obstacles = this.obstacles.filter((o) => {
+      if (keep?.(o)) return true;
       const inside = o.d1 >= d0 && o.d0 <= d1;
       const incoming = o.moving && o.d0 <= d1 + 120;
       if (!inside && !incoming) return true;

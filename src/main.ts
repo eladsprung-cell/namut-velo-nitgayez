@@ -1,3 +1,4 @@
+import '@fontsource-variable/rubik';
 import { App as CapApp } from '@capacitor/app';
 import { APP_NAME, L, loadConfigs, setLang, t } from './core/config';
 import { pickLanguage } from './ui/LanguagePicker';
@@ -26,6 +27,11 @@ async function boot() {
   const [cfg, appCfg, cloudCfg] = await Promise.all([
     loadConfigs(), Updates.loadConfig(),
     fetch(assetUrl('config/cloud.json')).then((r) => r.json() as Promise<CloudConfig>),
+    // the bundled Hebrew font must be ready before signs are drawn on canvases (never wait more than 1.5 s)
+    Promise.race([
+      Promise.all(['400', '700', '900'].map((w) => document.fonts.load(`${w} 20px "Rubik Variable"`, 'אבג abc'))),
+      new Promise((r) => setTimeout(r, 1500)),
+    ]).catch(() => {}),
   ]);
   document.getElementById('splash')?.remove();
   const save = new SaveManager(cfg.game);
@@ -220,6 +226,7 @@ async function boot() {
   const map = cfg.maps.find((m) => m.id === save.data.selectedMap) ?? cfg.maps[0];
   await game.setup(map, save.data.selectedRunner);
   shop = new ShopUI(ui, cfg, eco, save, game, audio, () => { ui.show('menu'); ui.refreshMenu(); });
+  shop.boxOpener = meta.boxes;
   ui.show('menu');
   ui.refreshMenu(L(map.name));
   audio.playMusic('menu');

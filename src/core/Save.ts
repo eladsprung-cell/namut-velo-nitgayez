@@ -1,3 +1,4 @@
+import type { ChallengeKind, ChallengeState } from './Challenges';
 // Local save (localStorage). Cloud.ts syncs the progress part to Firestore.
 import { GameConfig, QualityLevel } from './config';
 import { POWERUPS } from '../game/powerups';
@@ -31,6 +32,8 @@ export interface SaveData {
   flags: Record<string, boolean>;
   /** missions: index of the current set (= sets completed), cumulative baselines, done flags */
   missions: { set: number; base: number[]; done: boolean[] };
+  /** daily / weekly missions (see Challenges.ts) */
+  challenges?: Partial<Record<ChallengeKind, ChallengeState>>;
   /** lifetime counters for awards and cumulative missions */
   lifetime: Record<string, number>;
   /** awards: id -> number of tiers already claimed */
