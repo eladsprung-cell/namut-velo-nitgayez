@@ -16,6 +16,7 @@ import { Obstacle, Track } from './Track';
 import { POWERUPS, PowerType } from './powerups';
 import { Particles } from './Particles';
 import { Q } from './Quality';
+import { Tutorial, TutorialView } from './Tutorial';
 
 const POWER_COLORS: Record<string, string> = { shakshuka: '#ff6a2a', milner: '#9fd3ff', protekzia: '#ffb703', emun: '#ffd84a', avera: '#ff4d4d', chezi: '#5cff8a', box: '#c77dff', superBox: '#ffd166' };
 
@@ -55,6 +56,10 @@ export interface GameEvents {
   onLetter(): string | null;
   /** a weekly-word letter was picked up; returns the next one (or null) */
   onWeekLetter(): string | null;
+  /** tutorial: what to show (null = hide) */
+  onTutorial?(v: TutorialView | null): void;
+  /** tutorial finished (or skipped) */
+  onTutorialDone?(skipped: boolean): void;
 }
 
 const newStats = (): RunStats => ({ jumps: 0, rolls: 0, laneChanges: 0, stumbles: 0, powerups: 0, boardsUsed: 0, coins: 0, busRoofMeters: 0, boxes: 0, letters: 0, busesOver: 0, roofCoins: 0, tunnels: 0 });
@@ -91,6 +96,10 @@ export class Game {
   private dropRoll = false;
   /** in the air from 'a call from Chezi' (the pogo jump): no collisions until landing */
   private pogo = false;
+  /** first-run tutorial (null = a normal run) */
+  private tutorial: Tutorial | null = null;
+  /** slow motion (tutorial) */
+  private timeScale = 1;
   private playerD = 0;
   private speed = 0;
   private runTime = 0;
@@ -457,6 +466,8 @@ export class Game {
     this.lane = this.prevLane = 1;
     this.x = 0; this.y = 0; this.vy = 0;
     this.grounded = true; this.rolling = false; this.dropRoll = false; this.pogo = false;
+    if (this.tutorial) { this.tutorial = null; this.events.onTutorial?.(null); }
+    this.timeScale = 1;
     this.playerD = 0; this.runTime = 0;
     this.speed = this.cfg.speed.start;
     this.stumbleTimer = 0; this.stumbleCooldown = 0;
@@ -531,8 +542,10 @@ export class Game {
     this.env.update(0);
   }
 
-  start() {
+  /** Start a run. tutorial = the guided first run. */
+  start(tutorial = false) {
     this.resetRun();
+    if (tutorial) this.startTutorial();
     this.state = 'running';
     this.runner.play('run');
     this.chaser.play('run');
@@ -542,11 +555,46 @@ export class Game {
     this.setWeekLetter(this.weekLetter, this.all.words.weekly?.firstLetterAfterMeters ?? [300, 700]);
     this.events.onRunStart();
     this.events.onBoards(this.save.data.inventory.skateboards);
-    if (this.mods.freeHeadstart) {
+    if (this.mods.freeHeadstart && !this.tutorial) {
       this.headstartLeft = this.cfg.boosters.headstartDistance;
       this.startFlight(this.headstartLeft + 20, 'headstart');
     }
   }
+
+  private startTutorial() {
+    const tc = this.cfg.tutorial;
+    this.track.scripted = true;
+    const tut = new Tutorial(tc, {
+      track: this.track,
+      playerD: () => this.playerD,
+      lane: () => this.lane,
+      setTimeScale: (s) => { this.timeScale = s; },
+      show: (v) => this.events.onTutorial?.(v),
+      giveBoard: () => { this.activate('protekzia', false); },
+      retry: (from, to, inv) => {
+        this.track.clearRange(from, to);
+        this.invuln = Math.max(this.invuln, inv);
+        this.stumbleTimer = 0;
+        this.audio.play('stumble');
+        this.syncAnim(true);
+      },
+      finish: (skipped) => {
+        this.tutorial = null;
+        this.timeScale = 1;
+        this.runTime = 0; // the real run starts now: normal speed curve, police from the start
+        this.track.unscript(this.playerD, this.cfg.spawn.firstObstacleDistance);
+        this.events.onTutorialDone?.(skipped);
+      },
+      text: (k) => t(k),
+    });
+    this.tutorial = tut;
+    tut.start();
+  }
+
+  /** Skip the rest of the tutorial (the run goes on normally). */
+  skipTutorial() { this.tutorial?.finish(true); }
+
+  get inTutorial() { return !!this.tutorial; }
 
   pause() { if (this.state === 'running') this.state = 'paused'; }
   resume() { if (this.state === 'paused') { this.state = 'running'; this.clock.getDelta(); } }
@@ -579,6 +627,7 @@ export class Game {
   useSkateboard(): boolean {
     const inv = this.save.data.inventory;
     if (this.state !== 'running' || this.timers.has('protekzia')) return false;
+    if (this.tutorial?.wantsBoard) return true; // the tutorial gives a free one
     if (inv.skateboards <= 0) { this.events.onToast(t('noBoards')); return false; }
     inv.skateboards--;
     this.save.save();
@@ -726,6 +775,7 @@ export class Game {
   // ---------------------------------------------------------------- input
   handleInput(a: InputAction) {
     if (this.state !== 'running') return;
+    this.tutorial?.input(a);
     const p = this.cfg.physics;
     switch (a) {
       case 'left':
@@ -794,7 +844,7 @@ export class Game {
 
   frame() {
     const raw = this.clock.getDelta();
-    const dt = Math.min(raw, 1 / 20);
+    const dt = Math.min(raw, 1 / 20) * (this.state === 'running' ? this.timeScale : 1);
     if (this.state === 'running') this.step(dt);
     else if (this.state === 'caught') this.stepCaught(dt);
     if (this.state !== 'paused') {
@@ -831,7 +881,7 @@ export class Game {
     const p = c.physics;
     const pu = c.powerups;
     this.runTime += dt;
-    const baseSpeed = Math.min(c.speed.max, c.speed.start + c.speed.increasePerSecond * this.runTime);
+    const baseSpeed = this.tutorial ? c.tutorial.speed : Math.min(c.speed.max, c.speed.start + c.speed.increasePerSecond * this.runTime);
     const av = this.all.boards.abilityValues;
     this.speed = this.headstartLeft > 0 ? baseSpeed * c.boosters.headstartSpeedMultiplier
       : baseSpeed * (this.hasAbility('speedUp') ? av.speedUp : 1);
@@ -848,6 +898,7 @@ export class Game {
     }
     this.invuln = Math.max(0, this.invuln - dt);
     this.tickPowerups(dt);
+    this.tutorial?.update(dt);
 
     // lateral
     const tx = this.track.laneX(this.lane);
@@ -1049,6 +1100,7 @@ export class Game {
   }
 
   private stumble() {
+    if (this.tutorial) { this.tutorial.fail(); return; }
     this.stumbleCooldown = 0.6;
     this.stats.stumbles++;
     this.audio.play('stumble');
@@ -1059,6 +1111,7 @@ export class Game {
   }
 
   private crash(o: Obstacle | null) {
+    if (this.tutorial && !this.timers.has('protekzia')) { this.tutorial.fail(); return; }
     // a skateboard (פרוטקציה) absorbs one crash
     if (this.timers.has('protekzia')) {
       this.timers.delete('protekzia');

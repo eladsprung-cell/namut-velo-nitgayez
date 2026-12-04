@@ -2,6 +2,7 @@
 import { APP_NAME, t } from '../core/config';
 import { SaveManager } from '../core/Save';
 import { ActiveTimer, RunResult } from '../game/Game';
+import type { TutorialView } from '../game/Tutorial';
 import { POWER_ICONS } from '../game/powerups';
 
 export interface UIActions {
@@ -9,6 +10,7 @@ export interface UIActions {
   revive(): void; skipRevive(): void;
   play(): void; pause(): void; resume(): void; quit(): void;
   useBoard(): void; useHeadstart(): boolean; useScoreBooster(): boolean;
+  skipTutorial?(): void;
 }
 
 const coinIcon = '📖';
@@ -143,6 +145,29 @@ export class UI {
     this.hudMult = s.querySelector('#h-mult')!;
     s.querySelector('#h-pause')!.addEventListener('click', (e) => { e.stopPropagation(); this.actions.pause(); });
     s.querySelector('#h-pause')!.addEventListener('pointerdown', (e) => e.stopPropagation());
+    // tutorial overlay (doesn't catch swipes, except the skip button)
+    this.tutEl = this.el(`<div class="tut" hidden>
+        <div class="tut-card"><div class="tut-steps"></div><div class="tut-text"></div></div>
+        <div class="tut-hand"><span>👆</span></div>
+        <button class="btn tiny gray tut-skip">${t('tut_skip')}</button>
+      </div>`);
+    s.appendChild(this.tutEl);
+    const skip = this.tutEl.querySelector('.tut-skip')!;
+    for (const ev of ['pointerdown', 'pointerup', 'touchstart', 'touchend']) skip.addEventListener(ev, (e) => e.stopPropagation());
+    skip.addEventListener('click', (e) => { e.stopPropagation(); this.actions.skipTutorial?.(); });
+  }
+
+  private tutEl!: HTMLElement;
+
+  /** Tutorial instruction (null = hide). */
+  tutorial(v: TutorialView | null) {
+    const el = this.tutEl;
+    if (!v) { el.hidden = true; return; }
+    el.hidden = false;
+    el.className = `tut step-${v.step}${v.slow ? ' slow' : ''}${v.gesture ? ' g-' + v.gesture : ''}`;
+    const txt = el.querySelector('.tut-text') as HTMLElement;
+    if (txt.textContent !== v.text) txt.textContent = v.text;
+    (el.querySelector('.tut-steps') as HTMLElement).innerHTML = Array.from({ length: v.total }, (_, i) => `<i class="${i < v.index ? 'on' : ''}"></i>`).join('');
   }
 
   hud(score: number, coins: number, mult: number) {

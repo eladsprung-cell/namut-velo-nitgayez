@@ -334,5 +334,17 @@
   "resetBody": "All progress will be erased: high score, currency, keys, characters, skateboards, upgrades, missions and rewards. The game starts over (in the cloud too). Settings (language, sound) are kept.",
   "resetSureTitle": "Are you completely sure?",
   "resetSureBody": "This can't be undone!",
-  "resetConfirm": "Yes, reset everything"
+  "resetConfirm": "Yes, reset everything",
+  "tut_lane": "A bus ahead! Swipe left or right to change lanes",
+  "tut_jump": "A barrier! Swipe up to jump",
+  "tut_roll": "A shtender! Swipe down to roll under it",
+  "tut_coins": "Collect currency 📖 - spend it in the shop",
+  "tut_roof": "Run up the ramp onto the bus roof!",
+  "tut_power": "Grab power-ups! The magnet pulls all the currency to you",
+  "tut_board": "Double-tap quickly to ride a skateboard - it saves you from one crash",
+  "tut_done": "Ready! Now run from the mashgiach for real 🏃",
+  "tut_good": "Great! 👍",
+  "tut_retry": "Oops! Let's try again",
+  "tut_skip": "Skip tutorial",
+  "tut_replay": "Replay tutorial"
 }

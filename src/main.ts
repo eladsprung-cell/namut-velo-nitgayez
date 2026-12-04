@@ -78,6 +78,13 @@ async function boot() {
     onBox: (kind) => progress.trackBox(kind),
     onLetter: () => progress.collectLetter(),
     onWeekLetter: () => progress.collectWeekLetter(),
+    onTutorial: (v) => ui.tutorial(v),
+    onTutorialDone: (skipped) => {
+      save.data.flags.tutorialDone = true;
+      delete save.data.flags.tutorialReplay;
+      save.save(false);
+      if (!skipped) audio.play('powerup');
+    },
   });
   progress.onToast = (text) => ui.toast(text);
   // automatic quality: if the first runs are slow, drop one level (right away for shadows/glow/resolution)
@@ -161,7 +168,10 @@ async function boot() {
       if (gs.graphicsAuto && (gs.graphicsChecks ?? 0) < cfg.game.graphics.autoCheck.runs) {
         gs.graphicsChecks = (gs.graphicsChecks ?? 0) + 1; save.save(false); game.checkFps();
       }
-      game.start(); ui.show('hud');
+      // the guided first run: a new player, or asked for again in Settings
+      const fl = save.data.flags;
+      game.start(!!fl.tutorialReplay || (!fl.tutorialDone && save.data.totalRuns === 0));
+      ui.show('hud');
     },
     pause: () => { ui.cancelCountdown(); game.pause(); ui.show('pause'); },
     resume: () => resumeWithCountdown(),
@@ -193,6 +203,7 @@ async function boot() {
       ui.show('hud');
     },
     skipRevive: () => finishRun(),
+    skipTutorial: () => game.skipTutorial(),
   });
 
   const push = new Push(appCfg.updatesTopic, () => {
@@ -226,6 +237,18 @@ async function boot() {
     }
     if (name === 'pause') meta.refreshPause(game.liveRun());
   };
+  {
+    // Settings: play the tutorial again (starts a run with it right away)
+    const panel = document.querySelector('#settings .panel')!;
+    const b = ui.el(`<button class="btn gray" id="st-tutorial">🎓 ${t('tut_replay')}</button>`);
+    panel.insertBefore(b, panel.querySelector('#st-updates'));
+    b.addEventListener('click', () => {
+      save.data.flags.tutorialReplay = true;
+      save.save(false);
+      ui.show('menu');
+      ui.actions.play();
+    });
+  }
   const account = new AccountUI(ui, cloud, cloudCfg, audio, () => updUI.openSettings());
 
   const rabbis = await loadNames(cfg.game.obstacles.shtenderNamesFile);

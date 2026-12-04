@@ -68,6 +68,32 @@ export class Track {
 
   laneX(lane: number) { return (lane - 1) * this.cfg.lanes.width; }
 
+  /** Tutorial: while true nothing is generated; the tutorial places everything itself. */
+  scripted = false;
+
+  get busHeight() { return this.cfg.obstacles.busHeight; }
+
+  /** Place one obstacle (tutorial). Returns where it ends. */
+  place(kind: ObstacleKind, lane: number, d: number): number {
+    const o = this.cfg.obstacles;
+    if (kind === 'bus') return d + this.addBus(lane, d, 1, false);
+    if (kind === 'ramp') { this.addRamp(lane, d); return d + o.rampLength; }
+    this.addBarrier(kind, lane, d);
+    return d + (kind === 'low' ? o.lowBarrierDepth : o.highBarrierDepth) / 2;
+  }
+
+  /** A line of currency (tutorial). baseY = surface height. Returns where it ends. */
+  coinsAt(lane: number, d: number, baseY: number, count: number): number {
+    this.coinLine(lane, d, baseY, count);
+    return d + count * this.cfg.coins.spacing;
+  }
+
+  /** End of the tutorial: normal generation starts `gap` meters ahead. */
+  unscript(playerD: number, gap: number) {
+    this.scripted = false;
+    this.cursor = Math.max(this.cursor, playerD + gap);
+  }
+
   reset() {
     for (const o of this.obstacles) for (const m of o.objs) this.meshes.release(m);
     this.obstacles = [];
@@ -77,6 +103,7 @@ export class Track {
     this.lastPickupD = 0;
     this.lastBoxD = 0;
     this.pendingMoving = null;
+    this.scripted = false;
     this.cursor = this.cfg.spawn.firstObstacleDistance;
     // a starter line of coins
     this.coinLine(1, 12, 0, 8);
@@ -86,7 +113,7 @@ export class Track {
     // move moving buses toward the player
     for (const o of this.obstacles) if (o.moving) { o.d0 -= o.speed * dt; o.d1 -= o.speed * dt; }
     // generate ahead
-    while (this.cursor < playerD + this.cfg.spawn.aheadDistance) this.generateRow(speed, playerD, travelled);
+    if (!this.scripted) while (this.cursor < playerD + this.cfg.spawn.aheadDistance) this.generateRow(speed, playerD, travelled);
     // despawn behind
     const behind = playerD - this.cfg.spawn.despawnBehind;
     if (this.obstacles.some((o) => o.d1 < behind)) {

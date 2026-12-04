@@ -21,6 +21,8 @@ export interface GameConfig {
     movingBusSpeed: number; movingBusAfterMeters: number; busLines: string[]; busDestination: string;
     shtenderNamesFile: string; shtenderDefaultName: string;
   };
+  /** first-run tutorial (see Tutorial.ts) */
+  tutorial: import('../game/Tutorial').TutorialConfig;
   spawn: {
     aheadDistance: number; despawnBehind: number; firstObstacleDistance: number;
     rowGapMinSeconds: number; rowGapMaxSeconds: number; patternWeights: Record<string, number>;
