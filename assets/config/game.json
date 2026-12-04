@@ -168,10 +168,10 @@
   "startingInventory": {
     "_doc": "What a brand-new player owns. Raised for testing; lower before release.",
     "skateboards": 3,
-    "headstart": 2,
-    "scoreBooster": 2,
-    "currency": 5000,
-    "keys": 10
+    "headstart": 0,
+    "scoreBooster": 0,
+    "currency": 0,
+    "keys": 
   },
   "boxes": {
     "_doc": "Mystery boxes on the track. oddsPerRow: chance per obstacle row; superShare: share of them that are super boxes. Opened at the end of the run.",
