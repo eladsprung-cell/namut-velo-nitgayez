@@ -171,7 +171,7 @@
     "headstart": 0,
     "scoreBooster": 0,
     "currency": 0,
-    "keys": 
+    "keys": 0
   },
   "boxes": {
     "_doc": "Mystery boxes on the track. oddsPerRow: chance per obstacle row; superShare: share of them that are super boxes. Opened at the end of the run.",
