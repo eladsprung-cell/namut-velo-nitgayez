@@ -14,6 +14,7 @@ import {
   rng, roofTex, spinesTex, stoneTex, terraceTex, tex, texCopy, tileTex, woodTex,
 } from './Materials';
 import { Q } from './Quality';
+import { Models } from './Models';
 
 const SEG = 24; // decoration spacing (m)
 const LEN = 260; // length of floor/side planes
@@ -82,6 +83,12 @@ export class Environment {
     this.buildPeople();
     if (map.style === 'yeshiva') this.buildYeshiva();
     else this.buildOutdoor();
+    // your own models (assets/models: decor_<name>, e.g. decor_car0, decor_tree) replace the built-in scenery
+    for (const k of Object.keys(this.protos)) {
+      if (k.startsWith('person_')) continue;
+      const own = Models.swap('decor_' + k, this.protos[k]);
+      if (own !== this.protos[k]) this.protos[k] = own;
+    }
   }
 
   dispose() {
@@ -546,9 +553,11 @@ export class Environment {
       const leaf = flat(m.tree!, 0.9);
       const leaf2 = flat(new THREE.Color(m.tree!).lerp(new THREE.Color('#b8c4a0'), 0.35), 0.9);
       const r = rng(3);
-      for (let k = 0; k < (Q.detail >= 1 ? 6 : 3); k++) {
-        const c = p.add(new THREE.IcosahedronGeometry(0.75 + r() * 0.5, 0), k % 2 ? leaf : leaf2, (r() - 0.5) * 2, 2.6 + r() * 0.9, (r() - 0.5) * 1.8);
-        c.scale.y = 0.7;
+      const leaf3 = flat(new THREE.Color(m.tree!).multiplyScalar(0.8), 0.9);
+      for (let k = 0; k < (Q.detail >= 1 ? 11 : 4); k++) {
+        const c = p.add(new THREE.IcosahedronGeometry(0.55 + r() * 0.45, Q.detail >= 1 ? 1 : 0), [leaf, leaf2, leaf3][k % 3], (r() - 0.5) * 2.4, 2.4 + r() * 1.2, (r() - 0.5) * 2.2);
+        c.scale.set(1, 0.72, 1);
+        c.rotation.set(r() * 3, r() * 3, 0);
       }
       this.protos.tree = p.bake(this.castDecor);
     }
@@ -556,14 +565,17 @@ export class Environment {
     {
       const p = new Proto();
       p.cyl(0.1, 0.14, 0.8, 6, flat(m.trunk!), 0, 0.4, 0);
-      p.add(new THREE.ConeGeometry(0.75, 6.5, 8), flat('#2f4a2a', 0.95), 0, 3.9, 0);
+      const cyp = new THREE.LatheGeometry([0, 0.55, 0.78, 0.8, 0.7, 0.5, 0.25, 0].map((rr, k) => new THREE.Vector2(rr, k * 0.95)), 10);
+      p.add(cyp, flat('#2f4a2a', 0.95), 0, 0.6, 0);
+      if (Q.detail >= 1) p.add(cyp.clone().scale(0.92, 0.97, 0.92), flat('#3a5a33', 0.95), 0.06, 0.7, 0.05);
       this.protos.cypress = p.bake(this.castDecor);
     }
     // pine (roadside on the way to Jerusalem)
     {
       const p = new Proto();
       p.cyl(0.14, 0.2, 2.4, 6, flat(m.trunk!), 0, 1.2, 0);
-      for (let k = 0; k < 3; k++) p.add(new THREE.ConeGeometry(1.6 - k * 0.4, 1.8, 8), flat('#3b5a2e', 0.95), 0, 2.4 + k * 1.0, 0);
+      const n = Q.detail >= 1 ? 5 : 3;
+      for (let k = 0; k < n; k++) p.add(new THREE.ConeGeometry(1.8 - k * (1.4 / n), 1.6, Q.detail >= 1 ? 10 : 7), flat(k % 2 ? '#3b5a2e' : '#33502a', 0.95), 0, 2.2 + k * (3 / n), 0);
       this.protos.pine = p.bake(this.castDecor);
     }
     // rocks
@@ -585,18 +597,55 @@ export class Environment {
       if (isBus && Q.detail >= 1) p.plane(4, 4, additive('#ffd99a', radialTex(), 0.22), 1.2, 0.04, 0, -Math.PI / 2);
       this.protos.lamp = p.bake(this.castDecor);
     }
-    // parked cars
+    // parked cars: a real side profile (extruded), glass all round, wheel arches, alloy rims, lights
     ['#c0392b', '#e8e8e8', '#2c3e50', '#7f8c8d'].forEach((color, i) => {
       const p = new Proto();
-      const body = mat({ color, rough: 0.3, metal: 0.5 });
-      p.box(1.8, 0.65, 4.2, body, 0, 0.6, 0);
-      p.box(1.6, 0.6, 2.2, body, 0, 1.2, -0.2);
-      p.box(1.62, 0.5, 2.0, glass, 0, 1.22, -0.2);
-      p.box(1.7, 0.12, 0.1, flat('#222'), 0, 0.45, 2.1);
-      for (const s of [-1, 1]) for (const z of [-1.3, 1.3]) {
-        const w = new THREE.CylinderGeometry(0.33, 0.33, 0.24, 12);
-        w.rotateZ(Math.PI / 2);
-        p.add(w, flat('#151515', 0.9), s * 0.86, 0.33, z);
+      const body = flat(color, 0.3, 0.55);
+      const len = i % 2 ? 4.4 : 4.1, wid = 1.78;
+      // side profile in (z, y): bumper to bumper, hood, windshield, roof, rear window, trunk
+      const L2 = len / 2;
+      const prof = new THREE.Shape();
+      prof.moveTo(-L2, 0.32);
+      prof.lineTo(-L2, 0.82); prof.quadraticCurveTo(-L2, 0.9, -L2 + 0.15, 0.92);
+      prof.lineTo(-L2 + 0.75, 0.98); // trunk lid
+      prof.lineTo(-L2 + 1.15, 1.42); // rear window
+      prof.quadraticCurveTo(-L2 + 1.25, 1.5, -L2 + 1.45, 1.5);
+      prof.lineTo(L2 - 1.75, 1.5); // roof
+      prof.quadraticCurveTo(L2 - 1.55, 1.5, L2 - 1.45, 1.42);
+      prof.lineTo(L2 - 0.95, 1.0); // windshield
+      prof.lineTo(L2 - 0.15, 0.9); // hood
+      prof.quadraticCurveTo(L2, 0.88, L2, 0.75);
+      prof.lineTo(L2, 0.32);
+      prof.lineTo(-L2, 0.32);
+      const shell = new THREE.ExtrudeGeometry(prof, { depth: wid, bevelEnabled: Q.detail >= 1, bevelSize: 0.05, bevelThickness: 0.05, bevelSegments: 2, curveSegments: 6 });
+      shell.translate(0, 0, -wid / 2);
+      shell.rotateY(-Math.PI / 2); // profile x -> world z (front toward +z)
+      p.add(shell, body, 0, 0, 0);
+      // glass band: the same profile cut at the belt line, slightly inset
+      const gl = new THREE.Shape();
+      gl.moveTo(-L2 + 0.85, 1.02); gl.lineTo(-L2 + 1.17, 1.42); gl.lineTo(L2 - 1.47, 1.42); gl.lineTo(L2 - 1.0, 1.02); gl.lineTo(-L2 + 0.85, 1.02);
+      const glassGeo = new THREE.ExtrudeGeometry(gl, { depth: wid + 0.08, bevelEnabled: false });
+      glassGeo.translate(0, 0, -(wid + 0.08) / 2);
+      glassGeo.rotateY(-Math.PI / 2);
+      p.add(glassGeo, flat('#141d24', 0.05, 0.75), 0, 0, 0);
+      // B-pillar
+      p.box(wid + 0.1, 0.4, 0.09, flat('#111', 0.8), 0, 1.22, -0.15);
+      // lights, grille, bumpers, mirrors
+      for (const sx of [-1, 1]) {
+        p.box(0.36, 0.12, 0.05, glow('#fff3d6', 2), sx * 0.58, 0.78, L2 + 0.03);
+        p.box(0.3, 0.12, 0.05, glow('#ff2a1a', 1.6), sx * 0.62, 0.84, -L2 - 0.03);
+        p.box(0.12, 0.1, 0.18, body, sx * (wid / 2 + 0.08), 1.08, L2 - 1.05);
+      }
+      p.box(0.7, 0.16, 0.04, flat('#151515', 0.8), 0, 0.66, L2 + 0.04);
+      p.box(wid + 0.06, 0.16, 0.12, flat('#1d1d1d', 0.8), 0, 0.42, L2 + 0.02);
+      p.box(wid + 0.06, 0.16, 0.12, flat('#1d1d1d', 0.8), 0, 0.42, -L2 - 0.02);
+      // wheels
+      const tyre = new THREE.CylinderGeometry(0.33, 0.33, 0.24, Q.detail >= 1 ? 16 : 10);
+      tyre.rotateZ(Math.PI / 2);
+      const rim = new THREE.CircleGeometry(0.2, 12);
+      for (const sx of [-1, 1]) for (const z of [-L2 + 0.85, L2 - 0.85]) {
+        p.add(tyre, flat('#151515', 0.8), sx * (wid / 2 - 0.08), 0.33, z);
+        p.add(rim, flat('#c3c8cd', 0.3, 0.55), sx * (wid / 2 + 0.045), 0.33, z, 0, sx * Math.PI / 2, 0);
       }
       this.protos['car' + i] = p.bake(this.castDecor);
     });

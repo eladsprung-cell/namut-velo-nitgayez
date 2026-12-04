@@ -1,0 +1,135 @@
+{
+  "_doc": "Your own 3D models (.glb) for obstacles, pickups and scenery. Put the file in this folder with the name below; a missing file just keeps the built-in model. Each model is fitted automatically into the space of the built-in one: gameplay objects (bus, ramp, low, high) are stretched to the exact size so collisions never change, everything else keeps its proportions. Options per entry: fit ('stretch' / 'uniform'), rotateY (degrees, if your model faces the wrong way), keepOverlay (bus line sign / rabbi name plate, default true), shadows. Directions: the FRONT of every object faces +Z (toward the player), Y is up, 1 unit = 1 meter. See docs/MODELS.md",
+  "models": {
+    "bus": {
+      "file": "bus.glb",
+      "fit": "stretch"
+    },
+    "ramp": {
+      "file": "ramp.glb",
+      "fit": "stretch"
+    },
+    "low": {
+      "file": "low.glb",
+      "fit": "stretch"
+    },
+    "high": {
+      "file": "high.glb",
+      "fit": "stretch"
+    },
+    "coin": {
+      "file": "coin.glb"
+    },
+    "skateboard": {
+      "file": "skateboard.glb"
+    },
+    "pickup_shakshuka": {
+      "file": "pickup_shakshuka.glb"
+    },
+    "pickup_milner": {
+      "file": "pickup_milner.glb"
+    },
+    "pickup_protekzia": {
+      "file": "pickup_protekzia.glb"
+    },
+    "pickup_emun": {
+      "file": "pickup_emun.glb"
+    },
+    "pickup_avera": {
+      "file": "pickup_avera.glb"
+    },
+    "pickup_chezi": {
+      "file": "pickup_chezi.glb"
+    },
+    "pickup_box": {
+      "file": "pickup_box.glb"
+    },
+    "pickup_superBox": {
+      "file": "pickup_superBox.glb"
+    },
+    "decor_house0": {
+      "file": "decor_house0.glb"
+    },
+    "decor_house1": {
+      "file": "decor_house1.glb"
+    },
+    "decor_house2": {
+      "file": "decor_house2.glb"
+    },
+    "decor_house3": {
+      "file": "decor_house3.glb"
+    },
+    "decor_jlm": {
+      "file": "decor_jlm.glb"
+    },
+    "decor_tree": {
+      "file": "decor_tree.glb"
+    },
+    "decor_cypress": {
+      "file": "decor_cypress.glb"
+    },
+    "decor_pine": {
+      "file": "decor_pine.glb"
+    },
+    "decor_rocks": {
+      "file": "decor_rocks.glb"
+    },
+    "decor_lamp": {
+      "file": "decor_lamp.glb"
+    },
+    "decor_car0": {
+      "file": "decor_car0.glb"
+    },
+    "decor_car1": {
+      "file": "decor_car1.glb"
+    },
+    "decor_car2": {
+      "file": "decor_car2.glb"
+    },
+    "decor_car3": {
+      "file": "decor_car3.glb"
+    },
+    "decor_gardenwall": {
+      "file": "decor_gardenwall.glb"
+    },
+    "decor_stop": {
+      "file": "decor_stop.glb"
+    },
+    "decor_posts": {
+      "file": "decor_posts.glb"
+    },
+    "decor_pylon": {
+      "file": "decor_pylon.glb"
+    },
+    "decor_hwy": {
+      "file": "decor_hwy.glb"
+    },
+    "decor_arch": {
+      "file": "decor_arch.glb"
+    },
+    "decor_chandelier": {
+      "file": "decor_chandelier.glb"
+    },
+    "decor_table": {
+      "file": "decor_table.glb"
+    },
+    "decor_shelf-1": {
+      "file": "decor_shelf-1.glb"
+    },
+    "decor_shelf1": {
+      "file": "decor_shelf1.glb"
+    },
+    "decor_aron-1": {
+      "file": "decor_aron-1.glb"
+    },
+    "decor_aron1": {
+      "file": "decor_aron1.glb"
+    },
+    "decor_window-1": {
+      "file": "decor_window-1.glb"
+    },
+    "decor_window1": {
+      "file": "decor_window1.glb"
+    }
+  }
+}

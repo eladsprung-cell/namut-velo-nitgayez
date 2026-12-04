@@ -8,6 +8,7 @@ import { SaveManager } from './core/Save';
 import { Updates, consumeLaunchScreen } from './core/Updates';
 import { Push } from './core/Push';
 import { Game } from './game/Game';
+import { Models } from './game/Models';
 import { UI } from './ui/UI';
 import { UpdatesUI } from './ui/UpdatesUI';
 import { ShopUI } from './ui/ShopUI';
@@ -27,6 +28,8 @@ async function boot() {
   const [cfg, appCfg, cloudCfg] = await Promise.all([
     loadConfigs(), Updates.loadConfig(),
     fetch(assetUrl('config/cloud.json')).then((r) => r.json() as Promise<CloudConfig>),
+    // your own 3D models for obstacles / pickups / scenery (assets/models), if any
+    Models.load(),
     // the bundled Hebrew font must be ready before signs are drawn on canvases (never wait more than 1.5 s)
     Promise.race([
       Promise.all(['400', '700', '900'].map((w) => document.fonts.load(`${w} 20px "Rubik Variable"`, 'אבג abc'))),

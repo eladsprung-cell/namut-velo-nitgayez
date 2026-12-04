@@ -3,6 +3,8 @@ import * as THREE from 'three';
 import { GameConfig } from '../core/config';
 import { additive, bake, beamTex, flat, glow, mat, metalTex, radialTex, shadows, texCopy, woodTex } from './Materials';
 import { Q } from './Quality';
+import { Models } from './Models';
+import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 
 export function canvasTexture(w: number, h: number, draw: (ctx: CanvasRenderingContext2D) => void, repeat = false) {
   const c = document.createElement('canvas');
@@ -61,6 +63,47 @@ export function fitHebrew(ctx: CanvasRenderingContext2D, text: string, cx: numbe
   ctx.restore();
 }
 
+/** Steel diamond plate (anti-slip pattern). */
+let diamondCache: THREE.Texture | null = null;
+function diamondTex() {
+  if (diamondCache) return diamondCache;
+  diamondCache = canvasTexture(64, 64, (ctx) => {
+    ctx.fillStyle = '#9aa0a6'; ctx.fillRect(0, 0, 64, 64);
+    for (let i = 0; i < 300; i++) { ctx.fillStyle = `rgba(${Math.random() < 0.5 ? '0,0,0' : '255,255,255'},0.06)`; ctx.fillRect(Math.random() * 64, Math.random() * 64, 2, 2); }
+    const bump = (x: number, y: number, a: number) => {
+      ctx.save(); ctx.translate(x, y); ctx.rotate(a);
+      ctx.fillStyle = '#d9dde1'; ctx.fillRect(-9, -2, 18, 4);
+      ctx.fillStyle = '#5d6369'; ctx.fillRect(-9, 1.5, 18, 1.5);
+      ctx.restore();
+    };
+    for (const [x, y] of [[16, 16], [48, 48]]) bump(x, y, Math.PI / 4);
+    for (const [x, y] of [[48, 16], [16, 48]]) bump(x, y, -Math.PI / 4);
+  }, true);
+  return diamondCache;
+}
+
+/** Alloy rim: spokes, holes, a hub with lug nuts (drawn once). */
+let rimCache: THREE.Texture | null = null;
+function rimTex() {
+  if (rimCache) return rimCache;
+  rimCache = canvasTexture(128, 128, (ctx) => {
+    const c = 64;
+    const g = ctx.createRadialGradient(c, c, 4, c, c, 64);
+    g.addColorStop(0, '#f2f4f6'); g.addColorStop(0.75, '#b9bec4'); g.addColorStop(0.9, '#e6e9ec'); g.addColorStop(1, '#6d7278');
+    ctx.fillStyle = g; ctx.beginPath(); ctx.arc(c, c, 64, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#2b2e31';
+    for (let i = 0; i < 10; i++) {
+      const a = (i / 10) * Math.PI * 2;
+      ctx.beginPath(); ctx.ellipse(c + Math.cos(a) * 38, c + Math.sin(a) * 38, 9, 5, a, 0, Math.PI * 2); ctx.fill();
+    }
+    ctx.fillStyle = '#d8dce0'; ctx.beginPath(); ctx.arc(c, c, 20, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#55595e';
+    for (let i = 0; i < 8; i++) { const a = (i / 8) * Math.PI * 2; ctx.beginPath(); ctx.arc(c + Math.cos(a) * 13, c + Math.sin(a) * 13, 2.6, 0, Math.PI * 2); ctx.fill(); }
+    ctx.strokeStyle = '#1a1c1e'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(c, c, 62, 0, Math.PI * 2); ctx.stroke();
+  });
+  return rimCache;
+}
+
 const lambert = (color: string | number, extra: THREE.MeshLambertMaterialParameters = {}) => mat({
   color, map: (extra.map as THREE.Texture) ?? null, emissive: (extra.emissive as THREE.ColorRepresentation) ?? undefined,
   rough: 0.7,
@@ -78,60 +121,97 @@ export class MeshFactory {
     const o = cfg.obstacles;
     const L = o.busLength, W = o.busWidth, H = o.busHeight;
     // ---- bus (origin at front-bottom-center, extends to -Z; the front faces the player) ----
-    const paint = mat({ color: '#f4f4f0', rough: 0.32, metal: 0.25, map: metalTex('#f4f4f0') });
-    // plain-colored parts share one vertex-colored mesh after baking (fewer draw calls per bus)
-    const green = flat('#23843a', 0.45, 0.3);
-    const glass = mat({ color: '#101a22', rough: 0.06, metal: 0.85 });
-    const rubber = flat('#1b1b1b', 0.45, 0.3);
-    const chrome = flat('#c8ccd0', 0.45, 0.3);
-    const dark = flat('#2a2c2e', 0.45, 0.3);
-    const roofM = flat('#d4d6d2', 0.45, 0.3);
+    // An Israeli city/intercity bus: rounded white body with a green lower livery, raked windshield,
+    // passenger doors on its right side (-X), deep wheel arches, alloy rims, roof A/C and hatches.
+    const paint = mat({ color: '#f4f4f0', rough: 0.3, metal: 0.25, map: metalTex('#f4f4f0') });
+    // plain colors are flat(): baked into one vertex-colored mesh per roughness/metal pair
+    const livery = flat('#1f7a37', 0.4, 0.3);
+    const glass = flat('#1c2c38', 0.05, 0.75);
+    const rubber = flat('#161616', 0.85, 0);
+    const chrome = flat('#c8ccd0', 0.25, 0.9);
+    const dark = flat('#24272a', 0.4, 0.3);
+    const black = flat('#0b0c0d', 0.85, 0);
+    const roofM = flat('#dcded9', 0.4, 0.3);
+    const stripe = flat('#9bd13a', 0.4, 0.3);
     const bus = new THREE.Group();
-    const add = (geo: THREE.BufferGeometry, m: THREE.Material, x: number, y: number, z: number) => {
+    const add = (geo: THREE.BufferGeometry, m: THREE.Material, x: number, y: number, z: number, rx = 0, ry = 0, rz = 0) => {
       const mesh = new THREE.Mesh(geo, m);
       mesh.position.set(x, y, z);
+      mesh.rotation.set(rx, ry, rz);
       bus.add(mesh);
       return mesh;
     };
-    add(new THREE.BoxGeometry(W, H - 0.35, L), paint, 0, 0.35 + (H - 0.35) / 2 - 0.0001, -L / 2);
-    add(new THREE.BoxGeometry(W + 0.02, 0.4, L - 0.1), green, 0, 0.72, -L / 2);
-    add(new THREE.BoxGeometry(W + 0.025, 0.08, L - 0.2), dark, 0, 0.45, -L / 2); // skirt line
-    // side windows: one long glass band with black pillars between the panes
-    add(new THREE.BoxGeometry(W + 0.03, 0.95, L - 1.6), glass, 0, 2.05, -L / 2 - 0.55);
-    for (let z = -1.4; z > -L + 0.5; z -= 1.55) add(new THREE.BoxGeometry(W + 0.05, 0.98, 0.09), dark, 0, 2.05, z);
-    // front: windshield, pillars, wipers, grille, bumper, plate
-    add(new THREE.BoxGeometry(W - 0.22, 1.35, 0.05), glass, 0, 1.98, 0.012);
-    for (const x of [-W / 2 + 0.06, W / 2 - 0.06]) add(new THREE.BoxGeometry(0.12, 1.45, 0.06), dark, x, 1.98, 0.02);
-    for (const x of [-0.45, 0.35]) { const w = add(new THREE.BoxGeometry(0.75, 0.03, 0.03), dark, x, 1.42, 0.05); w.rotation.z = 0.35; }
-    add(new THREE.BoxGeometry(W - 0.5, 0.32, 0.04), dark, 0, 0.98, 0.012);
-    add(new THREE.BoxGeometry(W + 0.04, 0.26, 0.18), rubber, 0, 0.42, 0.02);
+    const box = (w: number, h: number, d: number, m: THREE.Material, x: number, y: number, z: number, rx = 0, ry = 0, rz = 0) => add(new THREE.BoxGeometry(w, h, d), m, x, y, z, rx, ry, rz);
+    const seg = Q.detail >= 1 ? 3 : 1;
+    const bodyBottom = 0.38, bodyH = H - bodyBottom;
+    // body: rounded edges; the lower part in the green livery
+    add(new RoundedBoxGeometry(W, bodyH, L, seg, 0.14), paint, 0, bodyBottom + bodyH / 2, -L / 2);
+    add(new RoundedBoxGeometry(W + 0.02, 0.86, L + 0.02, seg, 0.12), livery, 0, bodyBottom + 0.43, -L / 2);
+    box(W + 0.035, 0.07, L - 0.3, stripe, 0, 1.3, -L / 2); // light green pinstripe
+    box(W + 0.04, 0.1, L - 0.25, dark, 0, bodyBottom + 0.05, -L / 2); // rubbing strip
+    // chassis seen under the skirt
+    box(W - 0.5, 0.3, L - 1.4, black, 0, 0.28, -L / 2);
+    // side windows: tinted panes in black rubber frames, sloping down toward the back
+    const winY = 2.08, winH = 0.98;
+    for (const sx of [-1, 1]) {
+      box(0.03, winH + 0.12, L - 1.7, dark, sx * (W / 2 + 0.006), winY, -L / 2 - 0.55);
+      for (let z = -1.55; z > -L + 0.7; z -= 1.62) box(0.035, winH - 0.06, 1.42, glass, sx * (W / 2 + 0.012), winY + 0.02, z - 0.75);
+    }
+    // passenger doors on the right side (-X): front and middle, glass leaves in dark frames
+    for (const dz of [-0.75, -L * 0.52]) {
+      box(0.04, 2.4, 1.15, dark, -W / 2 - 0.01, 0.38 + 1.2, dz);
+      for (const k of [-1, 1]) box(0.05, 2.15, 0.5, glass, -W / 2 - 0.02, 0.38 + 1.15, dz + k * 0.27);
+      box(0.06, 2.2, 0.05, chrome, -W / 2 - 0.03, 0.38 + 1.15, dz);
+    }
+    // front: big raked windshield with the destination sign at the top, black surround
+    box(W - 0.06, 1.95, 0.06, black, 0, 2.18, 0.035, -0.06);
+    box(W - 0.2, 1.42, 0.05, glass, 0, 1.98, 0.065, -0.06);
+    for (const x of [-0.45, 0.4]) box(0.8, 0.025, 0.025, dark, x, 1.32, 0.13, 0, 0, x < 0 ? 0.32 : -0.28); // wipers
+    // lower front: grille, headlight clusters with LED strips, bumper, plate
+    box(W - 0.6, 0.34, 0.04, dark, 0, 1.0, 0.03);
+    for (let k = 0; k < 4; k++) box(W - 0.7, 0.025, 0.05, chrome, 0, 0.9 + k * 0.07, 0.04);
+    box(W + 0.05, 0.3, 0.22, rubber, 0, 0.45, 0.03); // bumper
     const plate = canvasTexture(128, 32, (ctx) => {
       ctx.fillStyle = '#f5c400'; ctx.fillRect(0, 0, 128, 32);
       ctx.strokeStyle = '#111'; ctx.lineWidth = 3; ctx.strokeRect(2, 2, 124, 28);
       ctx.fillStyle = '#1d3f8f'; ctx.fillRect(3, 3, 16, 26);
       ctx.fillStyle = '#111'; ctx.font = 'bold 22px Arial'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('36-077-01', 72, 17);
     });
-    add(new THREE.BoxGeometry(0.5, 0.13, 0.02), Q.detail >= 2 ? mat({ map: plate, rough: 0.5 }) : flat('#f5c400', 0.45, 0.3), 0, 0.42, 0.12);
-    // mirrors
-    for (const s of [-1, 1]) {
-      add(new THREE.BoxGeometry(0.05, 0.05, 0.35), dark, s * (W / 2 + 0.05), 2.55, 0.15);
-      add(new THREE.BoxGeometry(0.06, 0.45, 0.22), dark, s * (W / 2 + 0.22), 2.25, 0.3);
-    }
-    add(new THREE.BoxGeometry(W - 0.15, 0.1, L - 0.3), roofM, 0, H - 0.04, -L / 2);
-    add(new THREE.BoxGeometry(1.3, 0.32, 2.6), roofM, 0, H + 0.13, -L * 0.35); // air conditioner
-    for (const z of [-1.8, -L + 2.2]) for (const x of [-W / 2 + 0.15, W / 2 - 0.15]) {
-      const wheel = new THREE.CylinderGeometry(0.46, 0.46, 0.3, 16);
-      wheel.rotateZ(Math.PI / 2);
-      add(wheel, rubber, x, 0.46, z);
-      const hub = new THREE.CylinderGeometry(0.22, 0.22, 0.32, 10);
-      hub.rotateZ(Math.PI / 2);
-      add(hub, chrome, x, 0.46, z);
-    }
-    // headlights: glowing (bloom on High) + a soft beam and a light pool on the road
+    box(0.52, 0.13, 0.02, Q.detail >= 2 ? mat({ map: plate, rough: 0.5 }) : flat('#f5c400', 0.4, 0.3), 0, 0.45, 0.15);
     const head = glow('#fff1cf', 3.2);
-    for (const x of [-0.78, 0.78]) {
-      add(new THREE.BoxGeometry(0.34, 0.17, 0.05), head, x, 0.74, 0.035);
-      add(new THREE.BoxGeometry(0.12, 0.08, 0.05), flat('#ff9a2a', 0.45, 0.3), x + Math.sign(x) * 0.27, 0.74, 0.035);
+    const drl = head;
+    for (const sx of [-1, 1]) {
+      box(0.5, 0.26, 0.05, black, sx * 0.78, 0.76, 0.03);
+      for (const k of [0, 1]) add(new THREE.CylinderGeometry(0.075, 0.075, 0.03, 12), head, sx * (0.66 + k * 0.2), 0.78, 0.06, Math.PI / 2);
+      box(0.42, 0.035, 0.03, drl, sx * 0.78, 0.66, 0.06);
+      box(0.1, 0.08, 0.04, flat('#ff9a2a', 0.4, 0.3), sx * 1.0, 0.78, 0.06);
+      // Israeli "rabbit ear" mirrors: an arm from the top corner, the mirror hanging in front
+      box(0.05, 0.05, 0.5, dark, sx * (W / 2 - 0.05), H - 0.25, 0.22, 0.3, 0, 0);
+      box(0.07, 0.5, 0.26, dark, sx * (W / 2 + 0.06), H - 0.62, 0.45);
+      box(0.02, 0.44, 0.2, glass, sx * (W / 2 + 0.025), H - 0.62, 0.45);
+    }
+    // back: rear window, tail lights
+    box(W - 0.4, 0.9, 0.04, glass, 0, 2.2, -L - 0.005);
+    const tail = glow('#ff2a1a', 2.2);
+    for (const sx of [-1, 1]) box(0.16, 0.5, 0.04, tail, sx * (W / 2 - 0.15), 0.95, -L - 0.01);
+    // roof: trim, A/C unit with grilles, escape hatches
+    box(W - 0.2, 0.08, L - 0.4, roofM, 0, H - 0.02, -L / 2);
+    add(new RoundedBoxGeometry(1.5, 0.34, 2.8, seg, 0.08), roofM, 0, H + 0.15, -L * 0.33);
+    if (Q.detail >= 1) for (const sx of [-1, 1]) for (let k = 0; k < 4; k++) box(0.05, 0.2, 0.42, dark, sx * 0.76, H + 0.15, -L * 0.33 - 1.0 + k * 0.66);
+    for (const z of [-2.6, -L + 2.4]) box(0.8, 0.07, 0.8, dark, 0, H + 0.02, z);
+    // wheels: deep arches, tyres with a rounded profile, alloy rims (front and rear axle)
+    const tyreR = 0.5, tyreW = 0.32;
+    const tyrePts = [] as THREE.Vector2[];
+    for (let k = 0; k <= 8; k++) { const a = -Math.PI / 2 + (k / 8) * Math.PI; tyrePts.push(new THREE.Vector2(tyreR - 0.06 + Math.cos(a) * 0.06, (Math.sin(a) * tyreW) / 2)); }
+    const tyreGeo = new THREE.LatheGeometry([new THREE.Vector2(0.3, -tyreW / 2), ...tyrePts, new THREE.Vector2(0.3, tyreW / 2)], Q.detail >= 1 ? 20 : 12);
+    tyreGeo.rotateZ(Math.PI / 2);
+    const rimMat = Q.detail >= 1 ? mat({ map: rimTex(), rough: 0.3, metal: 0.85, color: '#ffffff' }) : chrome;
+    const rimGeo = new THREE.CircleGeometry(0.31, Q.detail >= 1 ? 20 : 12);
+    for (const z of [-2.0, -L + 2.4]) for (const sx of [-1, 1]) {
+      const x = sx * (W / 2 + 0.03 - tyreW / 2);
+      add(new THREE.CircleGeometry(0.64, 18), black, sx * (W / 2 + 0.012), 0.5, z, 0, sx * Math.PI / 2, 0); // arch
+      add(tyreGeo, rubber, x, tyreR, z);
+      add(rimGeo, rimMat, x + sx * (tyreW / 2 + 0.005), tyreR, z, 0, sx * Math.PI / 2, 0);
     }
     const baked = bake(bus, { cast: true, receive: true });
     if (Q.detail >= 1) {
@@ -139,7 +219,7 @@ export class MeshFactory {
       for (const x of [-0.78, 0.78]) {
         const cone = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 1.1, 5, 12, 1, true), beamMat);
         cone.rotation.x = Math.PI / 2; // wide end toward the player
-        cone.position.set(x, 0.62, 2.55);
+        cone.position.set(x, 0.66, 2.55);
         cone.renderOrder = 2;
         baked.add(cone);
       }
@@ -151,96 +231,209 @@ export class MeshFactory {
     }
     this.busTemplate = baked;
     for (const line of cfg.obstacles.busLines) this.busSigns.set(line, this.makeSign(line, o.busDestination));
-    const sign = new THREE.Mesh(new THREE.PlaneGeometry(W - 0.25, 0.42), this.busSigns.values().next().value);
-    sign.position.set(0, H - 0.4, 0.04);
+    const sign = new THREE.Mesh(new THREE.PlaneGeometry(W - 0.35, 0.36), this.busSigns.values().next().value);
+    sign.position.set(0, H - 0.3, 0.075);
+    sign.rotation.x = -0.06;
     sign.name = 'sign';
     this.busTemplate.add(sign);
+    // your own bus model (assets/models): fitted to the bus's exact size; the line sign stays on its front
+    const busModel = Models.fitted('bus', new THREE.Box3(new THREE.Vector3(-W / 2, 0, -L), new THREE.Vector3(W / 2, H, 0)), 'stretch');
+    if (busModel) {
+      for (const c of [...this.busTemplate.children]) if (c !== sign && !(c as THREE.Mesh).renderOrder) c.removeFromParent();
+      this.busTemplate.add(busModel);
+      sign.visible = Models.entry('bus')?.keepOverlay ?? true;
+    }
 
     // ---- ramp (origin at bottom-front; rises to busHeight over rampLength toward -Z) ----
-    this.rampTemplate = new THREE.Group();
-    const RL = o.rampLength, len = Math.hypot(RL, H), ang = Math.atan2(H, RL);
-    const rampTex = texCopy(woodTex('#b8894a', 4, 'ramp'));
-    rampTex.repeat.set(1, 3);
-    const plank = new THREE.Mesh(new THREE.BoxGeometry(W, 0.15, len), mat({ map: rampTex, bump: rampTex, bumpScale: 2, rough: 0.85 }));
-    plank.rotation.x = ang;
-    plank.position.set(0, H / 2, -RL / 2);
-    const steel = mat({ color: '#6c7074', rough: 0.4, metal: 0.8 });
-    for (const x of [-W / 2, W / 2]) {
-      const rail = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.22, len), steel);
-      rail.rotation.x = ang;
-      rail.position.set(x, H / 2 + 0.06, -RL / 2);
-      this.rampTemplate.add(rail);
+    // A steel loading ramp: diamond-plate deck, side channels, a lip plate at the bottom,
+    // square-tube legs with cross bracing under the high end.
+    {
+      const p = new THREE.Group();
+      const RL = o.rampLength, len = Math.hypot(RL, H), ang = Math.atan2(H, RL);
+      const deckTex = diamondTex();
+      const dt = deckTex.clone(); dt.needsUpdate = true; dt.repeat.set(W / 0.6, len / 0.6);
+      const deckMat = mat({ map: dt, bump: Q.detail >= 1 ? dt : null, bumpScale: 1.5, rough: 0.45, metal: 0.75, color: '#c9ccd0' });
+      const frame = flat('#4b5157', 0.45, 0.7);
+      const yellow = flat('#f2c200', 0.5, 0.2);
+      const slope = new THREE.Group();
+      slope.rotation.x = ang;
+      slope.position.set(0, 0, 0);
+      p.add(slope);
+      const part = (geo: THREE.BufferGeometry, m: THREE.Material, x: number, y: number, z: number, parent: THREE.Object3D = p) => {
+        const mesh = new THREE.Mesh(geo, m); mesh.position.set(x, y, z); parent.add(mesh); return mesh;
+      };
+      // in "slope" space: along -Z from the bottom edge, y up from the deck surface
+      part(new THREE.BoxGeometry(W, 0.06, len), deckMat, 0, -0.03, -len / 2, slope);
+      for (const sx of [-1, 1]) {
+        part(new THREE.BoxGeometry(0.1, 0.26, len), frame, sx * (W / 2 - 0.05), -0.1, -len / 2, slope);
+        part(new THREE.BoxGeometry(0.11, 0.05, len), yellow, sx * (W / 2 - 0.05), 0.04, -len / 2, slope); // safety edge
+      }
+      for (let k = 1; k < 5; k++) part(new THREE.BoxGeometry(W - 0.2, 0.12, 0.1), frame, 0, -0.12, -(len * k) / 5, slope);
+      part(new THREE.BoxGeometry(W, 0.03, 0.35), deckMat, 0, 0.015, 0.12); // lip on the ground
+      // legs at the high end and the middle, braced
+      for (const [zf, hf] of [[0.97, 1], [0.55, 0.55]] as const) {
+        const z = -RL * zf, h = H * hf - 0.12;
+        for (const sx of [-1, 1]) part(new THREE.BoxGeometry(0.12, h, 0.12), frame, sx * (W / 2 - 0.12), h / 2, z);
+        part(new THREE.BoxGeometry(W - 0.24, 0.08, 0.08), frame, 0, h * 0.35, z);
+        const diag = Math.hypot(W - 0.24, h * 0.6);
+        const br = part(new THREE.BoxGeometry(diag, 0.05, 0.05), frame, 0, h * 0.62, z);
+        br.rotation.z = Math.atan2(h * 0.6, W - 0.24);
+        part(new THREE.BoxGeometry(W - 0.1, 0.06, 0.4), frame, 0, 0.03, z); // base plate
+      }
+      // side braces between the leg pairs
+      for (const sx of [-1, 1]) {
+        const z0 = -RL * 0.55, z1 = -RL * 0.97, y0 = H * 0.2, y1 = H * 0.7;
+        const l2 = Math.hypot(z1 - z0, y1 - y0);
+        const br = part(new THREE.BoxGeometry(0.05, 0.05, l2), frame, sx * (W / 2 - 0.12), (y0 + y1) / 2, (z0 + z1) / 2);
+        br.rotation.x = -Math.atan2(y1 - y0, z0 - z1);
+      }
+      shadows(p, true, true);
+      this.rampTemplate = bake(p, { cast: true, receive: true });
+      this.rampTemplate = this.swapModel('ramp', this.rampTemplate, new THREE.Box3(new THREE.Vector3(-W / 2, 0, -RL), new THREE.Vector3(W / 2, H, 0)), 'stretch');
     }
-    const woodDk = mat({ map: woodTex('#5e4020', 2, 'support'), rough: 0.9 });
-    const support = new THREE.Mesh(new THREE.BoxGeometry(W - 0.2, H * 0.9, 0.2), woodDk);
-    support.position.set(0, H * 0.45, -RL + 0.2);
-    const mid = new THREE.Mesh(new THREE.BoxGeometry(W - 0.2, H * 0.45, 0.16), woodDk);
-    mid.position.set(0, H * 0.22, -RL / 2);
-    this.rampTemplate.add(plank, support, mid);
-    shadows(this.rampTemplate, true, true);
 
-    // ---- low barrier "סדר ערב" ----
-    this.lowTemplate = new THREE.Group();
-    const lw = cfg.lanes.width * 0.92, lh = o.lowBarrierHeight;
-    const lowTex = canvasTexture(512, 128, (ctx) => {
-      for (let i = 0; i < 12; i++) { ctx.fillStyle = i % 2 ? '#ffffff' : '#d62828'; ctx.beginPath(); ctx.moveTo(i * 48 - 40, 0); ctx.lineTo(i * 48 + 8, 0); ctx.lineTo(i * 48 - 24, 128); ctx.lineTo(i * 48 - 72, 128); ctx.fill(); }
-      ctx.fillStyle = 'rgba(255,255,255,0.92)'; ctx.fillRect(110, 18, 292, 92);
-      hebrewText(ctx, 'סדר ערב', 256, 66, 64, '#b00000');
-    });
-    const red = mat({ color: '#c42020', rough: 0.45, metal: 0.1 });
-    const face = mat({ map: lowTex, rough: 0.35, emissive: '#ffffff', emissiveMap: lowTex, emissiveIntensity: 0.12 });
-    const board = new THREE.Mesh(new THREE.BoxGeometry(lw, 0.42, 0.12), [red, red, red, red, face, face]);
-    board.position.y = lh - 0.24;
-    this.lowTemplate.add(board);
-    const post = mat({ color: '#5a5f64', rough: 0.35, metal: 0.85 });
-    for (const x of [-lw / 2 + 0.08, lw / 2 - 0.08]) {
-      const p = new THREE.Mesh(new THREE.BoxGeometry(0.1, lh, 0.1), post);
-      p.position.set(x, lh / 2, 0);
-      const foot = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.05, 0.6), post);
-      foot.position.set(x, 0.025, 0);
-      const lamp = new THREE.Mesh(new THREE.SphereGeometry(0.06, 8, 6), glow('#ffae3a', 2.2));
-      lamp.position.set(x, lh + 0.05, 0);
-      this.lowTemplate.add(p, foot, lamp);
+    // ---- low barrier "סדר ערב": a police-style A-frame barricade with a reflective board and warning lamps ----
+    {
+      const p = new THREE.Group();
+      const lw = cfg.lanes.width * 0.92, lh = o.lowBarrierHeight;
+      const lowTex = canvasTexture(512, 128, (ctx) => {
+        for (let i = 0; i < 12; i++) { ctx.fillStyle = i % 2 ? '#ffffff' : '#d62828'; ctx.beginPath(); ctx.moveTo(i * 48 - 40, 0); ctx.lineTo(i * 48 + 8, 0); ctx.lineTo(i * 48 - 24, 128); ctx.lineTo(i * 48 - 72, 128); ctx.fill(); }
+        ctx.fillStyle = 'rgba(255,255,255,0.94)'; ctx.fillRect(110, 18, 292, 92);
+        ctx.strokeStyle = '#b00000'; ctx.lineWidth = 4; ctx.strokeRect(116, 24, 280, 80);
+        hebrewText(ctx, 'סדר ערב', 256, 66, 62, '#b00000');
+        // reflective sheen
+        const g = ctx.createLinearGradient(0, 0, 512, 128);
+        g.addColorStop(0.3, 'rgba(255,255,255,0)'); g.addColorStop(0.5, 'rgba(255,255,255,0.18)'); g.addColorStop(0.7, 'rgba(255,255,255,0)');
+        ctx.fillStyle = g; ctx.fillRect(0, 0, 512, 128);
+      });
+      const red = flat('#c42020', 0.45, 0.1);
+      const face = mat({ map: lowTex, rough: 0.3, emissive: '#ffffff', emissiveMap: lowTex, emissiveIntensity: 0.12 });
+      const board = new THREE.Mesh(new THREE.BoxGeometry(lw, 0.4, 0.06), [red, red, red, red, face, face]);
+      board.position.set(0, lh - 0.24, 0);
+      board.userData.keep = true; // multi-material: kept as it is by bake()
+      p.add(board);
+      const lower = new THREE.Mesh(new THREE.BoxGeometry(lw - 0.3, 0.12, 0.04), flat('#e9e9e9', 0.4, 0.1));
+      lower.position.set(0, 0.35, 0);
+      p.add(lower);
+      const tube = flat('#8d939a', 0.3, 0.85);
+      const capM = flat('#1c1c1c', 0.8, 0);
+      for (const sx of [-1, 1]) {
+        const x = sx * (lw / 2 - 0.14);
+        // A-frame: two tubes spreading front and back, a cross foot and rubber caps
+        for (const sz of [-1, 1]) {
+          const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, lh + 0.05, 8), tube);
+          leg.position.set(x, lh / 2, sz * 0.17);
+          leg.rotation.x = sz * 0.36;
+          const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.045, 0.05, 8), capM);
+          cap.position.set(x, 0.025, sz * 0.34);
+          p.add(leg, cap);
+        }
+        const hinge = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.08, 0.1), tube);
+        hinge.position.set(x, lh, 0);
+        // flashing lamp on top (housing + amber lens)
+        const housing = new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.085, 0.07, 12), capM);
+        housing.position.set(x, lh + 0.08, 0);
+        const lamp = new THREE.Mesh(new THREE.SphereGeometry(0.075, 12, 8, 0, Math.PI * 2, 0, Math.PI / 2), glow('#ffae3a', 2.4));
+        lamp.position.set(x, lh + 0.11, 0);
+        p.add(hinge, housing, lamp);
+      }
+      shadows(p, true, false);
+      this.lowTemplate = bake(p, { cast: true });
+      this.lowTemplate = this.swapModel('low', this.lowTemplate, null, 'stretch');
     }
-    shadows(this.lowTemplate, true, false);
 
     // ---- high barrier: giant shtender (roll under) ----
-    this.highTemplate = new THREE.Group();
-    const wood = mat({ map: woodTex('#7a4a24', 3, 'shtender'), bump: woodTex('#7a4a24', 3, 'shtender'), bumpScale: 1.5, rough: 0.55 });
-    const woodDark = mat({ map: woodTex('#4f2e14', 2, 'shtenderdk'), rough: 0.6 });
-    const gap = o.highBarrierGap, top = o.highBarrierTop, hw = cfg.lanes.width * 0.46;
-    const boardH = top - gap;
-    const slant = new THREE.Mesh(new THREE.BoxGeometry(hw * 2, boardH, 0.14), wood);
-    slant.position.set(0, gap + boardH / 2, 0);
-    slant.rotation.x = -0.28;
-    const ledge = new THREE.Mesh(new THREE.BoxGeometry(hw * 2, 0.12, 0.3), woodDark);
-    ledge.position.set(0, gap + 0.05, 0.12);
-    const bookTex = canvasTexture(256, 128, (ctx) => {
-      ctx.fillStyle = '#f3ead2'; ctx.fillRect(0, 0, 256, 128);
-      ctx.fillStyle = '#5a4630'; ctx.fillRect(126, 0, 4, 128);
-      ctx.fillStyle = '#8a7a60';
-      for (let y = 14; y < 120; y += 10) { ctx.fillRect(12, y, 100, 3); ctx.fillRect(144, y, 100, 3); }
-      hebrewText(ctx, 'גמרא', 64, 10, 14, '#3a2a1a');
-    });
-    const leather = mat({ color: '#3b1a10', rough: 0.6 });
-    const book = new THREE.Mesh(new THREE.BoxGeometry(1.3, 0.75, 0.06), [leather, leather, leather, leather, mat({ map: bookTex, rough: 0.9 }), leather]);
-    book.position.set(0, gap + 0.55, 0.12);
-    book.rotation.x = -0.28;
-    // name plate (a rabbi's name) on the front of the shtender, above the book
-    const plaque = new THREE.Mesh(new THREE.PlaneGeometry(hw * 1.96, 0.8), this.nameMaterial(cfg.obstacles.shtenderDefaultName));
-    plaque.name = 'plaque';
-    plaque.position.set(0, 0.42, 0.075); // on the slanted board's front, upper part
-    slant.add(plaque);
-    plaque.userData.keep = true; // its material changes per shtender (the rabbi's name)
-    this.highTemplate.add(slant, ledge, book);
-    for (const x of [-hw + 0.08, hw - 0.08]) {
-      const leg = new THREE.Mesh(new THREE.BoxGeometry(0.14, top - 0.3, 0.14), woodDark);
-      leg.position.set(x, (top - 0.3) / 2, -0.25);
-      const foot = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.08, 0.9), woodDark);
-      foot.position.set(x, 0.04, -0.2);
-      this.highTemplate.add(leg, foot);
+    {
+      const p = new THREE.Group();
+      const wood = mat({ map: woodTex('#7a4a24', 3, 'shtender'), bump: woodTex('#7a4a24', 3, 'shtender'), bumpScale: 1.5, rough: 0.5 });
+      const woodDark = mat({ map: woodTex('#4f2e14', 2, 'shtenderdk'), rough: 0.55 });
+      const gold = flat('#c9a030', 0.3, 0.9);
+      const gap = o.highBarrierGap, top = o.highBarrierTop, hw = cfg.lanes.width * 0.46;
+      const boardH = top - gap;
+      // slanted reading board with a raised frame
+      const slant = new THREE.Group();
+      slant.position.set(0, gap + boardH / 2, 0);
+      slant.rotation.x = -0.28;
+      p.add(slant);
+      const sp = (geo: THREE.BufferGeometry, m: THREE.Material, x: number, y: number, z: number) => { const mm = new THREE.Mesh(geo, m); mm.position.set(x, y, z); slant.add(mm); return mm; };
+      sp(new THREE.BoxGeometry(hw * 2, boardH, 0.12), wood, 0, 0, 0);
+      for (const sx of [-1, 1]) sp(new THREE.BoxGeometry(0.1, boardH + 0.04, 0.2), woodDark, sx * (hw - 0.05), 0, 0.03);
+      sp(new THREE.BoxGeometry(hw * 2, 0.1, 0.2), woodDark, 0, boardH / 2 - 0.03, 0.03);
+      // carved crown on top
+      if (Q.detail >= 1) for (let k = -2; k <= 2; k++) sp(new THREE.CylinderGeometry(0.07, 0.07, 0.12, 10), woodDark, k * (hw / 2.6), boardH / 2 + 0.06, 0.03).rotation.x = Math.PI / 2;
+      // book ledge
+      const ledge = new THREE.Mesh(new THREE.BoxGeometry(hw * 2 + 0.06, 0.1, 0.32), woodDark);
+      ledge.position.set(0, gap + 0.05, 0.14);
+      const lip = new THREE.Mesh(new THREE.BoxGeometry(hw * 2 + 0.06, 0.12, 0.05), woodDark);
+      lip.position.set(0, gap + 0.14, 0.29);
+      p.add(ledge, lip);
+      // open Gemara: two page blocks in a shallow V on the board
+      const bookTex = canvasTexture(256, 128, (ctx) => {
+        ctx.fillStyle = '#f3ead2'; ctx.fillRect(0, 0, 256, 128);
+        ctx.fillStyle = '#5a4630'; ctx.fillRect(126, 0, 4, 128);
+        ctx.fillStyle = '#8a7a60';
+        for (let y = 24; y < 120; y += 7) { ctx.fillRect(40, y, 74, 2); ctx.fillRect(142, y, 74, 2); }
+        for (let y = 24; y < 120; y += 5) { ctx.fillRect(10, y, 24, 1.5); ctx.fillRect(222, y, 24, 1.5); }
+        hebrewText(ctx, 'גמרא', 64, 12, 14, '#3a2a1a');
+      });
+      const leather = flat('#3b1a10', 0.6);
+      const pages = mat({ map: bookTex, rough: 0.9 });
+      for (const sx of [-1, 1]) {
+        const half = new THREE.Mesh(new THREE.BoxGeometry(0.64, 0.78, 0.05), [leather, leather, leather, leather, pages, leather]);
+        half.position.set(sx * 0.32, -boardH / 2 + 0.58, 0.1);
+        half.rotation.y = -sx * 0.12;
+        half.userData.keep = true;
+        slant.add(half);
+        // fix the texture halves: left page shows the left of the spread, right page the right
+        const uv = (half.geometry as THREE.BoxGeometry).attributes.uv as THREE.BufferAttribute;
+        for (let i = 16; i < 20; i++) uv.setX(i, sx < 0 ? uv.getX(i) * 0.5 : 0.5 + uv.getX(i) * 0.5);
+      }
+      // name plate (a rabbi's name) on the board, above the book, with a brass frame
+      const plaque = new THREE.Mesh(new THREE.PlaneGeometry(hw * 1.8, 0.72), this.nameMaterial(cfg.obstacles.shtenderDefaultName));
+      plaque.name = 'plaque';
+      plaque.position.set(0, 0.4, 0.075);
+      plaque.userData.keep = true; // its material changes per shtender (the rabbi's name)
+      slant.add(plaque);
+      sp(new THREE.BoxGeometry(hw * 1.86, 0.78, 0.02), gold, 0, 0.4, 0.062);
+      // legs: turned posts with a stretcher high above the roll-under gap, splayed feet
+      for (const sx of [-1, 1]) {
+        const x = sx * (hw - 0.1);
+        const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.09, top - 0.3, 10), woodDark);
+        leg.position.set(x, (top - 0.3) / 2, -0.25);
+        for (const y of [0.5, 1.2]) {
+          const ring = new THREE.Mesh(new THREE.TorusGeometry(0.095, 0.025, 6, 12), woodDark);
+          ring.rotation.x = Math.PI / 2;
+          ring.position.set(x, y, -0.25);
+          p.add(ring);
+        }
+        const foot = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.1, 1.0), woodDark);
+        foot.position.set(x, 0.05, -0.2);
+        p.add(leg, foot);
+      }
+      const stretcher = new THREE.Mesh(new THREE.BoxGeometry(hw * 2 - 0.2, 0.1, 0.1), woodDark);
+      stretcher.position.set(0, gap + 0.2, -0.25);
+      p.add(stretcher);
+      this.highTemplate = bake(p, { cast: true });
+      const hm = this.swapModel('high', this.highTemplate, null, 'stretch');
+      if (hm !== this.highTemplate) {
+        // your model + the rabbi's name plate in front of it (unless keepOverlay is false)
+        const pl = this.highTemplate.getObjectByName('plaque');
+        if (pl && (Models.entry('high')?.keepOverlay ?? true)) {
+          const b = new THREE.Box3().setFromObject(hm);
+          const copy = pl.clone();
+          copy.position.set(0, gap + boardH * 0.6, b.max.z + 0.02);
+          copy.rotation.set(0, 0, 0);
+          hm.add(copy);
+        }
+        this.highTemplate = hm as THREE.Group;
+      }
     }
-    this.highTemplate = bake(this.highTemplate, { cast: true });
+  }
+
+  /** Your model (assets/models) fitted to the built-in one's space, or the built-in one. */
+  private swapModel(key: string, builtIn: THREE.Group, box: THREE.Box3 | null, fit: 'stretch' | 'uniform'): THREE.Group {
+    const b = box ?? new THREE.Box3().setFromObject(builtIn);
+    return Models.fitted(key, b, fit) ?? builtIn;
   }
 
   /** Destination sign: amber LED dots on black, glowing (blooms on High). */
@@ -316,7 +509,16 @@ export class MeshFactory {
   }
 
   /** Skateboard ("פרוטקציה") — used both as a pickup and under the player's feet. */
-  skateboard(look?: { deck: string; deck2: string; text: string; wheels: string }): THREE.Group {
+  skateboard(look?: { id?: string; deck: string; deck2: string; text: string; wheels: string }): THREE.Group {
+    const g = this.skateboardBuiltIn(look);
+    const own = (look?.id && Models.has('skateboard_' + look.id)) ? Models.swap('skateboard_' + look.id, g) : Models.swap('skateboard', g);
+    if (own === g) return g;
+    const out = new THREE.Group();
+    out.add(own);
+    return out;
+  }
+
+  private skateboardBuiltIn(look?: { deck: string; deck2: string; text: string; wheels: string }): THREE.Group {
     const l = look ?? { deck: '#ff5a36', deck2: '#ffb703', text: 'פרוטקציה', wheels: '#f0e6c8' };
     const g = new THREE.Group();
     const tex = canvasTexture(256, 64, (ctx) => {
@@ -379,55 +581,104 @@ export class MeshFactory {
       switch (type) {
         case 'box':
         case 'superBox': {
+          // a wrapped gift box: rounded body, satin ribbon both ways, a bow and a glowing "?"
           const sup = type === 'superBox';
-          const body = lambert(sup ? '#e8c252' : '#7b2cbf', { emissive: sup ? '#4a3a00' : '#1e0033' });
-          const rib = lambert(sup ? '#c0281b' : '#ffd60a', { emissive: '#332200' });
-          const cube = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.6, 0.7), body);
-          const lid = new THREE.Mesh(new THREE.BoxGeometry(0.78, 0.16, 0.78), body);
+          const body = mat({ color: sup ? '#e8c252' : '#7b2cbf', rough: sup ? 0.25 : 0.4, metal: sup ? 0.7 : 0.1, emissive: sup ? '#4a3a00' : '#1e0033', emissiveIntensity: 0.6 });
+          const rib = mat({ color: sup ? '#c0281b' : '#ffd60a', rough: 0.25, metal: 0.3, emissive: '#332200', emissiveIntensity: 0.5 });
+          item.add(new THREE.Mesh(new RoundedBoxGeometry(0.7, 0.58, 0.7, 2, 0.05), body));
+          const lid = new THREE.Mesh(new RoundedBoxGeometry(0.78, 0.17, 0.78, 2, 0.04), body);
           lid.position.y = 0.36;
-          const r1 = new THREE.Mesh(new THREE.BoxGeometry(0.72, 0.78, 0.14), rib);
-          const r2 = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.78, 0.72), rib);
-          r1.position.y = r2.position.y = 0.05;
+          const r1 = new THREE.Mesh(new THREE.BoxGeometry(0.72, 0.8, 0.13), rib);
+          const r2 = new THREE.Mesh(new THREE.BoxGeometry(0.13, 0.8, 0.72), rib);
+          r1.position.y = r2.position.y = 0.06;
+          item.add(lid, r1, r2);
+          for (const sx of [-1, 1]) {
+            const loop = new THREE.Mesh(new THREE.TorusGeometry(0.12, 0.04, 6, 14), rib);
+            loop.position.set(sx * 0.11, 0.53, 0);
+            loop.rotation.set(0, 0, sx * 0.5);
+            loop.scale.set(1, 0.7, 1);
+            item.add(loop);
+          }
           const q = canvasTexture(64, 64, (ctx) => { hebrewText(ctx, '?', 32, 36, 52, sup ? '#c0281b' : '#ffd60a'); });
-          const qm = new THREE.Mesh(new THREE.PlaneGeometry(0.4, 0.4), new THREE.MeshBasicMaterial({ map: q, transparent: true }));
-          qm.position.set(0, 0.62, 0);
-          item.add(cube, lid, r1, r2, qm);
+          for (const sz of [-1, 1]) {
+            const qm = new THREE.Mesh(new THREE.PlaneGeometry(0.34, 0.34), new THREE.MeshBasicMaterial({ map: q, transparent: true }));
+            qm.position.set(sz * 0.2, 0.05, 0.356 * 1);
+            if (sz < 0) { qm.position.set(0.2, 0.05, -0.356); qm.rotation.y = Math.PI; } else qm.position.set(-0.2, 0.05, 0.356);
+            item.add(qm);
+          }
           item.position.y = -0.1;
           break;
         }
         case 'shakshuka': {
-          const pan = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.38, 0.14, 18), lambert('#2b2b2b'));
-          const sauce = new THREE.Mesh(new THREE.CylinderGeometry(0.4, 0.4, 0.03, 18), lambert('#c0281b'));
-          sauce.position.y = 0.07;
-          item.add(pan, sauce);
-          for (const [x, z] of [[-0.15, -0.1], [0.16, 0.08], [-0.02, 0.2]]) {
-            const white = new THREE.Mesh(new THREE.SphereGeometry(0.12, 10, 6), lambert('#ffffff'));
-            white.scale.y = 0.3; white.position.set(x, 0.09, z);
-            const yolk = new THREE.Mesh(new THREE.SphereGeometry(0.055, 8, 6), lambert('#ffc21a', { emissive: '#553300' }));
-            yolk.position.set(x, 0.12, z);
+          // cast-iron pan, bubbling tomato sauce with pepper bits, three eggs, parsley, wooden-handle
+          const iron = mat({ color: '#2a2a2a', rough: 0.55, metal: 0.7 });
+          const pan = new THREE.Mesh(new THREE.CylinderGeometry(0.46, 0.38, 0.15, 24, 1, true), iron);
+          const bottom = new THREE.Mesh(new THREE.CircleGeometry(0.38, 24), iron);
+          bottom.rotation.x = Math.PI / 2; bottom.position.y = -0.075;
+          const rim = new THREE.Mesh(new THREE.TorusGeometry(0.46, 0.025, 6, 28), iron);
+          rim.rotation.x = Math.PI / 2; rim.position.y = 0.075;
+          const sauceTex = canvasTexture(128, 128, (ctx) => {
+            ctx.fillStyle = '#b8261a'; ctx.fillRect(0, 0, 128, 128);
+            for (let i = 0; i < 260; i++) {
+              const r = Math.random();
+              ctx.fillStyle = r < 0.5 ? 'rgba(120,10,0,0.35)' : r < 0.8 ? 'rgba(255,90,40,0.3)' : r < 0.93 ? '#e04a1a' : '#3f7a2a';
+              ctx.beginPath(); ctx.arc(Math.random() * 128, Math.random() * 128, 1 + Math.random() * 3.5, 0, Math.PI * 2); ctx.fill();
+            }
+          });
+          const sauce = new THREE.Mesh(new THREE.CircleGeometry(0.43, 24), mat({ map: sauceTex, rough: 0.35, emissive: '#3a0800', emissiveIntensity: 0.5 }));
+          sauce.rotation.x = -Math.PI / 2; sauce.position.y = 0.05;
+          item.add(pan, bottom, rim, sauce);
+          const whiteM = mat({ color: '#fbfaf4', rough: 0.4 });
+          const yolkM = mat({ color: '#ffb81a', rough: 0.2, emissive: '#553300', emissiveIntensity: 0.6 });
+          for (const [x, z] of [[-0.16, -0.1], [0.17, 0.07], [-0.02, 0.21]]) {
+            const white = new THREE.Mesh(new THREE.SphereGeometry(0.13, 14, 8), whiteM);
+            white.scale.set(1, 0.22, 0.9); white.position.set(x, 0.06, z);
+            const yolk = new THREE.Mesh(new THREE.SphereGeometry(0.058, 12, 8), yolkM);
+            yolk.scale.y = 0.75; yolk.position.set(x + 0.01, 0.085, z);
             item.add(white, yolk);
           }
-          const handle = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.05, 0.4), lambert('#3a2a1a'));
-          handle.position.set(0, 0.02, 0.6);
-          item.add(handle);
+          const handle = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.055, 0.42, 10), mat({ color: '#6b4524', rough: 0.6 }));
+          handle.rotation.x = Math.PI / 2; handle.position.set(0, 0.02, 0.66);
+          const neck = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.04, 0.14), iron);
+          neck.position.set(0, 0.04, 0.48);
+          item.add(handle, neck);
           item.rotation.x = 0.9;
           break;
         }
         case 'milner': {
+          // a wall clock ("60 seconds"): chrome bezel, white dial, red hand, domed glass, alarm bell on top
           const face = canvasTexture(128, 128, (ctx) => {
             ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.arc(64, 64, 62, 0, Math.PI * 2); ctx.fill();
             ctx.strokeStyle = '#222'; ctx.lineWidth = 4;
-            for (let i = 0; i < 12; i++) { const a = (i / 12) * Math.PI * 2; ctx.beginPath(); ctx.moveTo(64 + Math.cos(a) * 50, 64 + Math.sin(a) * 50); ctx.lineTo(64 + Math.cos(a) * 58, 64 + Math.sin(a) * 58); ctx.stroke(); }
-            hebrewText(ctx, '60', 64, 70, 46, '#c0281b');
-            ctx.strokeStyle = '#222'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(64, 64); ctx.lineTo(64, 22); ctx.stroke();
+            for (let i = 0; i < 12; i++) { const a = (i / 12) * Math.PI * 2; ctx.beginPath(); ctx.moveTo(64 + Math.cos(a) * 48, 64 + Math.sin(a) * 48); ctx.lineTo(64 + Math.cos(a) * 58, 64 + Math.sin(a) * 58); ctx.stroke(); }
+            ctx.lineWidth = 1.5;
+            for (let i = 0; i < 60; i++) { const a = (i / 60) * Math.PI * 2; ctx.beginPath(); ctx.moveTo(64 + Math.cos(a) * 55, 64 + Math.sin(a) * 55); ctx.lineTo(64 + Math.cos(a) * 58, 64 + Math.sin(a) * 58); ctx.stroke(); }
+            hebrewText(ctx, '60', 64, 84, 34, '#c0281b');
+            ctx.strokeStyle = '#c0281b'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(64, 64); ctx.lineTo(64, 16); ctx.stroke();
+            ctx.fillStyle = '#222'; ctx.beginPath(); ctx.arc(64, 64, 4, 0, Math.PI * 2); ctx.fill();
           });
-          const body = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.42, 0.14, 24), [lambert('#c9c9c9'), lambert('#ffffff', { map: face }), lambert('#c9c9c9')]);
+          const steel = mat({ color: '#d0d4d8', rough: 0.2, metal: 0.95 });
+          const body = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.42, 0.14, 28, 1, true), steel);
           body.rotation.x = Math.PI / 2;
-          const knob = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.07, 0.14, 10), lambert('#c9c9c9'));
+          const dial = new THREE.Mesh(new THREE.CircleGeometry(0.4, 28), mat({ map: face, rough: 0.5 }));
+          dial.position.z = 0.05;
+          const bezel = new THREE.Mesh(new THREE.TorusGeometry(0.42, 0.045, 8, 32), steel);
+          bezel.position.z = 0.07;
+          const dome = new THREE.Mesh(new THREE.SphereGeometry(0.4, 20, 8, 0, Math.PI * 2, 0, 0.5), mat({ color: '#ffffff', rough: 0.02, metal: 0.1, transparent: true, opacity: 0.18 }));
+          dome.rotation.x = Math.PI / 2; dome.position.z = -0.0;
+          const back = new THREE.Mesh(new THREE.CircleGeometry(0.42, 28), steel);
+          back.rotation.y = Math.PI; back.position.z = -0.07;
+          item.add(body, dial, bezel, dome, back);
+          for (const sx of [-1, 1]) {
+            const bell = new THREE.Mesh(new THREE.SphereGeometry(0.13, 12, 8, 0, Math.PI * 2, 0, Math.PI / 2), steel);
+            bell.position.set(sx * 0.27, 0.42, 0); bell.rotation.z = -sx * 0.6;
+            const foot = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.03, 0.16, 6), steel);
+            foot.position.set(sx * 0.24, -0.44, 0); foot.rotation.z = sx * 0.4;
+            item.add(bell, foot);
+          }
+          const knob = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 0.12, 10), mat({ color: '#c0281b', rough: 0.4 }));
           knob.position.y = 0.5;
-          const top = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.06, 0.1), lambert('#c0281b'));
-          top.position.y = 0.58;
-          item.add(body, knob, top);
+          item.add(knob);
           break;
         }
         case 'protekzia': {
@@ -438,33 +689,62 @@ export class MeshFactory {
           break;
         }
         case 'emun': {
+          // a heavy gold coin with a reeded edge
           const tex = canvasTexture(128, 128, (ctx) => {
-            ctx.fillStyle = '#e8c252'; ctx.beginPath(); ctx.arc(64, 64, 62, 0, Math.PI * 2); ctx.fill();
-            ctx.strokeStyle = '#8a6a10'; ctx.lineWidth = 6; ctx.beginPath(); ctx.arc(64, 64, 54, 0, Math.PI * 2); ctx.stroke();
-            hebrewText(ctx, 'אמון', 64, 44, 30, '#5a3a00');
-            hebrewText(ctx, 'x2', 64, 86, 42, '#5a3a00');
+            const g = ctx.createRadialGradient(50, 44, 6, 64, 64, 64);
+            g.addColorStop(0, '#fff0a8'); g.addColorStop(0.6, '#e8c252'); g.addColorStop(1, '#a8801c');
+            ctx.fillStyle = g; ctx.beginPath(); ctx.arc(64, 64, 62, 0, Math.PI * 2); ctx.fill();
+            ctx.strokeStyle = '#8a6a10'; ctx.lineWidth = 5; ctx.beginPath(); ctx.arc(64, 64, 53, 0, Math.PI * 2); ctx.stroke();
+            ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(64, 64, 47, 0, Math.PI * 2); ctx.stroke();
+            hebrewText(ctx, 'אמון', 64, 46, 28, '#5a3a00');
+            hebrewText(ctx, 'x2', 64, 84, 40, '#5a3a00');
           });
-          const coin = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.45, 0.1, 24), [lambert('#c9a030', { emissive: '#3a2a00' }), lambert('#ffffff', { map: tex, emissive: '#222200' }), lambert('#ffffff', { map: tex })]);
+          const edgeTex = canvasTexture(128, 8, (ctx) => {
+            ctx.fillStyle = '#c9a030'; ctx.fillRect(0, 0, 128, 8);
+            ctx.fillStyle = '#7a5a10'; for (let x = 0; x < 128; x += 3) ctx.fillRect(x, 0, 1.2, 8);
+          }, true);
+          edgeTex.repeat.set(4, 1);
+          tex.center.set(0.5, 0.5); tex.rotation = Math.PI / 2; // upright when the coin stands facing the player
+          const goldM = mat({ map: tex, rough: 0.25, metal: 0.9, emissive: '#3a2a00', emissiveIntensity: 0.5 });
+          const coin = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.45, 0.1, 32), [mat({ map: edgeTex, rough: 0.3, metal: 0.9 }), goldM, goldM]);
           coin.rotation.x = Math.PI / 2;
           item.add(coin);
           break;
         }
         case 'avera': {
-          const red = lambert('#d62828', { emissive: '#330000' }), silver = lambert('#e0e0e0');
-          const arc = new THREE.Mesh(new THREE.TorusGeometry(0.3, 0.1, 8, 16, Math.PI), red);
+          // horseshoe magnet: red painted steel with ground silver poles
+          const red = mat({ color: '#d62828', rough: 0.35, metal: 0.4, emissive: '#330000', emissiveIntensity: 0.5 });
+          const silver = mat({ color: '#e6e8ea', rough: 0.15, metal: 1 });
+          const arc = new THREE.Mesh(new THREE.TorusGeometry(0.28, 0.11, 12, 20, Math.PI), red);
           arc.rotation.z = Math.PI;
           arc.position.y = 0.1;
           item.add(arc);
-          for (const x of [-0.3, 0.3]) {
-            const leg = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.25, 0.2), red);
-            leg.position.set(x, 0.22, 0);
-            const tip = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.12, 0.2), silver);
-            tip.position.set(x, 0.4, 0);
+          for (const x of [-0.28, 0.28]) {
+            const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.11, 0.26, 14), red);
+            leg.position.set(x, 0.23, 0);
+            const tip = new THREE.Mesh(new THREE.CylinderGeometry(0.112, 0.112, 0.13, 14), silver);
+            tip.position.set(x, 0.42, 0);
             item.add(leg, tip);
           }
           item.position.y = -0.2;
           break;
         }
+      }
+      // merge the item's parts into a few meshes (fewer draw calls)
+      const merged = bake(item);
+      const keepPos = item.position.clone(), keepRot = item.rotation.clone();
+      item.clear();
+      item.position.set(0, 0, 0); item.rotation.set(0, 0, 0);
+      for (const c of [...merged.children]) item.add(c);
+      item.position.copy(keepPos);
+      item.rotation.copy(keepRot);
+      // your own model for this pickup (assets/models: pickup_<type>), fitted where the built-in one was
+      const model = Models.swap('pickup_' + type, item);
+      if (model !== item) {
+        item.clear();
+        item.position.set(0, 0, 0);
+        item.rotation.set(0, 0, 0);
+        item.add(model);
       }
       return g;
     });
@@ -491,6 +771,8 @@ export class MeshFactory {
     const coverM = mat({ map: cover, rough: 0.45, emissive: '#3a0a10', emissiveIntensity: 0.6 });
     const spine = mat({ color: '#e8c252', rough: 0.3, metal: 0.85, emissive: '#5a4510', emissiveIntensity: 0.5 });
     const geo = new THREE.BoxGeometry(0.46, 0.62, 0.14);
-    return { geo, mats: [pages, spine, pages, pages, coverM, coverM] as THREE.Material[] };
+    const own = Models.single('coin', new THREE.Box3(new THREE.Vector3(-0.23, -0.31, -0.07), new THREE.Vector3(0.23, 0.31, 0.07)));
+    if (own) return { geo: own.geo, mats: own.mat as THREE.Material | THREE.Material[] };
+    return { geo, mats: [pages, spine, pages, pages, coverM, coverM] as THREE.Material | THREE.Material[] };
   }
 }
