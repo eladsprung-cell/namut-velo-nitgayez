@@ -1,5 +1,5 @@
 {
-  "_doc": "Map themes. Colors are CSS hex. 'style' picks the decoration builder in code (yeshiva / efrat / bus / market / newyork / dungeon). Obstacles and power-ups are the same on every map. See docs/CONFIG.md light = sun color/intensity (casts the shadows), sky/ground ambient light, envIntensity = reflections on metal/glass, exposure = overall brightness. patternWeights: track pattern weights for this map, merged over game.json spawn.patternWeights (stairsPlatform = stairs up to a long platform, roofRoute = a long bus \"train\" reached by a ramp with a second roof beside it and a barrier route on the ground, slalom = the open lane moves from side to side). stairsShare: share of ramps that are stairs instead. landmarkEvery: a landmark beside the track every N decoration segments (24 m each), 0 = none. difficulty: harder maps (speedMultiplier = start and max speed, increaseMultiplier = how fast it speeds up, gapMultiplier = gaps between obstacle rows; < 1 = denser).",
+  "_doc": "Map themes. Colors are CSS hex. 'style' picks the decoration builder in code (yeshiva / efrat / bus / market / newyork / dungeon). Obstacles and power-ups are the same on every map. See docs/CONFIG.md light = sun color/intensity (casts the shadows), sky/ground ambient light, envIntensity = reflections on metal/glass, exposure = overall brightness. patternWeights: track pattern weights for this map, merged over game.json spawn.patternWeights (stairsPlatform = stairs up to a long platform, roofRoute = a long bus \"train\" reached by a ramp with a second roof beside it and a barrier route on the ground, slalom = the open lane moves from side to side). stairsShare: share of ramps that are stairs instead. landmarkEvery: a landmark beside the track every N decoration segments (24 m each), 0 = none. difficulty: harder maps (speedMultiplier = start and max speed, increaseMultiplier = how fast it speeds up, gapMultiplier = gaps between obstacle rows; < 1 = denser; powerupMultiplier = more power-ups on this map, > 1 = more often).",
   "maps": [
     {
       "id": "yeshiva",
@@ -465,7 +465,8 @@
       "difficulty": {
         "speedMultiplier": 1.15,
         "increaseMultiplier": 1.3,
-        "gapMultiplier": 0.8
+        "gapMultiplier": 0.8,
+        "powerupMultiplier": 1.8
       },
       "patternWeights": {
         "slalom": 3.5,

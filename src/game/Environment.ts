@@ -940,7 +940,9 @@ export class Environment {
         p.cyl(1.3, 1.3, 2.6, 12, tank, -2, h + 3.9, 2);
         p.add(new THREE.ConeGeometry(1.4, 1.1, 12), flat('#3a3a3a'), -2, h + 5.7, 2);
       }
-      this.protos['tower' + i] = p.bake(this.castDecor);
+      // skyscrapers never cast shadows: they are much taller than the sun's shadow box around the runner,
+      // so their shadows popped in and out over the road as they scrolled past (looked like flickering light)
+      this.protos['tower' + i] = p.bake(false);
     });
     // fire hydrant
     {
@@ -1000,8 +1002,8 @@ export class Environment {
     const tw = this.trackW;
     const gold = flat('#d4af37', 0.3, 0.85);
     const P = () => new Proto();
-    const both = (name: string, build: (p: Proto, s: number) => void) => {
-      for (const s of [-1, 1]) { const p = P(); build(p, s); this.protos[name + s] = p.bake(this.castDecor); }
+    const both = (name: string, build: (p: Proto, s: number) => void, cast = this.castDecor) => {
+      for (const s of [-1, 1]) { const p = P(); build(p, s); this.protos[name + s] = p.bake(cast); }
     };
     const st = this.map.style;
     if (st === 'yeshiva') {
@@ -1174,7 +1176,7 @@ export class Environment {
         for (const [sz, h] of tiers) { p.box(sz, h, sz, c, x, y + h / 2, 0); for (let k = 0; k < h; k += 3) p.box(sz + 0.05, 0.3, 0.6, w, x, y + k + 1.5, 0); y += h; }
         p.cyl(0.2, 0.6, 16, 8, flat('#c9c9c9', 0.3, 0.8), x, y + 8, 0);
         p.sph(0.4, glow('#ff3030', 3), x, y + 16.2, 0, 8, 6);
-      });
+      }, false);
       // Times Square: walls of glowing billboards
       both('lm_times', (p, s) => {
         const x = s * (sideOff + 1.4);
@@ -1188,7 +1190,7 @@ export class Environment {
           });
           p.plane(k % 2 ? 7 : 9, 4.5, glow('#ffffff', 1.4, t), x + s * 0.15, 5 + k * 5.2, (k % 2 ? 3.5 : -2.5), 0, -s * Math.PI / 2);
         });
-      });
+      }, false);
       // the Statue of Liberty far beside the road
       both('lm_liberty', (p, s) => {
         const x = s * (sideOff + 30);
@@ -1201,7 +1203,7 @@ export class Environment {
         p.cyl(0.3, 0.3, 6, 8, g, x - s * 1.4, 26, 0.6, 0.2, 0, s * 0.25);
         p.sph(0.5, glow('#ffcc33', 3), x - s * 2.1, 29.3, 1.2, 8, 6);
         p.box(1.0, 1.4, 0.3, g, x + s * 1.2, 21, -1.2);
-      });
+      }, false);
       // a subway entrance with green globes
       both('lm_subway', (p, s) => {
         const x = s * (tw / 2 + 2.0);

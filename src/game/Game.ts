@@ -24,6 +24,7 @@ export type GameState = 'menu' | 'running' | 'paused' | 'caught' | 'over';
 
 /** Per-run counters (used by missions and awards). */
 export interface RunStats {
+  policeGrabs?: number;
   jumps: number; rolls: number; laneChanges: number; stumbles: number;
   powerups: number; boardsUsed: number; coins: number; busRoofMeters: number;
   boxes: number; letters: number;
@@ -216,6 +217,8 @@ export class Game {
   private officerPool = new Map<string, { c: Character; shadow: THREE.Mesh; skin: string }[]>();
   private officersWanted = 0;
   private policeShowT = 0;
+  /** police harassment: the newest officer lunges at the runner while the police stay close */
+  private grab = { phase: 'idle' as 'idle' | 'warn' | 'lunge' | 'back', t: 0, next: 0, x: 0, warned: false };
 
   /** chase settings, made harder by each officer */
   private chase() {
@@ -241,7 +244,9 @@ export class Game {
     const skins = this.ownedSkins();
     this.officersWanted++;
     if (this.officersWanted === 1) this.startDog();
-    this.policeShowT = this.cfg.police.showOnJoinSeconds;
+    const hz = this.cfg.police.harass;
+    this.policeShowT = hz?.enabled ? Math.max(hz.staySeconds, this.cfg.police.showOnJoinSeconds) : this.cfg.police.showOnJoinSeconds;
+    this.grab = { phase: 'idle', t: 0, next: hz?.firstGrabAfter ?? 2, x: 0, warned: false };
     this.audio.play('police');
     this.events.onToast(`🚓 ${t('policeJoined')}${this.officersWanted > 1 ? ` (${this.officersWanted})` : ''}`);
     if (!skins.length) return;
@@ -272,6 +277,7 @@ export class Game {
     this.officers = [];
     this.officersWanted = 0;
     this.policeShowT = 0;
+    this.grab = { phase: 'idle', t: 0, next: 0, x: 0, warned: false };
     this.dogActive = false;
     if (this.dog) this.dog.root.visible = this.dogShadow.visible = false;
   }
@@ -372,6 +378,7 @@ export class Game {
     this.track.stairsShare = map.stairsShare ?? 0;
     this.mapDifficulty = map.difficulty ?? {};
     this.track.gapMultiplier = map.difficulty?.gapMultiplier ?? 1;
+    this.track.powerupMultiplier = map.difficulty?.powerupMultiplier ?? 1;
     this.scene.add(this.env.group);
     const l = map.light ?? { sun: '#ffffff', sunIntensity: 2, sky: '#fff8e8', ground: '#806a50', hemiIntensity: 1.2, envIntensity: 0.5, exposure: 1 };
     this.sun.color.set(l.sun);
@@ -1058,6 +1065,33 @@ export class Game {
     const due = this.tutorial ? 0 : Math.min(pol.max, (pol.firstAtStart ? 1 : 0) + Math.floor(this.policeClock / pol.joinEverySeconds));
     if (this.officersWanted < due) this.addOfficer();
     if (this.policeShowT > 0) this.policeShowT -= dt;
+    // harassment: while the police stay close, the newest officer keeps lunging at the runner's lane.
+    // A whistle warns; change lane or jump before he reaches you, or it counts as a stumble.
+    const hz = pol.harass, gb = this.grab;
+    if (hz?.enabled) {
+      if (gb.phase === 'idle') {
+        const can = this.policeShowT > 0 && this.officers.length > 0 && this.headstartLeft <= 0 && this.flight === 'none' && !this.pogo && !this.tutorial;
+        if (can && (gb.next -= dt) <= 0) {
+          gb.phase = 'warn'; gb.t = 0; gb.x = this.track.laneX(this.lane);
+          this.audio.play('whistle');
+          if (!gb.warned) { gb.warned = true; this.events.onToast(`🚨 ${t('policeGrab')}`); }
+        }
+      } else {
+        gb.t += dt;
+        if (gb.phase === 'warn' && gb.t >= hz.warnSeconds) { gb.phase = 'lunge'; gb.t = 0; }
+        else if (gb.phase === 'lunge' && gb.t >= hz.lungeSeconds) {
+          gb.phase = 'back'; gb.t = 0;
+          const floor = this.track.groundHeight(this.x, this.playerD);
+          if (Math.abs(this.x - gb.x) < hz.hitHalfWidth && this.y - floor < hz.hitMaxHeight && this.invuln <= 0 && this.flight === 'none' && !this.pogo) {
+            this.stats.policeGrabs = (this.stats.policeGrabs ?? 0) + 1;
+            this.stumble();
+            if (this.state !== 'running') return;
+          }
+        } else if (gb.phase === 'back' && gb.t >= hz.backSeconds) {
+          gb.phase = 'idle'; gb.next = hz.grabEveryMin + Math.random() * (hz.grabEveryMax - hz.grabEveryMin);
+        }
+      }
+    }
 
     // chaser (+ officers)
     const ch = this.chase();
@@ -1065,7 +1099,7 @@ export class Game {
     let target = c.chaser.farDistance;
     if (this.runTime < c.chaser.startStayTime && this.headstartLeft <= 0) target = c.chaser.startDistance;
     else if (this.stumbleTimer > 0) target = ch.stumbleDistance;
-    else if (this.policeShowT > 0 && this.headstartLeft <= 0) target = pol.showDistance; // show the new officer
+    else if (this.policeShowT > 0 && this.headstartLeft <= 0) target = hz?.enabled ? hz.distance : pol.showDistance; // the new officer stays close
     const cd = target - this.chaserDist;
     this.chaserDist += Math.sign(cd) * Math.min(Math.abs(cd), ch.moveSpeed * dt * (cd < 0 ? 3 : 1) * (this.headstartLeft > 0 ? 4 : 1));
 
@@ -1240,6 +1274,15 @@ export class Game {
         z = this.chaserDist + oz + Math.floor(i / form.length) * 1.2;
         x = Math.max(-lim, Math.min(lim, this.chaserX + ox));
         o.c.root.rotation.y = 0;
+        o.c.root.rotation.x = 0;
+        // the newest officer lunging at the runner (see the harassment in step())
+        const gb = this.grab, hz = this.cfg.police.harass;
+        if (hz && gb.phase !== 'idle' && i === this.officers.length - 1) {
+          const ease = (v: number) => 1 - Math.pow(1 - Math.min(1, v), 3);
+          if (gb.phase === 'warn') x += (gb.x - x) * ease(gb.t / hz.warnSeconds);
+          else if (gb.phase === 'lunge') { const k = ease(gb.t / hz.lungeSeconds); x = gb.x; z += (hz.reachDistance - z) * k; o.c.root.rotation.x = -0.45 * k; }
+          else { const k = ease(gb.t / hz.backSeconds); x = gb.x + (x - gb.x) * k; z = hz.reachDistance + (z - hz.reachDistance) * k; o.c.root.rotation.x = -0.45 * (1 - k); }
+        }
       }
       o.c.root.position.set(x, gy(x, z), z);
       o.shadow.position.set(x, gy(x, z) + 0.02, z);

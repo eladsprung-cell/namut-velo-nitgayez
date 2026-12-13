@@ -52,6 +52,7 @@ const zeroPose = (): Pose => ({ legLx: 0, legRx: 0, legLz: 0, legRz: 0, kneeL: 0
 const PIVOT_H = 0.85; // roll/stumble pivot height (center of the body)
 const NECK_H = 1.62; // the "summoned" pose hangs from here (the collar)
 const THIGH = 0.45, SHIN = 0.43;
+const rollBox = new THREE.Box3(), rollTmp = new THREE.Vector3();
 
 export interface ModeLook { tiltDegrees: number; swingDegrees: number; swingSpeed: number; blendSeconds: number }
 
@@ -197,11 +198,14 @@ export class Character {
     this.pivot.scale.set(1, 1, 1);
     this.pivot.position.set(0, PIVOT_H, 0);
     const riding = this.riding && !this.summoned && this.anim !== 'caught';
-    if (this.anim === 'roll' && !riding && !hasClip('roll') && !this.dog) {
+    const procRoll = this.anim === 'roll' && !riding && !hasClip('roll') && !this.dog;
+    if (procRoll) {
       const k = Math.min(1, this.animTime / this.rollDuration);
+      // tuck-and-roll at full size (the body used to shrink to 60% here, which looked like the character got smaller);
+      // the tucked pose keeps him compact, a model without a tuck pose is only squashed a little in height
       this.pivot.rotation.x = -k * Math.PI * 2;
-      this.pivot.scale.setScalar(0.6);
-      this.pivot.position.y = PIVOT_H * 0.55;
+      if (this.mixer) this.pivot.scale.set(1, 0.78, 1);
+      this.pivot.position.y = PIVOT_H * 0.72;
     }
     if (this.anim === 'stumble' && !hasClip('stumble')) this.pivot.rotation.z = Math.sin(this.animTime * 25) * 0.25 * Math.max(0, 1 - this.animTime * 2);
     if (this.anim === 'caught' && !hasClip('caught') && this.mixer) this.pivot.rotation.x = Math.min(1, this.animTime * 3) * 0.6;
@@ -221,6 +225,13 @@ export class Character {
     else if (this.sumW > 0.001) this.hang(this.sumW * 0.35); // a real clip: just a little swing on top
     if (this.parts) this.animatePlaceholder(dt);
     if (this.dog) this.animateDog();
+    // keep the rolling ball resting on the ground: the lowest point of the body touches the floor (no sinking in)
+    if (procRoll) {
+      this.root.updateMatrixWorld(true);
+      rollBox.setFromObject(this.pivot);
+      this.root.getWorldPosition(rollTmp);
+      this.pivot.position.y += rollTmp.y - rollBox.min.y;
+    }
   }
 
   /** Rotate the body around the neck point (as if held by the collar). */
@@ -260,8 +271,10 @@ export class Character {
         p.armLx = -2.6; p.armRx = -2.6; p.armLz = -0.2; p.armRz = 0.2; p.bodyRx = 0.1;
         break;
       case 'roll':
+        // a tight ball: chest curled onto the knees, arms hugging the shins
         p.legLx = p.legRx = 1.6; p.kneeL = p.kneeR = -2.2;
-        p.armLx = p.armRx = 1.2;
+        p.armLx = p.armRx = 1.2; p.armLz = 0.25; p.armRz = -0.25;
+        p.bodyRx = 1.0;
         break;
       case 'stumble':
         p.legLx = Math.sin(t * 14) * 0.5; p.legRx = -p.legLx; p.kneeL = p.kneeR = -0.3;

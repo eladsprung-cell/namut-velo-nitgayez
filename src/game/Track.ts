@@ -57,6 +57,8 @@ export class Track {
   stairsShare = 0;
   /** harder maps: shorter gaps between rows */
   gapMultiplier = 1;
+  /** per-map power-up chance multiplier (maps.json difficulty.powerupMultiplier) */
+  powerupMultiplier = 1;
   /** rabbi names for the shtenders */
   names: { next(): string } | null = null;
   private cursor = 0;
@@ -391,7 +393,7 @@ export class Track {
     } else if (this.weekLetter && pd >= this.weekLetterAt) {
       this.addPickup('wletter', this.pick(lanes), pd, 1.0, this.weekLetter);
       this.weekLetterAt = Infinity;
-    } else if (pd - this.lastPickupD > pu.minMetersBetween && Math.random() < pu.spawnOddsPerRow * this.odds.powerup) {
+    } else if (pd - this.lastPickupD > pu.minMetersBetween / Math.max(0.5, this.powerupMultiplier) && Math.random() < pu.spawnOddsPerRow * this.odds.powerup * this.powerupMultiplier) {
       const kind = this.weighted(pu.weights);
       if (kind) { this.addPickup(kind, this.pick(lanes), pd); this.lastPickupD = pd; }
     } else if (pd - this.lastBoxD > bx.minMetersBetween && Math.random() < bx.oddsPerRow * this.odds.box) {

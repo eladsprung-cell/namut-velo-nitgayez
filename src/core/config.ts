@@ -88,6 +88,12 @@ export interface GameConfig {
     formation: [number, number][];
     /** hidden debug option (Settings → tap the version 7 times): the police timer runs this many times faster */
     debugSpeedup: number;
+    /** a new officer stays close behind for staySeconds and keeps lunging at the runner (dodge: change lane or jump) */
+    harass?: {
+      enabled: boolean; staySeconds: number; distance: number;
+      grabEveryMin: number; grabEveryMax: number; firstGrabAfter: number;
+      warnSeconds: number; lungeSeconds: number; backSeconds: number; reachDistance: number; hitHalfWidth: number; hitMaxHeight: number;
+    };
     /** the "caught" scene: where everyone stands, relative to the runner [sideways, behind(+)/in front(-)] */
     caughtScene: { chaser: [number, number]; officers: [number, number][]; dog: [number, number]; cameraBack: number; cameraUp: number };
   };
@@ -175,7 +181,7 @@ export interface MapDef {
   id: string;
   style: 'yeshiva' | 'efrat' | 'bus' | 'market' | 'newyork' | 'dungeon';
   /** harder maps: speed x speedMultiplier, speed-up per second x increaseMultiplier, gaps between rows x gapMultiplier */
-  difficulty?: { speedMultiplier?: number; increaseMultiplier?: number; gapMultiplier?: number };
+  difficulty?: { speedMultiplier?: number; increaseMultiplier?: number; gapMultiplier?: number; powerupMultiplier?: number };
   /** market / newyork / dungeon colors */
   awnings?: string[]; buildingColors?: string[]; torch?: string;
   name: LocalizedName;
