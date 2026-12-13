@@ -270,7 +270,8 @@ export class Track {
         for (const g of others) {
           if (g === roofLane) continue;
           // the ground route: barriers to jump / roll under along the whole convoy
-          const step = o.busLength + o.busGap;
+          // at least minBarrierSpacingSeconds apart (they used to come every ~12 m, too close at high speed)
+          const step = Math.max(o.busLength + o.busGap, speed * (o.minBarrierSpacingSeconds ?? 0.95));
           let k2 = 0;
           for (let d = start + o.rampLength + 4; d < start + maxLen - 4; d += step, k2++) {
             const kind = (k2 + Math.floor(Math.random() * 2)) % 2 ? 'high' : 'low';
@@ -285,7 +286,7 @@ export class Track {
       case 'slalom': {
         // the open lane moves from side to side: change lanes every few meters
         const count = 3 + Math.floor(Math.random() * 2);
-        const step = Math.max(9, Math.min(16, speed * 0.6));
+        const step = Math.max(14, speed * (o.minBarrierSpacingSeconds ?? 0.95));
         let open = this.pick(lanes);
         for (let k = 0; k < count; k++) {
           const d = start + k * step;

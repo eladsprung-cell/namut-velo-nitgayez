@@ -1,6 +1,7 @@
 import '@fontsource-variable/rubik';
 import { Wheel } from './core/Wheel';
 import { WheelUI } from './ui/WheelUI';
+import { MusicUI } from './ui/MusicUI';
 import { App as CapApp } from '@capacitor/app';
 import { APP_NAME, L, loadConfigs, setLang, t } from './core/config';
 import { pickLanguage } from './ui/LanguagePicker';
@@ -275,6 +276,18 @@ async function boot() {
     game.policeSpeedup = save.data.flags.debugPoliceFast ? cfg.game.police.debugSpeedup : 1;
   }
   const account = new AccountUI(ui, cloud, cloudCfg, audio, () => updUI.openSettings());
+  // the music player (menu → 🎵 and the pause screen)
+  const musicUI = new MusicUI(ui, audio, save);
+  if (musicUI.available) {
+    const icons = document.querySelector('#menu .menu-icons')!;
+    const mb = ui.el(`<button class="btn small gray icon-btn" id="m-music" aria-label="${t('mu_title')}">🎵</button>`);
+    icons.insertBefore(mb, icons.firstChild);
+    mb.addEventListener('click', () => musicUI.open());
+    const pp = document.querySelector('#pause .panel')!;
+    const pb = ui.el(`<button class="btn gray" id="p-music">🎵 ${t('mu_title')}</button>`);
+    pp.insertBefore(pb, pp.querySelector('#p-quit'));
+    pb.addEventListener('click', () => musicUI.open());
+  }
   // friends & groups (menu → 👥)
   const friends = new Friends(cfg.leaderboard.friends, cloud, save, cal, lb);
   const friendsUI = new FriendsUI(ui, friends, audio, () => account.open('friends'), () => updates.status.latest?.apkUrl ?? '');
@@ -331,6 +344,7 @@ async function boot() {
   CapApp.addListener('backButton', () => {
     const screen = ui.current;
     if (screen === 'shabbat') CapApp.exitApp();
+    else if (musicUI.back()) { /* handled */ }
     else if (wheelUI?.back()) { /* handled */ }
     else if (meta.back()) { /* handled */ }
     else if (friendsUI.back()) { /* handled */ }

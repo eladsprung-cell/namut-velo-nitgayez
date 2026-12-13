@@ -452,3 +452,25 @@ h1, h2, .bo-amount, .score { font-weight: 800; letter-spacing: .2px; }
 @keyframes wnPuff { 0% { opacity: 0; transform: translate(30px, 10px) scale(.4); } 30% { opacity: 1; } 100% { opacity: 0; transform: translate(130px, -30px) scale(1.6); } }
 @keyframes wnText { from { transform: scale(.2); opacity: 0; } to { transform: scale(1); opacity: 1; } }
 .box-open .bo-amount { white-space: pre-line; text-align: center; max-width: calc(100vw - 32px); }
+
+/* ---- music player (menu → 🎵) */
+.music-modal { z-index: 45; pointer-events: auto; }
+.mu-panel { width: min(92vw, 380px); max-height: 88vh; display: flex; flex-direction: column; gap: 8px; }
+.mu-panel h2 { margin: 0; text-align: center; }
+.mu-now { background: rgba(255,255,255,.08); border-radius: 12px; padding: 10px; text-align: center; }
+.mu-title { font-weight: 800; font-size: 17px; min-height: 22px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mu-seek { width: 100%; accent-color: #f2b632; direction: ltr; }
+.mu-times { display: flex; justify-content: space-between; font-size: 12px; opacity: .8; direction: ltr; margin-top: -4px; }
+.mu-ctrl { display: flex; justify-content: center; align-items: center; gap: 6px; direction: ltr; }
+.mu-ctrl .btn.small { min-width: 44px; height: 44px; padding: 0 6px; font-size: 18px; }
+.mu-ctrl .btn.small span { font-size: 10px; margin-left: 1px; }
+.mu-play { width: 60px; height: 60px; border-radius: 50%; font-size: 26px; padding: 0; }
+.mu-modes { display: flex; gap: 6px; justify-content: center; flex-wrap: wrap; }
+.mu-modes .btn { font-size: 13px; }
+.mu-modes .btn.on { background: #2f8a4f; color: #fff; }
+.mu-list { overflow-y: auto; max-height: 34vh; display: flex; flex-direction: column; gap: 4px; padding: 2px; }
+.mu-song { display: flex; align-items: center; gap: 8px; width: 100%; background: rgba(255,255,255,.06); border: 0; border-radius: 10px; padding: 9px 10px; color: inherit; font: inherit; text-align: start; cursor: pointer; }
+.mu-song .mu-n { opacity: .6; width: 20px; font-size: 12px; }
+.mu-song .mu-st { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mu-song .mu-len { opacity: .6; font-size: 12px; direction: ltr; }
+.mu-song.cur { background: #f2b632; color: #1d1d1d; font-weight: 800; }

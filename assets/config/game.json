@@ -37,6 +37,7 @@
     "busGap": 0.8,
     "busConvoyMax": 4,
     "platformUnit": 10,
+    "minBarrierSpacingSeconds": 0.95,
     "rampLength": 7,
     "lowBarrierHeight": 1.0,
     "lowBarrierDepth": 0.4,
@@ -67,9 +68,9 @@
   "spawn": {
     "aheadDistance": 140,
     "despawnBehind": 25,
-    "firstObstacleDistance": 35,
-    "rowGapMinSeconds": 0.7,
-    "rowGapMaxSeconds": 1.15,
+    "firstObstacleDistance": 45,
+    "rowGapMinSeconds": 1.0,
+    "rowGapMaxSeconds": 1.6,
     "patternWeights": {
       "lowBarriers": 3,
       "highBarriers": 3,

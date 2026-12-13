@@ -6,6 +6,45 @@ import { Q } from './Quality';
 import { Models } from './Models';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 
+/** the blue fleece mattress of the boarding-school beds */
+function dormMattressTex() {
+  const t = canvasTexture(128, 128, (ctx) => {
+    ctx.fillStyle = '#41708c'; ctx.fillRect(0, 0, 128, 128);
+    for (let i = 0; i < 900; i++) { ctx.fillStyle = Math.random() < 0.5 ? 'rgba(255,255,255,0.05)' : 'rgba(0,0,0,0.07)'; ctx.fillRect(Math.random() * 128, Math.random() * 128, 2, 2); }
+    ctx.strokeStyle = 'rgba(0,0,0,0.08)'; ctx.lineWidth = 2;
+    for (let i = 0; i < 6; i++) { ctx.beginPath(); ctx.moveTo(0, 10 + i * 22); ctx.bezierCurveTo(40, 4 + i * 22, 80, 18 + i * 22, 128, 8 + i * 22); ctx.stroke(); }
+  }, true);
+  return t;
+}
+
+/** the plaid duvet: cream and lilac blocks, navy lines, a Greek-key border and little navy flowers */
+function dormDuvetTex() {
+  return canvasTexture(256, 256, (ctx) => {
+    ctx.fillStyle = '#efe6c4'; ctx.fillRect(0, 0, 256, 256);
+    ctx.fillStyle = '#a7aadb';
+    for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) if ((i + j) % 2) ctx.fillRect(i * 64 + 6, j * 64 + 6, 52, 52);
+    ctx.strokeStyle = '#25308c';
+    for (const [w, off] of [[4, 0], [2, 8], [2, 56]] as const) {
+      ctx.lineWidth = w;
+      for (let k = 0; k <= 4; k++) {
+        ctx.beginPath(); ctx.moveTo(k * 64 + off, 0); ctx.lineTo(k * 64 + off, 256); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(0, k * 64 + off); ctx.lineTo(256, k * 64 + off); ctx.stroke();
+      }
+    }
+    // the Greek-key border band
+    ctx.fillStyle = '#a7aadb'; ctx.fillRect(0, 212, 256, 30);
+    ctx.strokeStyle = '#25308c'; ctx.lineWidth = 2.5;
+    for (let x = 4; x < 256; x += 22) {
+      ctx.beginPath(); ctx.moveTo(x, 236); ctx.lineTo(x, 218); ctx.lineTo(x + 16, 218); ctx.lineTo(x + 16, 232); ctx.lineTo(x + 6, 232); ctx.lineTo(x + 6, 224); ctx.lineTo(x + 11, 224); ctx.stroke();
+    }
+    // little flowers
+    ctx.strokeStyle = '#25308c'; ctx.lineWidth = 1.5;
+    for (const [fx, fy] of [[96, 32], [160, 96], [32, 160], [224, 160], [96, 168], [200, 40]]) {
+      for (let a = 0; a < 5; a++) { ctx.beginPath(); ctx.arc(fx + Math.cos(a * 1.257) * 5, fy + Math.sin(a * 1.257) * 5, 3.2, 0, Math.PI * 2); ctx.stroke(); }
+    }
+  }, true);
+}
+
 export function canvasTexture(w: number, h: number, draw: (ctx: CanvasRenderingContext2D) => void, repeat = false) {
   const c = document.createElement('canvas');
   c.width = w; c.height = h;
@@ -592,26 +631,45 @@ export class MeshFactory {
       const t = canvasTexture(128, 64, (ctx) => { ctx.fillStyle = '#111'; ctx.fillRect(0, 0, 128, 64); ctx.fillStyle = variant % 2 ? '#1f4fb8' : '#c42020'; ctx.beginPath(); ctx.arc(64, 32, 26, 0, Math.PI * 2); ctx.fill(); ctx.fillStyle = '#fff'; ctx.font = 'bold 36px Arial'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(variant % 2 ? 'A' : '1', 64, 34); });
       box(0.9, 0.45, 0.04, glow('#ffffff', 1, t), 0, H - 0.4, -0.06);
     } else if (style === 'dorm') {
-      // a long row of bunk beds: metal frames, mattresses and blankets on top
-      const frame = flat('#5c6b7a', 0.45, 0.6);
-      const blankets = ['#2f6db8', '#b8382f', '#3f8a4f', '#c27a1f'];
-      box(W, H - 0.4, U, flat('#3b4450', 0.7, 0.3), 0, (H - 0.4) / 2, -U / 2);
-      const beds = Math.max(2, Math.round(U / 2.1));
+      // a row of triple bunk beds like the real boarding-school beds: thin grey metal tubes, an orange-brown
+      // wooden board under a blue mattress, a white pillow and a crumpled plaid duvet (cream / lilac,
+      // navy lines, a Greek-key border, little flowers). The beds lie across the lane, side by side.
+      const tube = flat('#8f969c', 0.35, 0.8);
+      const board = mat({ map: woodTex('#b5683a', 2, 'bedboard'), rough: 0.6 });
+      const matt = mat({ map: dormMattressTex(), rough: 0.95 });
+      const pillow = flat('#f1efe8', 0.9);
+      const duvet = mat({ map: dormDuvetTex(), rough: 0.9 });
+      const depth = 0.95, beds = Math.max(2, Math.round(U / depth)), dz = U / beds;
+      const levels = [0.55, 1.88, H - 0.16];
+      const r = (k: number) => ((Math.sin(k * 12.9898 + variant * 78.233) * 43758.5453) % 1 + 1) % 1;
       for (let k = 0; k < beds; k++) {
-        const z = -(k + 0.5) * (U / beds);
-        for (const y of [0.55, 1.75]) {
-          box(W + 0.04, 0.3, U / beds - 0.12, flat('#e8e4da', 0.9), 0, y, z);
-          box(W + 0.06, 0.12, U / beds - 0.3, flat(blankets[(k + variant + (y > 1 ? 1 : 0)) % 4], 0.9), 0, y + 0.2, z);
+        const z = -(k + 0.5) * dz;
+        const flip = (k + variant) % 2 ? 1 : -1; // pillow end
+        levels.forEach((y, li) => {
+          box(W, 0.14, dz - 0.08, board, 0, y - 0.1, z); // the wooden board
+          box(W - 0.06, 0.16, dz - 0.14, matt, 0, y + 0.06, z); // the mattress
+          for (const e of [-1, 1]) box(W + 0.04, 0.045, 0.045, tube, 0, y - 0.02, z + e * (dz / 2 - 0.05)); // side tubes
+          // pillow at one end
+          const pw = new THREE.Mesh(new THREE.SphereGeometry(0.3, 10, 7), pillow);
+          pw.scale.set(0.75, 0.32, 1.05); pw.position.set(flip * (W / 2 - 0.32), y + 0.2, z); p.add(pw);
+          // the duvet: a crumpled heap at the other end (low on the top bunk, it is the running surface)
+          const heap = li === 2 ? 0.07 : 0.16;
+          for (let c = 0; c < 3; c++) {
+            const lump = new THREE.Mesh(new THREE.SphereGeometry(0.34, 10, 7), duvet);
+            lump.scale.set(1.1 + r(k * 7 + c + li) * 0.5, heap / 0.34 * (0.7 + r(k + c * 3 + li) * 0.5), 0.9 + r(k * 3 + c) * 0.3);
+            lump.rotation.y = r(k * 5 + c + li * 2) * 3;
+            lump.position.set(-flip * (0.1 + c * 0.32), y + 0.14, z + (r(k + c + li * 4) - 0.5) * 0.3);
+            p.add(lump);
+          }
+          // on the lower bunks the duvet hangs over the front edge sometimes
+          if (li < 2 && r(k * 11 + li) < 0.45) box(0.7, 0.5, 0.05, duvet, -flip * 0.4, y - 0.12, z + dz / 2 - 0.04);
+        });
+        // corner posts (grey metal tubes) and a ladder rung on the side
+        for (const sx of [-1, 1]) for (const e of [-1, 1]) {
+          const post = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, H + 0.05, 6), tube);
+          post.position.set(sx * (W / 2 + 0.01), (H + 0.05) / 2, z + e * (dz / 2 - 0.05)); p.add(post);
         }
-        for (const sx of [-1, 1]) box(0.08, H, 0.08, frame, sx * (W / 2 + 0.02), H / 2, z + U / beds / 2 - 0.08);
       }
-      box(W + 0.04, 0.32, U, flat('#e8e4da', 0.9), 0, H - 0.2, -U / 2);
-      for (let k = 0; k < beds; k++) {
-        const z = -(k + 0.5) * (U / beds);
-        box(W - 0.3, 0.14, U / beds - 0.4, flat(blankets[(k + variant + 2) % 4], 0.9), 0, H + 0.02, z);
-        box(0.7, 0.14, 0.4, flat('#ffffff', 0.9), 0, H + 0.06, z + U / beds / 2 - 0.45);
-      }
-      for (const sx of [-1, 1]) box(0.06, 0.06, U, frame, sx * (W / 2 + 0.03), 1.15, -U / 2);
     } else if (style === 'dungeon') {
       // a big stone block with iron bands and studs
       const stone = mat({ map: stoneTex('#5c544a', 5, 'dblock'), rough: 1 });

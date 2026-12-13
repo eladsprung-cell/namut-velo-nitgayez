@@ -18,6 +18,8 @@ export interface GameConfig {
     busLength: number; busWidth: number; busHeight: number; busGap: number; busConvoyMax: number;
     /** length (m) of one platform unit (bima / stone terrace / container) */
     platformUnit?: number;
+    /** barriers inside one pattern (slalom, the ground route under a bus train) are at least this many seconds apart */
+    minBarrierSpacingSeconds?: number;
     rampLength: number; lowBarrierHeight: number; lowBarrierDepth: number;
     highBarrierGap: number; highBarrierTop: number; highBarrierDepth: number;
     movingBusSpeed: number; movingBusAfterMeters: number; busLines: string[]; busDestination: string;

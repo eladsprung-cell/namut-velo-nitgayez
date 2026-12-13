@@ -14,6 +14,9 @@ interface Track { file: string; title: string; seconds: number }
 const CACHE = 'nvln-music-v1';
 const LIST_KEY = 'nvln_music_list';
 const LRU_KEY = 'nvln_music_lru';
+const PREFS_KEY = 'nvln_music_prefs';
+
+export interface MusicState { index: number; title: string; time: number; duration: number; playing: boolean; loading: boolean }
 
 export class Music {
   private el = new Audio();
@@ -25,9 +28,20 @@ export class Music {
   private blobUrl = '';
   private started = false;
   volume = 0.5;
+  /** the song playing now (index in the list), the songs played before it (for "previous"), a song picked by the player */
+  private cur = -1;
+  private history: number[] = [];
+  private queued = -1;
+  /** random order (true) or the list order; play the same song again and again */
+  shuffleOn = true;
+  repeatOne = false;
+  /** called when the song changes / starts / pauses (the music player screen listens) */
+  onChange: (() => void) | null = null;
 
   constructor(private cfg: PlaylistConfig) {
     this.el.preload = 'auto';
+    try { const pr = JSON.parse(localStorage.getItem(PREFS_KEY) || '{}'); this.shuffleOn = pr.shuffle ?? true; this.repeatOne = pr.repeatOne ?? false; } catch { /* ignore */ }
+    for (const ev of ['play', 'pause', 'loadedmetadata']) this.el.addEventListener(ev, () => this.onChange?.());
     this.el.addEventListener('ended', () => this.next());
     this.el.addEventListener('error', () => { if (this.wanted) setTimeout(() => this.next(), 1500); });
     // autoplay needs a tap first: retry on the first touch
@@ -58,11 +72,52 @@ export class Music {
   }
 
   private async start() {
-    this.tracks = await this.loadList();
+    await this.ensureList();
     if (!this.tracks.length) { this.started = false; return; }
-    this.shuffle();
     if (this.wanted) this.next();
   }
+
+  // ---------------------------------------------------------------- the music player (settings → 🎵)
+  /** Load the song list (if not loaded yet). */
+  async ensureList() {
+    if (!this.tracks.length) { this.tracks = await this.loadList(); if (this.tracks.length) this.shuffle(); this.onChange?.(); }
+    return this.tracks.map((t) => ({ title: t.title || t.file, seconds: t.seconds }));
+  }
+
+  state(): MusicState {
+    const t = this.tracks[this.cur];
+    return { index: this.cur, title: t ? t.title || t.file : '', time: this.el.currentTime || 0, duration: isFinite(this.el.duration) ? this.el.duration : t?.seconds ?? 0, playing: !this.el.paused && !!this.el.src, loading: this.loading };
+  }
+
+  /** Play a song from the list now. */
+  playIndex(i: number) {
+    if (i < 0 || i >= this.tracks.length) return;
+    this.wanted = true; this.started = true;
+    this.queued = i;
+    this.next();
+  }
+
+  /** Skip to the next song. */
+  skip() { this.wanted = true; this.started = true; const r = this.repeatOne; this.repeatOne = false; this.next().finally(() => { this.repeatOne = r; }); }
+
+  /** Back to the start of the song, or (in the first 3 seconds) the song before it. */
+  prev() {
+    this.wanted = true; this.started = true;
+    if (this.el.currentTime > 3 || !this.history.length) { this.seek(0); this.resume(); return; }
+    this.next(this.history.pop()!);
+  }
+
+  /** Jump to a second in the song. */
+  seek(seconds: number) {
+    if (!this.el.src) return;
+    const d = isFinite(this.el.duration) ? this.el.duration : Infinity;
+    this.el.currentTime = Math.max(0, Math.min(d - 0.25, seconds));
+    this.onChange?.();
+  }
+
+  setShuffle(on: boolean) { this.shuffleOn = on; this.shuffle(); this.savePrefs(); this.onChange?.(); }
+  setRepeatOne(on: boolean) { this.repeatOne = on; this.savePrefs(); this.onChange?.(); }
+  private savePrefs() { try { localStorage.setItem(PREFS_KEY, JSON.stringify({ shuffle: this.shuffleOn, repeatOne: this.repeatOne })); } catch { /* ignore */ } }
 
   private async loadList(): Promise<Track[]> {
     try {
@@ -77,8 +132,15 @@ export class Music {
   }
 
   private shuffle() {
-    const last = this.order[this.pos];
+    const last = this.cur;
     this.order = this.tracks.map((_, i) => i);
+    if (!this.shuffleOn) {
+      // the list order, continuing after the song playing now
+      const n = this.order.length, from = last >= 0 ? (last + 1) % n : 0;
+      this.order = this.order.map((_, k) => (from + k) % n);
+      this.pos = -1;
+      return;
+    }
     for (let i = this.order.length - 1; i > 0; i--) {
       const j = Math.floor(Math.random() * (i + 1));
       [this.order[i], this.order[j]] = [this.order[j], this.order[i]];
@@ -88,17 +150,28 @@ export class Music {
     this.pos = -1;
   }
 
-  private async next() {
+  private pickNext(): number {
+    if (this.queued >= 0) { const q = this.queued; this.queued = -1; return q; }
+    if (this.repeatOne && this.cur >= 0) return this.cur;
+    this.pos++;
+    if (this.pos >= this.order.length) { this.shuffle(); this.pos = 0; }
+    return this.order[this.pos];
+  }
+
+  /** Load and play the next song (or song `back` from the history, for "previous"). */
+  private async next(back = -1) {
     if (!this.tracks.length || this.loading) return;
     this.loading = true;
+    this.onChange?.();
     try {
       // prefer a song that is already downloaded when offline
       for (let tries = 0; tries < this.tracks.length; tries++) {
-        this.pos++;
-        if (this.pos >= this.order.length) { this.shuffle(); this.pos = 0; }
-        const t = this.tracks[this.order[this.pos]];
+        const idx = back >= 0 && tries === 0 ? back : this.pickNext();
+        const t = this.tracks[idx];
         const blob = await this.get(t.file);
         if (!blob) continue;
+        if (back < 0 && this.cur >= 0 && this.cur !== idx) { this.history.push(this.cur); if (this.history.length > 50) this.history.shift(); }
+        this.cur = idx;
         if (this.blobUrl) URL.revokeObjectURL(this.blobUrl);
         this.blobUrl = URL.createObjectURL(blob);
         this.el.src = this.blobUrl;
@@ -111,6 +184,9 @@ export class Music {
       }
     } finally {
       this.loading = false;
+      this.onChange?.();
+      // a song picked while another one was loading
+      if (this.queued >= 0) setTimeout(() => this.next(), 0);
     }
   }
 

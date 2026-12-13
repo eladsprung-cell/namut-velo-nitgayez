@@ -406,5 +406,14 @@
   "wh_newPolice": "New police skin! Waiting in the shop",
   "wh_ownAllRunners": "You already own every character, so you got",
   "wh_ownAllPolice": "You already own every officer, so you got",
-  "wh_nothingLines": "Nothing! Not even one coin…|The rabbi says: try again 😅|So close! (not really)|The wheel took a coffee break ☕|Zero. Nada. Gornisht.|That was close… to nothing"
+  "wh_nothingLines": "Nothing! Not even one coin…|The rabbi says: try again 😅|So close! (not really)|The wheel took a coffee break ☕|Zero. Nada. Gornisht.|That was close… to nothing",
+  "mu_title": "Music",
+  "mu_prev": "Previous song",
+  "mu_next": "Skip to the next song",
+  "mu_shuffle": "Shuffle",
+  "mu_inOrder": "In order",
+  "mu_repeat": "Repeat song",
+  "mu_noSongs": "No songs yet (needs internet the first time)",
+  "mu_loading": "Loading a song...",
+  "mu_nothing": "Nothing playing"
 }

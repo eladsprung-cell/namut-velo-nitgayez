@@ -42,6 +42,9 @@ export class AudioManager {
     c.play().catch(() => {});
   }
 
+  /** the downloaded playlist (null when not configured) - the music player screen uses it */
+  get player() { return this.playlist; }
+
   playMusic(name: string) {
     if (this.playlist) {
       // one continuous playlist for the menu and the runs
