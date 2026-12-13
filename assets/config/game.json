@@ -35,6 +35,7 @@
     "busHeight": 3.2,
     "busGap": 0.8,
     "busConvoyMax": 3,
+    "platformUnit": 10,
     "rampLength": 7,
     "lowBarrierHeight": 1.0,
     "lowBarrierDepth": 0.4,
@@ -64,7 +65,10 @@
       "mixedBarriers": 2,
       "buses": 4,
       "busesWithRamp": 3,
-      "movingBus": 2
+      "movingBus": 2,
+      "stairsPlatform": 2,
+      "roofRoute": 2,
+      "slalom": 2
     }
   },
   "coins": {

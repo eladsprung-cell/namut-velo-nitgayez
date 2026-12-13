@@ -364,6 +364,9 @@ export class Game {
   setMap(map: MapDef, goToMenu = true) {
     this.env?.dispose();
     this.env = new Environment(this.cfg, map, this.scene);
+    this.meshes.style = map.style;
+    this.track.mapWeights = map.patternWeights ?? {};
+    this.track.stairsShare = map.stairsShare ?? 0;
     this.scene.add(this.env.group);
     const l = map.light ?? { sun: '#ffffff', sunIntensity: 2, sky: '#fff8e8', ground: '#806a50', hemiIntensity: 1.2, envIntensity: 0.5, exposure: 1 };
     this.sun.color.set(l.sun);
@@ -957,7 +960,7 @@ export class Game {
     this.syncAnim();
     if (this.grounded && this.y > 2) this.stats.busRoofMeters += moved;
     for (const o of this.track.obstacles) {
-      if (o.kind !== 'bus' || o.passed || o.d1 > this.playerD) continue;
+      if (o.kind !== 'bus' || o.variant || o.passed || o.d1 > this.playerD) continue;
       o.passed = true;
       if (this.y >= o.y1 - 0.6) this.stats.busesOver++;
     }

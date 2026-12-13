@@ -16,6 +16,8 @@ export interface GameConfig {
   };
   obstacles: {
     busLength: number; busWidth: number; busHeight: number; busGap: number; busConvoyMax: number;
+    /** length (m) of one platform unit (bima / stone terrace / container) */
+    platformUnit?: number;
     rampLength: number; lowBarrierHeight: number; lowBarrierDepth: number;
     highBarrierGap: number; highBarrierTop: number; highBarrierDepth: number;
     movingBusSpeed: number; movingBusAfterMeters: number; busLines: string[]; busDestination: string;
@@ -181,6 +183,12 @@ export interface MapDef {
   // outdoor
   laneLine?: string; sidewalk?: string; ground?: string; houseColors?: string[]; roof?: string;
   tree?: string; trunk?: string; hill?: string; rail?: string; jerusalemAfterMeters?: number;
+  /** track pattern weights for this map, merged over game.json → spawn.patternWeights */
+  patternWeights?: Record<string, number>;
+  /** share of ramps that are stairs instead (0..1) */
+  stairsShare?: number;
+  /** a landmark beside the track every N decoration segments (24 m each); 0 = none */
+  landmarkEvery?: number;
   /** how tunnels look on this map and how dark it gets inside */
   tunnel?: TunnelTheme;
   /** lighting for this map */

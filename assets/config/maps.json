@@ -1,5 +1,5 @@
 {
-  "_doc": "Map themes. Colors are CSS hex. 'style' picks the decoration builder in code (yeshiva / efrat / bus). Obstacles and power-ups are the same on every map. See docs/CONFIG.md light = sun color/intensity (casts the shadows), sky/ground ambient light, envIntensity = reflections on metal/glass, exposure = overall brightness.",
+  "_doc": "Map themes. Colors are CSS hex. 'style' picks the decoration builder in code (yeshiva / efrat / bus). Obstacles and power-ups are the same on every map. See docs/CONFIG.md light = sun color/intensity (casts the shadows), sky/ground ambient light, envIntensity = reflections on metal/glass, exposure = overall brightness. patternWeights: track pattern weights for this map, merged over game.json spawn.patternWeights (stairsPlatform = stairs up to a long platform, roofRoute = a long bus \"train\" reached by a ramp with a second roof beside it and a barrier route on the ground, slalom = the open lane moves from side to side). stairsShare: share of ramps that are stairs instead. landmarkEvery: a landmark beside the track every N decoration segments (24 m each), 0 = none.",
   "maps": [
     {
       "id": "yeshiva",
@@ -62,7 +62,15 @@
           "fogMix": 0.6
         }
       },
-      "hallHeight": 13
+      "hallHeight": 13,
+      "patternWeights": {
+        "stairsPlatform": 3,
+        "roofRoute": 1.5,
+        "slalom": 2,
+        "movingBus": 1
+      },
+      "stairsShare": 0.6,
+      "landmarkEvery": 5
     },
     {
       "id": "efrat",
@@ -134,7 +142,14 @@
           "fog": "#1a130a",
           "fogMix": 0.6
         }
-      }
+      },
+      "patternWeights": {
+        "stairsPlatform": 2.5,
+        "roofRoute": 2,
+        "slalom": 2.5
+      },
+      "stairsShare": 0.4,
+      "landmarkEvery": 5
     },
     {
       "id": "bus",
@@ -206,7 +221,14 @@
           "fog": "#0e1216",
           "fogMix": 0.6
         }
-      }
+      },
+      "patternWeights": {
+        "stairsPlatform": 1.5,
+        "roofRoute": 3.5,
+        "slalom": 1.5
+      },
+      "stairsShare": 0.0,
+      "landmarkEvery": 5
     }
   ]
 }

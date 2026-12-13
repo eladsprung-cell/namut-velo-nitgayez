@@ -1,7 +1,7 @@
 // Mesh factories for obstacles and pickups. Shared geometries/materials, canvas textures for signs.
 import * as THREE from 'three';
 import { GameConfig } from '../core/config';
-import { additive, bake, beamTex, flat, glow, mat, metalTex, radialTex, shadows, texCopy, woodTex } from './Materials';
+import { additive, bake, beamTex, flat, glow, mat, metalTex, radialTex, shadows, stoneTex, texCopy, woodTex } from './Materials';
 import { Q } from './Quality';
 import { Models } from './Models';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
@@ -475,6 +475,136 @@ export class MeshFactory {
     return obj;
   }
   ramp() { return this.fromPool('ramp', () => this.rampTemplate.clone()); }
+
+  /** map style ('yeshiva' / 'efrat' / 'bus'): stairs and platforms are themed by it */
+  style = 'yeshiva';
+  private themed = new Map<string, THREE.Object3D>();
+
+  /** Stairs up to a platform (same slope as the ramp: rampLength long, busHeight high). */
+  stairs() {
+    const key = 'stairs_' + this.style;
+    return this.fromPool(key, () => {
+      let t = this.themed.get(key);
+      if (!t) { t = this.buildStairs(this.style); this.themed.set(key, t); }
+      return t.clone();
+    });
+  }
+
+  /** One unit (platformUnit meters long) of a platform you can run on: a bima / stone terrace / cargo container. */
+  platform(variant: number) {
+    const key = `plat_${this.style}_${variant}`;
+    return this.fromPool(key, () => {
+      let t = this.themed.get(key);
+      if (!t) { t = this.buildPlatform(this.style, variant); this.themed.set(key, t); }
+      return t.clone();
+    });
+  }
+
+  private buildStairs(style: string) {
+    const o = this.cfg.obstacles;
+    const W = o.busWidth, H = o.busHeight, RL = o.rampLength;
+    const p = new THREE.Group();
+    const n = 12, rise = H / n, run = RL / n;
+    const tread = style === 'yeshiva' ? mat({ map: woodTex('#8a5a32', 3, 'stair'), rough: 0.6 })
+      : style === 'efrat' ? mat({ map: stoneTex('#d8c9a8', 3, 'stair'), rough: 0.85 })
+      : flat('#9aa0a6', 0.45, 0.75);
+    const riser = style === 'yeshiva' ? flat('#5e3b1f', 0.7) : style === 'efrat' ? flat('#bfae8c', 0.9) : flat('#3d4349', 0.5, 0.7);
+    const edge = style === 'bus' ? flat('#f2c200', 0.5, 0.2) : style === 'yeshiva' ? flat('#c9a24a', 0.35, 0.8) : flat('#e8dcc0', 0.8);
+    for (let k = 0; k < n; k++) {
+      const top = (k + 1) * rise;
+      // each step is a solid block down to the ground
+      const b = new THREE.Mesh(new THREE.BoxGeometry(W, top, run), k % 2 ? tread : riser);
+      b.position.set(0, top / 2, -(k + 0.5) * run);
+      const tr = new THREE.Mesh(new THREE.BoxGeometry(W + 0.04, 0.05, run + 0.02), tread);
+      tr.position.set(0, top + 0.02, -(k + 0.5) * run);
+      const nose = new THREE.Mesh(new THREE.BoxGeometry(W + 0.05, 0.06, 0.07), edge);
+      nose.position.set(0, top + 0.02, -k * run - 0.03);
+      p.add(b, tr, nose);
+    }
+    // hand rails on both sides
+    const railM = style === 'yeshiva' ? flat('#c9a24a', 0.35, 0.8) : flat('#7d848b', 0.35, 0.85);
+    const len = Math.hypot(RL, H), ang = Math.atan2(H, RL);
+    for (const sx of [-1, 1]) {
+      const r = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, len, 8), railM);
+      r.rotation.x = Math.PI / 2 - ang;
+      r.position.set(sx * (W / 2 + 0.05), H / 2 + 0.95, -RL / 2);
+      p.add(r);
+      for (const f of [0.1, 0.5, 0.9]) {
+        const post = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.95, 6), railM);
+        post.position.set(sx * (W / 2 + 0.05), H * f + 0.47, -RL * f);
+        p.add(post);
+      }
+    }
+    shadows(p, true, true);
+    return bake(p, { cast: true, receive: true });
+  }
+
+  private buildPlatform(style: string, variant: number) {
+    const o = this.cfg.obstacles;
+    const W = o.busWidth, H = o.busHeight, U = o.platformUnit ?? 10;
+    const p = new THREE.Group();
+    const box = (w: number, h: number, d: number, m: THREE.Material, x: number, y: number, z: number) => {
+      const b = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); b.position.set(x, y, z); p.add(b); return b;
+    };
+    if (style === 'yeshiva') {
+      // a long wooden bima: panelled sides, gold trim and a red carpet on top
+      const wood = mat({ map: woodTex('#7a4a26', 4, 'bima'), rough: 0.55 });
+      const dark = flat('#4a2c16', 0.6);
+      const gold = flat('#d4af37', 0.3, 0.85);
+      box(W, H - 0.1, U, wood, 0, (H - 0.1) / 2, -U / 2);
+      for (const sx of [-1, 1]) {
+        for (let k = 0; k < 4; k++) box(0.04, H * 0.55, U / 4 - 0.5, dark, sx * (W / 2 + 0.01), H * 0.48, -(k + 0.5) * (U / 4));
+        box(0.06, 0.08, U, gold, sx * (W / 2 + 0.02), H - 0.14, -U / 2);
+        box(0.06, 0.12, U, dark, sx * (W / 2 + 0.02), 0.06, -U / 2);
+      }
+      box(W + 0.1, 0.1, U, dark, 0, H - 0.05, -U / 2);
+      box(W * 0.62, 0.03, U, flat(variant % 2 ? '#8e1b1b' : '#1b3f8e', 0.9), 0, H + 0.01, -U / 2);
+      box(W, 0.5, 0.06, gold, 0, H * 0.7, 0.01);
+    } else if (style === 'efrat') {
+      // a Jerusalem-stone terrace with planters along its edges
+      const stone = mat({ map: stoneTex('#d6c6a2', 5, 'terrace'), rough: 0.9 });
+      const top = mat({ map: stoneTex('#e2d6bc', 2, 'terraceTop'), rough: 0.85 });
+      box(W, H, U, stone, 0, H / 2, -U / 2);
+      box(W + 0.12, 0.1, U, top, 0, H + 0.0, -U / 2);
+      const soil = flat('#5a4128', 1), leaf = flat(variant % 2 ? '#4f7d2f' : '#6b8e23', 0.9), flower = flat(variant % 2 ? '#d6336c' : '#f2c200', 0.8);
+      for (const sx of [-1, 1]) {
+        box(0.32, 0.3, U - 0.6, flat('#bfae8c', 0.9), sx * (W / 2 - 0.12), H + 0.2, -U / 2);
+        box(0.26, 0.06, U - 0.7, soil, sx * (W / 2 - 0.12), H + 0.36, -U / 2);
+        for (let k = 0; k < 6; k++) {
+          const z = -0.8 - k * ((U - 1.6) / 5);
+          const bush = new THREE.Mesh(new THREE.SphereGeometry(0.22, 8, 6), k % 3 === 1 ? flower : leaf);
+          bush.position.set(sx * (W / 2 - 0.12), H + 0.5, z);
+          p.add(bush);
+        }
+      }
+    } else {
+      // a cargo container on a low trailer
+      const colors = ['#b8382f', '#2f6db8', '#2f8a4f', '#c27a1f'];
+      const c = colors[variant % colors.length];
+      const body = mat({ color: c, rough: 0.55, metal: 0.4, map: metalTex(c) });
+      const rib = flat(c, 0.5, 0.5);
+      const frame = flat('#2b2f33', 0.6, 0.6);
+      const deck = 0.9;
+      box(W, H - deck, U - 0.3, body, 0, deck + (H - deck) / 2, -U / 2);
+      for (const sx of [-1, 1]) for (let k = 0; k <= 12; k++) box(0.05, H - deck - 0.1, 0.12, rib, sx * (W / 2 + 0.02), deck + (H - deck) / 2, -0.25 - k * ((U - 0.8) / 12));
+      box(W + 0.06, 0.08, U - 0.2, frame, 0, H, -U / 2);
+      box(W - 0.2, 0.25, U, frame, 0, deck - 0.12, -U / 2);
+      // doors facing the player, with locking bars
+      box(W - 0.1, H - deck - 0.1, 0.05, rib, 0, deck + (H - deck) / 2, -0.12);
+      for (const x of [-0.6, -0.2, 0.2, 0.6]) box(0.04, H - deck - 0.2, 0.06, frame, x, deck + (H - deck) / 2, -0.08);
+      const wheel = flat('#151515', 0.9);
+      for (const z of [-U + 1.2, -U + 2.4, -1.5]) for (const sx of [-1, 1]) {
+        const w = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.42, 0.3, 14), wheel);
+        w.rotation.z = Math.PI / 2;
+        w.position.set(sx * (W / 2 - 0.3), 0.42, z);
+        p.add(w);
+      }
+      // a solid apron down to the ground so the front reads as a wall you can't run under
+      box(W - 0.3, deck - 0.2, 0.1, frame, 0, (deck - 0.2) / 2 + 0.05, -0.15);
+    }
+    shadows(p, true, true);
+    return bake(p, { cast: true, receive: true });
+  }
   low() { return this.fromPool('low', () => this.lowTemplate.clone()); }
   /** Shtender with a name on its plate. */
   high(name?: string) {

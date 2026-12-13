@@ -23,6 +23,8 @@ export interface Obstacle {
   hit: boolean;
   /** counted for the "jump over buses" missions */
   passed?: boolean;
+  /** a 'bus' that is really a platform (bima / terrace / container), or a 'ramp' that is stairs */
+  variant?: 'platform' | 'stairs';
 }
 
 export interface Coin { d: number; x: number; y: number; active: boolean; pulled?: boolean; fast?: boolean }
@@ -49,6 +51,10 @@ export class Track {
   /** weekly word: same idea, its own letter tiles */
   weekLetter: string | null = null;
   weekLetterAt = Infinity;
+  /** per-map pattern weights (maps.json → patternWeights), merged over game.json's */
+  mapWeights: Record<string, number> = {};
+  /** share of ramps drawn as stairs on this map */
+  stairsShare = 0;
   /** rabbi names for the shtenders */
   names: { next(): string } | null = null;
   private cursor = 0;
@@ -195,7 +201,7 @@ export class Track {
     const lanes = [0, 1, 2].filter((l) => !this.pendingMoving || this.pendingMoving.lane !== l);
 
     // choose pattern by weight
-    const weights = { ...sp.patternWeights };
+    const weights = { ...sp.patternWeights, ...this.mapWeights };
     if (this.pendingMoving || travelled < o.movingBusAfterMeters) weights.movingBus = 0;
     if (lanes.length < 2) { weights.buses = 0; }
     const total = Object.values(weights).reduce((a, b) => a + b, 0);
@@ -209,7 +215,85 @@ export class Track {
     const start = this.cursor;
 
     const rc = this.cfg.coins.roofCoins;
+    const cs = this.cfg.coins.spacing;
     switch (pattern) {
+      case 'stairsPlatform': {
+        // stairs up to a long platform (bima / stone terrace / container): a high route with coins on top
+        const L = this.pick(lanes);
+        this.addStairs(L, start);
+        const units = 2 + Math.floor(Math.random() * 3);
+        const pl = this.addPlatform(L, start + o.rampLength, units);
+        use[L] = 'ramp';
+        this.coinLine(L, start + 1, 0, Math.floor(o.rampLength / cs), true);
+        this.coinLine(L, start + o.rampLength + 1, o.busHeight, Math.floor((pl - 2) / cs));
+        let maxLen = o.rampLength + pl;
+        for (const l of lanes) {
+          if (l === L) continue;
+          const r2 = Math.random();
+          if (r2 < 0.4) {
+            const len = this.addBus(l, start + this.rnd(0, o.rampLength), 1 + Math.floor(Math.random() * 2), false);
+            maxLen = Math.max(maxLen, len + o.rampLength); use[l] = 'bus';
+          } else if (r2 < 0.75) {
+            const k = Math.random() < 0.5 ? 'low' : 'high';
+            this.addBarrier(k, l, start + o.rampLength + pl * 0.5); use[l] = k;
+          }
+        }
+        length = maxLen;
+        break;
+      }
+      case 'roofRoute': {
+        // a long "train" of buses reached by a ramp, with a second roof beside it to hop to,
+        // while the ground lane is a barrier slalom: two routes, the high one pays more
+        const L = this.pick(lanes);
+        this.addRampOrStairs(L, start);
+        const n = o.busConvoyMax + 1 + Math.floor(Math.random() * 2);
+        const len = this.addBus(L, start + o.rampLength, n, false);
+        use[L] = 'ramp';
+        this.coinLine(L, start + 1, 0, Math.floor(o.rampLength / cs), true);
+        this.coinLine(L, start + o.rampLength + 1, o.busHeight, Math.floor((len - 2) / cs));
+        let maxLen = o.rampLength + len;
+        const others = lanes.filter((l) => l !== L);
+        const nb = others.filter((l) => Math.abs(l - L) === 1);
+        const roofLane = nb.length && others.length > 1 ? this.pick(nb) : -1;
+        if (roofLane >= 0) {
+          // the neighbor roof starts later, so you hop across halfway
+          const off = o.rampLength + o.busLength + o.busGap;
+          const len2 = Math.random() < 0.5 ? this.addPlatform(roofLane, start + off, 2 + Math.floor(Math.random() * 2)) : this.addBus(roofLane, start + off, 2, false);
+          use[roofLane] = 'bus';
+          maxLen = Math.max(maxLen, off + len2);
+          this.coinLine(roofLane, start + off + 1, o.busHeight, Math.floor((len2 - 2) / cs));
+        }
+        for (const g of others) {
+          if (g === roofLane) continue;
+          // the ground route: barriers to jump / roll under along the whole convoy
+          const step = o.busLength + o.busGap;
+          let k2 = 0;
+          for (let d = start + o.rampLength + 4; d < start + maxLen - 4; d += step, k2++) {
+            const kind = (k2 + Math.floor(Math.random() * 2)) % 2 ? 'high' : 'low';
+            this.addBarrier(kind, g, d);
+            if (kind === 'low') this.coinArc(g, d, 5, cs);
+          }
+          use[g] = 'low';
+        }
+        length = maxLen;
+        break;
+      }
+      case 'slalom': {
+        // the open lane moves from side to side: change lanes every few meters
+        const count = 3 + Math.floor(Math.random() * 2);
+        const step = Math.max(9, Math.min(16, speed * 0.6));
+        let open = this.pick(lanes);
+        for (let k = 0; k < count; k++) {
+          const d = start + k * step;
+          for (const l of lanes) if (l !== open) this.addBarrier(Math.random() < 0.5 ? 'low' : 'high', l, d);
+          this.coinLine(open, d - step * 0.35, 0, 3);
+          const next = lanes.filter((l) => Math.abs(l - open) === 1);
+          open = next.length ? this.pick(next) : open;
+        }
+        for (const l of lanes) use[l] = 'low';
+        length = (count - 1) * step + 1;
+        break;
+      }
       case 'movingBus': {
         const lane = this.pick(lanes);
         const vb = o.movingBusSpeed;
@@ -255,7 +339,7 @@ export class Track {
       }
       case 'busesWithRamp': {
         const rampLane = this.pick(lanes);
-        this.addRamp(rampLane, start);
+        this.addRampOrStairs(rampLane, start);
         const n = 1 + Math.floor(Math.random() * o.busConvoyMax);
         let maxLen = o.rampLength + this.addBus(rampLane, start + o.rampLength, n, false);
         use[rampLane] = 'ramp';
@@ -282,7 +366,7 @@ export class Track {
     }
 
     // coins in a free/passable lane
-    if (pattern !== 'busesWithRamp' && Math.random() < this.cfg.coins.rowOdds) {
+    if (!['busesWithRamp', 'stairsPlatform', 'roofRoute', 'slalom'].includes(pattern) && Math.random() < this.cfg.coins.rowOdds) {
       const cands = lanes.filter((l) => use[l] !== 'bus');
       if (cands.length) {
         const l = this.pick(cands);
@@ -400,6 +484,34 @@ export class Track {
       y0: 0, y1: o.busHeight, moving, speed: moving ? o.movingBusSpeed : 0, objs, offsets,
     });
     return len;
+  }
+
+  /** A platform of `units` pieces: it behaves exactly like a bus (a wall in front, a roof on top). */
+  private addPlatform(lane: number, d: number, units: number): number {
+    const o = this.cfg.obstacles;
+    const U = o.platformUnit ?? 10;
+    const len = units * U;
+    const v = Math.floor(Math.random() * 4);
+    const objs: THREE.Object3D[] = [], offsets: number[] = [];
+    for (let i = 0; i < units; i++) { objs.push(this.meshes.platform(v + i)); offsets.push(i * U); }
+    this.addObstacle({
+      kind: 'bus', variant: 'platform', lane, x: this.laneX(lane), d0: d, d1: d + len, halfW: o.busWidth / 2,
+      y0: 0, y1: o.busHeight, moving: false, speed: 0, objs, offsets,
+    });
+    return len;
+  }
+
+  private addRampOrStairs(lane: number, d: number) {
+    if (Math.random() < this.stairsShare) this.addStairs(lane, d); else this.addRamp(lane, d);
+  }
+
+  /** Stairs: the same slope as a ramp (walk up onto a platform or a bus). */
+  private addStairs(lane: number, d: number) {
+    const o = this.cfg.obstacles;
+    this.addObstacle({
+      kind: 'ramp', variant: 'stairs', lane, x: this.laneX(lane), d0: d, d1: d + o.rampLength, halfW: o.busWidth / 2,
+      y0: 0, y1: 0, moving: false, speed: 0, objs: [this.meshes.stairs()], offsets: [0],
+    });
   }
 
   private addRamp(lane: number, d: number) {
