@@ -1,5 +1,5 @@
 {
-  "_doc": "Map themes. Colors are CSS hex. 'style' picks the decoration builder in code (yeshiva / efrat / bus / market / newyork / dungeon). Obstacles and power-ups are the same on every map. See docs/CONFIG.md light = sun color/intensity (casts the shadows), sky/ground ambient light, envIntensity = reflections on metal/glass, exposure = overall brightness. patternWeights: track pattern weights for this map, merged over game.json spawn.patternWeights (stairsPlatform = stairs up to a long platform, roofRoute = a long bus \"train\" reached by a ramp with a second roof beside it and a barrier route on the ground, slalom = the open lane moves from side to side). stairsShare: share of ramps that are stairs instead. landmarkEvery: a landmark beside the track every N decoration segments (24 m each), 0 = none. difficulty: harder maps (speedMultiplier = start and max speed, increaseMultiplier = how fast it speeds up, gapMultiplier = gaps between obstacle rows; < 1 = denser; powerupMultiplier = more power-ups on this map, > 1 = more often).",
+  "_doc": "Map themes. Colors are CSS hex. 'style' picks the decoration builder in code (yeshiva / efrat / bus / market / newyork / dungeon). Obstacles and power-ups are the same on every map. See docs/CONFIG.md light = sun color/intensity (casts the shadows), sky/ground ambient light, envIntensity = reflections on metal/glass, exposure = overall brightness. patternWeights: track pattern weights for this map, merged over game.json spawn.patternWeights (stairsPlatform = stairs up to a long platform, roofRoute = a long bus \"train\" reached by a ramp with a second roof beside it and a barrier route on the ground, slalom = the open lane moves from side to side). stairsShare: share of ramps that are stairs instead. landmarkEvery: a landmark beside the track every N decoration segments (24 m each), 0 = none. difficulty: harder maps (speedMultiplier = start and max speed, increaseMultiplier = how fast it speeds up, gapMultiplier = gaps between obstacle rows; < 1 = denser; powerupMultiplier = more power-ups on this map, > 1 = more often). Boarding school (style dorm): zones = the order of the corridor / dining hall / yard (segments = 24 m each, repeating); corridorHeight / diningHeight = ceiling heights; noTunnels = no tunnels on this map.",
   "maps": [
     {
       "id": "yeshiva",
@@ -476,6 +476,70 @@
       },
       "stairsShare": 0.7,
       "landmarkEvery": 5
+    },
+    {
+      "id": "dorm",
+      "style": "dorm",
+      "name": {
+        "he": "הפנימיה",
+        "en": "The Dormitory"
+      },
+      "desc": {
+        "he": "בלילה: מסדרון החדרים, חדר האוכל והחצר עם המגרש",
+        "en": "At night: the room corridor, the dining hall and the yard with the court"
+      },
+      "icon": "🛏️",
+      "sky": "#0b1430",
+      "fogColor": "#121c38",
+      "floor": "#2b2d33",
+      "floorAlt": "#26282e",
+      "accent": "#1f3b6b",
+      "wall": "#ddd6c2",
+      "wallTrim": "#5f7fa8",
+      "ground": "#2f5a2a",
+      "signs": [
+        "אגף א'",
+        "שקט! שעת מנוחה",
+        "כיבוי אורות 23:00",
+        "חדר מדריך",
+        "מקלחות",
+        "חדר כביסה",
+        "לא לרוץ במסדרון!",
+        "אגף ב'"
+      ],
+      "zones": [
+        {
+          "kind": "corridor",
+          "segments": 5
+        },
+        {
+          "kind": "dining",
+          "segments": 3
+        },
+        {
+          "kind": "yard",
+          "segments": 5
+        }
+      ],
+      "corridorHeight": 8.5,
+      "diningHeight": 11,
+      "noTunnels": true,
+      "light": {
+        "sun": "#a9b8ff",
+        "sunIntensity": 1.1,
+        "sky": "#6a78a8",
+        "ground": "#2a2a35",
+        "hemiIntensity": 1.0,
+        "envIntensity": 0.35,
+        "exposure": 1.05
+      },
+      "patternWeights": {
+        "stairsPlatform": 2.5,
+        "roofRoute": 2,
+        "slalom": 2.5
+      },
+      "stairsShare": 0.5,
+      "landmarkEvery": 0
     }
   ]
 }

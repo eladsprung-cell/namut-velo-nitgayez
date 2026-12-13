@@ -505,7 +505,7 @@ export class MeshFactory {
     const W = o.busWidth, H = o.busHeight, RL = o.rampLength;
     const p = new THREE.Group();
     const n = 12, rise = H / n, run = RL / n;
-    const kind = style === 'market' ? 'efrat' : style === 'newyork' ? 'bus' : style;
+    const kind = style === 'market' ? 'efrat' : style === 'newyork' || style === 'dorm' ? 'bus' : style;
     const tread = kind === 'yeshiva' ? mat({ map: woodTex('#8a5a32', 3, 'stair'), rough: 0.6 })
       : kind === 'efrat' ? mat({ map: stoneTex('#d8c9a8', 3, 'stair'), rough: 0.85 })
       : kind === 'dungeon' ? mat({ map: stoneTex('#6a6258', 3, 'dstair'), rough: 1 })
@@ -591,6 +591,27 @@ export class MeshFactory {
       box(0.9, 1.2, 0.06, flat('#1a2630', 0.1, 0.6), 0, 2.2, -0.08);
       const t = canvasTexture(128, 64, (ctx) => { ctx.fillStyle = '#111'; ctx.fillRect(0, 0, 128, 64); ctx.fillStyle = variant % 2 ? '#1f4fb8' : '#c42020'; ctx.beginPath(); ctx.arc(64, 32, 26, 0, Math.PI * 2); ctx.fill(); ctx.fillStyle = '#fff'; ctx.font = 'bold 36px Arial'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(variant % 2 ? 'A' : '1', 64, 34); });
       box(0.9, 0.45, 0.04, glow('#ffffff', 1, t), 0, H - 0.4, -0.06);
+    } else if (style === 'dorm') {
+      // a long row of bunk beds: metal frames, mattresses and blankets on top
+      const frame = flat('#5c6b7a', 0.45, 0.6);
+      const blankets = ['#2f6db8', '#b8382f', '#3f8a4f', '#c27a1f'];
+      box(W, H - 0.4, U, flat('#3b4450', 0.7, 0.3), 0, (H - 0.4) / 2, -U / 2);
+      const beds = Math.max(2, Math.round(U / 2.1));
+      for (let k = 0; k < beds; k++) {
+        const z = -(k + 0.5) * (U / beds);
+        for (const y of [0.55, 1.75]) {
+          box(W + 0.04, 0.3, U / beds - 0.12, flat('#e8e4da', 0.9), 0, y, z);
+          box(W + 0.06, 0.12, U / beds - 0.3, flat(blankets[(k + variant + (y > 1 ? 1 : 0)) % 4], 0.9), 0, y + 0.2, z);
+        }
+        for (const sx of [-1, 1]) box(0.08, H, 0.08, frame, sx * (W / 2 + 0.02), H / 2, z + U / beds / 2 - 0.08);
+      }
+      box(W + 0.04, 0.32, U, flat('#e8e4da', 0.9), 0, H - 0.2, -U / 2);
+      for (let k = 0; k < beds; k++) {
+        const z = -(k + 0.5) * (U / beds);
+        box(W - 0.3, 0.14, U / beds - 0.4, flat(blankets[(k + variant + 2) % 4], 0.9), 0, H + 0.02, z);
+        box(0.7, 0.14, 0.4, flat('#ffffff', 0.9), 0, H + 0.06, z + U / beds / 2 - 0.45);
+      }
+      for (const sx of [-1, 1]) box(0.06, 0.06, U, frame, sx * (W / 2 + 0.03), 1.15, -U / 2);
     } else if (style === 'dungeon') {
       // a big stone block with iron bands and studs
       const stone = mat({ map: stoneTex('#5c544a', 5, 'dblock'), rough: 1 });

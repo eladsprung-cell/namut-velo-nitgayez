@@ -181,7 +181,13 @@ export interface TunnelTheme {
 
 export interface MapDef {
   id: string;
-  style: 'yeshiva' | 'efrat' | 'bus' | 'market' | 'newyork' | 'dungeon';
+  style: 'yeshiva' | 'efrat' | 'bus' | 'market' | 'newyork' | 'dungeon' | 'dorm';
+  /** dorm (boarding school): the zones repeat in this order; segments = 24 m decoration segments */
+  zones?: { kind: 'corridor' | 'dining' | 'yard'; segments: number }[];
+  /** dorm: ceiling heights (m) of the room corridor and the dining hall */
+  corridorHeight?: number; diningHeight?: number;
+  /** no tunnels on this map */
+  noTunnels?: boolean;
   /** harder maps: speed x speedMultiplier, speed-up per second x increaseMultiplier, gaps between rows x gapMultiplier */
   difficulty?: { speedMultiplier?: number; increaseMultiplier?: number; gapMultiplier?: number; powerupMultiplier?: number };
   /** market / newyork / dungeon colors */

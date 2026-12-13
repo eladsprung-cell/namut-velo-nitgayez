@@ -87,6 +87,7 @@ export class Environment {
     this.buildPeople();
     if (map.style === 'yeshiva') this.buildYeshiva();
     else if (map.style === 'dungeon') this.buildDungeon();
+    else if (map.style === 'dorm') this.buildDorm();
     else {
       this.buildOutdoor();
       if (map.style === 'market') this.buildMarket();
@@ -165,7 +166,15 @@ export class Environment {
       { shirt: '#6a8f5a', pants: '#3a3a3a', hat: 'none', skirt: '#2b3a55', hair: '#3a2a1a' },
       { shirt: '#c58cb5', pants: '#3a3a3a', hat: 'none', skirt: '#1b1b1b', hair: '#6b4f2e' },
     ];
-    const list = this.map.style === 'yeshiva' || this.map.style === 'dungeon' ? yeshiva : street;
+    // the boarding school: students in white shirts, pajamas and T-shirts
+    const dorm = [
+      yeshiva[1], yeshiva[2],
+      { shirt: '#5a7fc4', pants: '#3a4f7a', hat: 'kippah' },
+      { shirt: '#c4c4e8', pants: '#6b6bab', hat: 'kippah' },
+      { shirt: '#2f6db8', pants: '#222222', hat: 'kippah' },
+      { shirt: '#8a2f2f', pants: '#2b2b2b', hat: 'kippah' },
+    ];
+    const list = this.map.style === 'dorm' ? dorm : this.map.style === 'yeshiva' || this.map.style === 'dungeon' ? yeshiva : street;
     list.forEach((v, i) => {
       for (const pose of ['stand', 'sit'] as const) this.protos[`person_${pose}_${i}`] = this.person({ ...v, skin: skin[i % skin.length] }, pose);
     });
@@ -911,6 +920,382 @@ export class Environment {
     }
   }
 
+  // ------------------------------------------------------------------ the boarding school ("הפנימיה"), at night
+  // Zones repeat along the track (maps.json "zones"): the room corridor, the dining hall and the yard with
+  // the sports field. The corridor and the dining hall have ceilings (flight / pogo stay under them).
+  private dormZones: { kind: 'corridor' | 'dining' | 'yard'; segments: number }[] = [];
+  private dormCycle = 1;
+
+  /** which zone decoration segment i is in */
+  private zoneOf(i: number): 'corridor' | 'dining' | 'yard' {
+    if (!this.dormZones.length) return 'yard';
+    let k = ((i % this.dormCycle) + this.dormCycle) % this.dormCycle;
+    for (const z of this.dormZones) { if (k < z.segments) return z.kind; k -= z.segments; }
+    return 'yard';
+  }
+
+  private zoneH(kind: string) {
+    const m = this.map;
+    return kind === 'corridor' ? m.corridorHeight ?? 8.5 : kind === 'dining' ? m.diningHeight ?? 11 : Infinity;
+  }
+
+  private zoneHalfW(kind: string) {
+    const tw = this.trackW;
+    return kind === 'corridor' ? tw / 2 + 1.8 : kind === 'dining' ? tw / 2 + 8.5 : Infinity;
+  }
+
+  private buildDorm() {
+    const m = this.map;
+    const tw = this.trackW;
+    const lw = this.cfg.lanes.width;
+    this.dormZones = m.zones?.length ? m.zones : [{ kind: 'corridor', segments: 5 }, { kind: 'dining', segments: 3 }, { kind: 'yard', segments: 5 }];
+    this.dormCycle = this.dormZones.reduce((a, z) => a + z.segments, 0) || 1;
+    const Hc = this.zoneH('corridor'), Hd = this.zoneH('dining');
+    const Xc = this.zoneHalfW('corridor'), Xd = this.zoneHalfW('dining');
+    // a dark base floor everywhere (each zone lays its own floor over it)
+    const base = texCopy(asphaltTex('#2b2d33'));
+    this.groundStrip(140, 0, -0.02, mat({ map: base, rough: 0.95 }), base, 6, 23);
+    // the night sky: stars and a moon
+    {
+      const n = 500, pos = new Float32Array(n * 3), r = rng(77);
+      for (let k = 0; k < n; k++) {
+        const a = r() * Math.PI - Math.PI / 2 - Math.PI / 2, e = 0.12 + r() * 1.2, R = 420;
+        pos[k * 3] = Math.sin(a) * Math.cos(e) * R; pos[k * 3 + 1] = Math.sin(e) * R; pos[k * 3 + 2] = -Math.abs(Math.cos(a) * Math.cos(e) * R) - 40;
+      }
+      const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+      const stars = new THREE.Points(geo, new THREE.PointsMaterial({ color: '#ffffff', size: 1.6, sizeAttenuation: false, fog: false }));
+      this.group.add(stars);
+      const moon = new THREE.Mesh(new THREE.SphereGeometry(14, 20, 14), new THREE.MeshBasicMaterial({ color: '#f4f1dc', fog: false }));
+      moon.position.set(-120, 170, -380);
+      const halo = new THREE.Mesh(new THREE.PlaneGeometry(90, 90), new THREE.MeshBasicMaterial({ map: radialTex(), color: '#c9d4ff', transparent: true, opacity: 0.35, depthWrite: false, blending: THREE.AdditiveBlending, fog: false }));
+      halo.position.copy(moon.position).add(new THREE.Vector3(0, 0, 5));
+      this.group.add(moon, halo);
+    }
+    this.makeSignMats((ctx, text) => {
+      ctx.fillStyle = m.accent; ctx.fillRect(0, 0, 256, 64);
+      ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 3; ctx.strokeRect(4, 4, 248, 56);
+      hebrewText(ctx, text, 128, 34, 32, '#ffffff');
+    });
+    const wood = mat({ map: woodTex('#8a6240', 3, 'dormwood'), rough: 0.6 });
+    const metal = flat('#9aa3ad', 0.4, 0.7);
+    const dark = flat('#23262b', 0.8);
+    const pool = Q.detail >= 1 ? additive('#ffe9c0', radialTex(), 0.14) : null;
+    const label = (txt: string, w: number, h: number, bg: string, fg: string, size: number) => canvasTexture(w, h, (ctx) => {
+      ctx.fillStyle = bg; ctx.fillRect(0, 0, w, h); hebrewText(ctx, txt, w / 2, h / 2 + 2, size, fg);
+    });
+
+    // ---- the room corridor
+    {
+      const p = new Proto();
+      const wt = texCopy(plasterWallTex(m.wall ?? '#d9d2bf', m.wallTrim ?? '#5f7fa8')); wt.repeat.set(SEG / 4, 1);
+      const wallM = mat({ map: wt, rough: 0.9, emissive: '#fff4dc', emissiveIntensity: 0.12, emissiveMap: wt }, false);
+      for (const s of [-1, 1]) p.plane(SEG, Hc, wallM, s * Xc, Hc / 2, -SEG / 2, 0, -s * Math.PI / 2);
+      const ct = texCopy(tileTex('#e9e6dc', '#e2dfd4', '#b9b5aa', 4)); ct.repeat.set(4, SEG / 3);
+      p.plane(Xc * 2, SEG, mat({ map: ct, rough: 0.8 }, false), 0, Hc, -SEG / 2, Math.PI / 2);
+      const ft = texCopy(tileTex('#7d8fa3', '#6f8195', '#5d6d7e', 2)); ft.repeat.set(Xc, SEG / 2);
+      p.plane(Xc * 2, SEG, mat({ map: ft, rough: 0.35 }, false), 0, 0.006, -SEG / 2, -Math.PI / 2);
+      for (const x of [-lw / 2, lw / 2]) p.plane(0.08, SEG, flat('#e8e2c8', 0.6), x, 0.012, -SEG / 2, -Math.PI / 2);
+      for (const s of [-1, 1]) p.box(0.06, 0.18, SEG, dark, s * (Xc - 0.03), 0.09, -SEG / 2); // baseboards
+      // fluorescent ceiling panels with light pools on the floor
+      for (let k = 0; k < 4; k++) {
+        const z = -3 - k * 6;
+        p.box(1.4, 0.08, 0.5, glow('#f4f8ff', 2.2), 0, Hc - 0.05, z);
+        p.box(1.5, 0.05, 0.6, metal, 0, Hc - 0.01, z);
+        if (pool) p.plane(6, 6, pool, 0, 0.02, z, -Math.PI / 2);
+      }
+      this.protos.dcorr = p.bake();
+      // doors: a room number, a frame and a handle; some are open with a lit room and a bunk bed inside
+      for (let n = 0; n < 6; n++) for (const s of [-1, 1]) {
+        const q = new Proto();
+        const x = s * (Xc - 0.02);
+        const open = n % 3 === 2;
+        q.box(0.08, 2.4, 1.3, flat('#e8e2d2', 0.7), x, 1.2, 0);
+        if (open) {
+          q.box(0.05, 2.2, 1.0, glow('#ffd79a', 0.9), x + s * 0.03, 1.1, 0); // the lit room behind
+          q.box(0.05, 0.9, 0.85, flat('#5a4a3a', 0.8), x + s * 0.04, 0.75, -0.05); // a bunk bed silhouette
+          q.box(0.05, 0.08, 0.95, dark, x + s * 0.04, 1.55, -0.05);
+          q.box(0.9, 2.2, 0.06, wood, x - s * 0.45, 1.1, 0.5, 0, s * 0.9, 0); // the door, swung open
+        } else {
+          q.box(0.1, 2.2, 1.0, wood, x - s * 0.02, 1.1, 0);
+          q.sph(0.05, metal, x - s * 0.09, 1.05, 0.38, 6, 5);
+        }
+        const num = String(101 + n * 2 + (s > 0 ? 1 : 0) + (n > 2 ? 100 : 0));
+        q.plane(0.36, 0.2, glow('#ffffff', 0.85, label(num, 128, 72, '#1f3b6b', '#ffffff', 44)), x - s * 0.06, 2.55, 0, 0, -s * Math.PI / 2);
+        this.protos[`ddoor${n}${s}`] = q.bake();
+      }
+      // things in the corridor
+      {
+        const q = new Proto(); // shoes and slippers by a door
+        const cols = ['#1b1b1b', '#6b4423', '#2f6db8', '#1b1b1b'];
+        cols.forEach((c, k) => q.box(0.12, 0.1, 0.3, flat(c, 0.7), (k % 2) * 0.16, 0.05, k * 0.2 - (k > 1 ? 0.05 : 0)));
+        this.protos.dshoes = q.bake();
+      }
+      {
+        const q = new Proto(); // a laundry bag
+        q.sph(0.38, flat('#d9d2c0', 0.95), 0, 0.36, 0, 10, 8);
+        q.cyl(0.08, 0.14, 0.2, 8, flat('#d9d2c0', 0.95), 0, 0.76, 0);
+        this.protos.dlaundry = q.bake();
+      }
+      {
+        const q = new Proto(); // a water cooler
+        q.box(0.45, 1.0, 0.4, flat('#e8e8ec', 0.4), 0, 0.5, 0);
+        q.cyl(0.17, 0.17, 0.5, 12, mat({ color: '#8fc4ff', rough: 0.1, transparent: true, opacity: 0.75 }), 0, 1.25, 0);
+        q.box(0.1, 0.06, 0.06, flat('#3b6fd8', 0.5), -0.1, 0.85, -0.22);
+        q.box(0.1, 0.06, 0.06, flat('#d83b3b', 0.5), 0.1, 0.85, -0.22);
+        this.protos.dcooler = q.bake();
+      }
+      for (const s of [-1, 1]) {
+        const q = new Proto(); // a notice board with papers ("לוח מודעות")
+        const x = s * (Xc - 0.03);
+        q.box(0.05, 1.1, 1.8, flat('#a9784c', 0.9), x, 1.7, 0);
+        const papers = ['#ffffff', '#fff3a6', '#c9e7ff', '#ffd0d0', '#ffffff'];
+        papers.forEach((c, k) => q.box(0.02, 0.32, 0.26, flat(c, 0.9), x - s * 0.04, 1.5 + (k % 2) * 0.42, -0.6 + k * 0.3));
+        q.plane(1.6, 0.26, glow('#ffffff', 0.8, label('לוח מודעות', 256, 42, '#7a1f1f', '#ffffff', 26)), x - s * 0.04, 2.42, 0, 0, -s * Math.PI / 2);
+        this.protos['dboard' + s] = q.bake();
+        const e = new Proto(); // a fire extinguisher on the wall
+        e.cyl(0.11, 0.11, 0.55, 10, flat('#c42020', 0.4, 0.2), x - s * 0.15, 0.75, 0);
+        e.cyl(0.05, 0.06, 0.12, 8, dark, x - s * 0.15, 1.08, 0);
+        this.protos['dfire' + s] = e.bake();
+      }
+    }
+
+    // ---- the dining hall
+    {
+      const p = new Proto();
+      const wt = texCopy(plasterWallTex('#efe2c4', '#8a5a32')); wt.repeat.set(SEG / 4, 1.5);
+      const wallM = mat({ map: wt, rough: 0.9, emissive: '#fff0d0', emissiveIntensity: 0.12, emissiveMap: wt }, false);
+      for (const s of [-1, 1]) {
+        p.plane(SEG, Hd, wallM, s * Xd, Hd / 2, -SEG / 2, 0, -s * Math.PI / 2);
+        // tall windows showing the night outside
+        for (let k = 0; k < 3; k++) {
+          const z = -4 - k * 8;
+          p.box(0.08, 5, 2.6, flat('#ece6d6', 0.6), s * (Xd - 0.02), 5.3, z);
+          p.box(0.06, 4.6, 2.2, glow('#16264a', 1), s * (Xd - 0.05), 5.3, z);
+          p.box(0.07, 4.6, 0.08, flat('#ece6d6', 0.6), s * (Xd - 0.06), 5.3, z);
+          p.box(0.07, 0.08, 2.2, flat('#ece6d6', 0.6), s * (Xd - 0.06), 5.6, z);
+        }
+      }
+      const ct = texCopy(woodTex('#6b4a2e', 8, 'dceilwood')); ct.repeat.set(5, SEG / 3);
+      p.plane(Xd * 2, SEG, mat({ map: ct, rough: 0.8 }, false), 0, Hd, -SEG / 2, Math.PI / 2);
+      const ft = texCopy(tileTex('#c9b08a', '#b89c74', '#8a7458', 2)); ft.repeat.set(Xd, SEG / 2);
+      p.plane(Xd * 2, SEG, mat({ map: ft, rough: 0.4 }, false), 0, 0.006, -SEG / 2, -Math.PI / 2);
+      // hanging lamps over the tables
+      for (const x of [-(tw / 2 + 4), tw / 2 + 4, 0]) for (let k = 0; k < 3; k++) {
+        const z = -4 - k * 8;
+        p.cyl(0.015, 0.015, Hd - 6, 4, dark, x, (Hd + 6) / 2, z);
+        p.add(new THREE.ConeGeometry(0.55, 0.45, 12, 1, true), flat('#2f5d50', 0.5, 0.3), x, 5.9, z);
+        p.sph(0.16, glow('#ffe2a8', 2.5), x, 5.7, z, 8, 6);
+        if (pool && x !== 0) p.plane(5, 5, pool, x, 0.02, z, -Math.PI / 2);
+      }
+      this.protos.ddin = p.bake();
+      // a long table with benches, plates, cups and bread baskets
+      const t = new Proto();
+      const top = mat({ map: woodTex('#a8784a', 2, 'dtable'), rough: 0.5 });
+      t.box(1.3, 0.08, 10, top, 0, 0.78, 0);
+      for (const dz of [-4.6, 0, 4.6]) for (const dx of [-0.5, 0.5]) t.box(0.08, 0.76, 0.08, dark, dx, 0.38, dz);
+      for (const sx of [-1, 1]) { t.box(0.4, 0.06, 10, top, sx * 1.0, 0.46, 0); for (const dz of [-4.4, 0, 4.4]) t.box(0.06, 0.44, 0.06, dark, sx * 1.0, 0.22, dz); }
+      const plate = flat('#f4f4f4', 0.3), cup = flat('#7fb0e0', 0.3);
+      for (let k = 0; k < 8; k++) for (const sx of [-1, 1]) {
+        const z = -4.4 + k * 1.25;
+        t.cyl(0.16, 0.13, 0.03, 12, plate, sx * 0.38, 0.83, z);
+        t.cyl(0.05, 0.04, 0.12, 8, cup, sx * 0.38, 0.88, z - 0.32);
+      }
+      for (const z of [-3, 0, 3]) { t.cyl(0.18, 0.14, 0.14, 10, flat('#b5823c', 0.9), 0, 0.89, z); t.sph(0.12, flat('#d9a35a', 0.8), 0, 0.98, z, 8, 6); }
+      t.box(0.25, 0.3, 0.25, flat('#c43b2f', 0.5), 0, 0.97, -1.5); // a jug of juice
+      this.protos.dtable = t.bake(this.castDecor);
+      // the serving counter with trays and pots, and a menu board
+      for (const s of [-1, 1]) {
+        const c = new Proto();
+        const x = s * (Xd - 1.2);
+        c.box(1.6, 1.0, 14, metal, x, 0.5, 0);
+        c.box(1.8, 0.06, 14.2, flat('#d8dde2', 0.25, 0.8), x, 1.03, 0);
+        for (let k = 0; k < 5; k++) { c.cyl(0.32, 0.3, 0.4, 12, flat('#8f969c', 0.3, 0.8), x, 1.26, -5 + k * 2.5); c.cyl(0.3, 0.3, 0.02, 12, flat(['#d9a35a', '#a8c97a', '#e8d9b0', '#c9553a', '#f2e6c8'][k], 0.8), x, 1.44, -5 + k * 2.5); }
+        c.plane(4, 1.2, glow('#ffffff', 0.9, label('ארוחת ערב: שניצל ופירה', 512, 154, '#1f3b2a', '#fff6c8', 48)), s * (Xd - 0.06), 3.6, 0, 0, -s * Math.PI / 2);
+        this.protos['dcounter' + s] = c.bake();
+      }
+    }
+
+    // ---- the yard and the sports field
+    {
+      const p = new Proto();
+      const pt = texCopy(paversTex('#7a7a80')); pt.repeat.set(tw / 2, SEG / 2);
+      p.plane(tw + 0.6, SEG, mat({ map: pt, rough: 0.9 }, false), 0, 0.006, -SEG / 2, -Math.PI / 2);
+      const gt = texCopy(noiseTex('#2f5a2a', 0.18, 3, 'dormgrass')); gt.repeat.set(10, SEG / 3);
+      for (const s of [-1, 1]) p.plane(60, SEG, mat({ map: gt, rough: 1 }, false), s * (tw / 2 + 0.3 + 30), 0.004, -SEG / 2, -Math.PI / 2);
+      for (const s of [-1, 1]) p.box(0.25, 0.15, SEG, flat('#9a9a9a', 0.9), s * (tw / 2 + 0.3), 0.07, -SEG / 2); // curbs
+      // a low fence along the path
+      for (const s of [-1, 1]) {
+        const x = s * (tw / 2 + 1.3);
+        p.box(0.05, 0.05, SEG, metal, x, 1.0, -SEG / 2);
+        p.box(0.05, 0.05, SEG, metal, x, 0.5, -SEG / 2);
+        for (let k = 0; k < 8; k++) p.box(0.07, 1.05, 0.07, metal, x, 0.52, -k * 3);
+      }
+      this.protos.dyard = p.bake();
+      // a basketball court with a hoop (beside the path)
+      for (const s of [-1, 1]) {
+        const c = new Proto();
+        const cx = s * (tw / 2 + 9.5);
+        c.plane(14, 20, flat('#b0502f', 0.85), cx, 0.01, -SEG / 2, -Math.PI / 2);
+        const line = flat('#f2f2f2', 0.7);
+        for (const dx of [-6.8, 6.8]) c.plane(0.1, 20, line, cx + dx, 0.015, -SEG / 2, -Math.PI / 2);
+        for (const dz of [-SEG / 2 - 9.8, -SEG / 2 + 9.8, -SEG / 2]) c.plane(14, 0.1, line, cx, 0.015, dz, -Math.PI / 2);
+        c.add(new THREE.RingGeometry(1.7, 1.8, 24), line, cx, 0.016, -SEG / 2, -Math.PI / 2);
+        c.cyl(0.08, 0.08, 3.4, 8, metal, cx, 1.7, -SEG / 2 - 9.6);
+        c.box(1.8, 1.1, 0.06, flat('#f4f4f4', 0.5), cx, 3.4, -SEG / 2 - 9.4);
+        c.add(new THREE.TorusGeometry(0.23, 0.025, 6, 16), flat('#e8641c', 0.4, 0.4), cx, 3.0, -SEG / 2 - 9.1, Math.PI / 2);
+        c.sph(0.12, flat('#d9631c', 0.7), cx - s * 2, 0.12, -SEG / 2 + 3, 8, 6);
+        this.protos['dcourt' + s] = c.bake();
+      }
+      // a floodlight on a tall pole, lighting the yard
+      for (const s of [-1, 1]) {
+        const f = new Proto();
+        const x = s * (tw / 2 + 2.2);
+        f.cyl(0.1, 0.14, 9, 8, flat('#5c6168', 0.5, 0.6), x, 4.5, 0);
+        f.box(1.2, 0.5, 0.4, dark, x - s * 0.5, 9.1, 0, 0.5, 0, 0);
+        f.box(1.0, 0.36, 0.05, glow('#fff6dc', 3), x - s * 0.5, 9.0, 0.22, 0.5, 0, 0);
+        if (Q.detail >= 1) {
+          const cone = new THREE.ConeGeometry(4.5, 9, 16, 1, true);
+          f.add(cone, additive('#fff2d0', radialTex(), 0.07), x - s * 2.5, 4.6, 0, 0, 0, s * 0.25);
+          f.plane(12, 12, additive('#fff2d0', radialTex(), 0.18), x - s * 3, 0.03, 0, -Math.PI / 2);
+        }
+        this.protos['dflood' + s] = f.bake();
+      }
+      {
+        const b = new Proto(); // a bench
+        b.box(0.5, 0.06, 1.8, wood, 0, 0.45, 0);
+        b.box(0.06, 0.45, 1.8, wood, 0.24, 0.72, 0);
+        for (const dz of [-0.75, 0.75]) b.box(0.45, 0.45, 0.06, dark, 0, 0.22, dz);
+        this.protos.dbench = b.bake();
+      }
+      {
+        const t = new Proto(); // a tree
+        t.cyl(0.18, 0.25, 2.6, 8, flat('#4a3524', 0.9), 0, 1.3, 0);
+        t.sph(1.5, flat('#264d24', 0.9), 0, 3.4, 0, 10, 8);
+        t.sph(1.1, flat('#2f5a2a', 0.9), 0.6, 4.2, 0.3, 10, 8);
+        this.protos.dtree = t.bake(this.castDecor);
+      }
+      // dormitory blocks beside the yard, with lit windows
+      const wt = canvasTexture(256, 256, (ctx) => {
+        ctx.fillStyle = '#c9bfa8'; ctx.fillRect(0, 0, 256, 256);
+        const r = rng(31);
+        for (let y = 14; y < 256; y += 42) for (let x = 12; x < 256; x += 36) {
+          ctx.fillStyle = r() < 0.55 ? '#ffd88a' : '#1d2638';
+          ctx.fillRect(x, y, 22, 26);
+        }
+      });
+      wt.wrapS = wt.wrapT = THREE.RepeatWrapping; wt.repeat.set(3, 2.5);
+      const facade = mat({ map: wt, rough: 0.8, emissive: '#ffffff', emissiveMap: wt, emissiveIntensity: 0.5 }, false);
+      for (const s of [-1, 1]) {
+        const b = new Proto();
+        b.box(12, 15, SEG - 4, facade, s * (tw / 2 + 26), 7.5, -SEG / 2);
+        b.box(12.4, 0.6, SEG - 3.6, flat('#8a8070', 0.8), s * (tw / 2 + 26), 15.3, -SEG / 2);
+        this.protos['dblock' + s] = b.bake();
+      }
+    }
+
+    // ---- walls between zones: the building's front (seen from the yard) and the inside end walls
+    const wall = (name: string, halfW: number, H: number, m1: THREE.Material, sign: string, signBg: string) => {
+      const p = new Proto();
+      const W = 110, HH = 24, T = 0.6;
+      const side = (W / 2 - halfW);
+      for (const s of [-1, 1]) p.box(side, HH, T, m1, s * (halfW + side / 2), HH / 2, 0);
+      p.box(halfW * 2, HH - H, T, m1, 0, H + (HH - H) / 2, 0);
+      // a door frame and a sign over the opening
+      p.box(halfW * 2 + 0.6, 0.4, T + 0.2, dark, 0, H + 0.2, 0);
+      for (const s of [-1, 1]) p.box(0.3, H, T + 0.2, dark, s * (halfW + 0.15), H / 2, 0);
+      p.plane(6, 1.3, glow('#ffffff', 1.1, label(sign, 600, 130, signBg, '#ffffff', 72)), 0, H + 1.4, T / 2 + 0.02);
+      this.protos[name] = p.bake();
+    };
+    const ft = canvasTexture(256, 256, (ctx) => {
+      ctx.fillStyle = '#bfb39a'; ctx.fillRect(0, 0, 256, 256);
+      const r = rng(41);
+      for (let y = 18; y < 256; y += 64) for (let x = 16; x < 256; x += 48) { ctx.fillStyle = r() < 0.5 ? '#ffd88a' : '#1d2638'; ctx.fillRect(x, y, 26, 34); }
+    });
+    ft.wrapS = ft.wrapT = THREE.RepeatWrapping; ft.repeat.set(20, 4);
+    const front = mat({ map: ft, rough: 0.85, emissive: '#ffffff', emissiveMap: ft, emissiveIntensity: 0.45 }, false);
+    const inner = mat({ color: '#e4dac2', rough: 0.9, emissive: '#fff0d0', emissiveIntensity: 0.4 }, false);
+    // every doorway between zones is as big as the corridor (so the dining hall has a real end wall)
+    wall('dwall_corridor', Xc, Hc, front, m.name.he, m.accent);
+    wall('dwall_dining', Xc, Hc, front, 'חדר האוכל', '#7a1f1f');
+    wall('dwall_yard_from_corridor', Xc, Hc, inner, 'יציאה לחצר', '#1f6b3a');
+    wall('dwall_yard_from_dining', Xc, Hc, inner, 'יציאה לחצר', '#1f6b3a');
+    wall('dwall_dining_from_corridor', Xc, Hc, inner, 'חדר האוכל', '#7a1f1f');
+    wall('dwall_corridor_from_dining', Xc, Hc, inner, 'אגף החדרים', '#1f3b6b');
+  }
+
+  /** decoration of one 24 m segment of the boarding school */
+  private dormDecor(i: number, put: (proto: string, x: number, z: number, rotY?: number) => void,
+    addPerson: (pose: 'stand' | 'sit', type: Actor['type'], x: number, z: number, rotY: number, speed?: number) => void,
+    people: (n: number) => number, r: () => number, g: THREE.Group) {
+    const tw = this.trackW;
+    const zone = this.zoneOf(i), prev = this.zoneOf(i - 1);
+    // the wall at the start of a zone
+    if (i > 0 && zone !== prev) {
+      if (prev === 'yard') put('dwall_' + zone, 0, 0);
+      else put(`dwall_${zone}_from_${prev}`, 0, 0);
+    }
+    if (zone === 'corridor') {
+      const X = this.zoneHalfW('corridor');
+      put('dcorr', 0, 0);
+      for (const s of [-1, 1]) {
+        for (let k = 0; k < 4; k++) {
+          const z = -3 - k * 6;
+          put(`ddoor${(i * 2 + k + (s > 0 ? 1 : 0)) % 6}${s}`, 0, z);
+          const pick = (i * 5 + k * 3 + (s > 0 ? 2 : 0)) % 7;
+          if (pick === 0) put('dshoes', s * (X - 0.35), z - 1.0);
+          else if (pick === 3) put('dlaundry', s * (X - 0.5), z - 1.6);
+          else if (pick === 5 && k === 1) put('dcooler', s * (X - 0.35), z - 2.4, s > 0 ? -Math.PI / 2 : Math.PI / 2);
+        }
+        if ((i + (s > 0 ? 1 : 0)) % 3 === 0) put('dboard' + s, 0, -12);
+        if ((i + (s > 0 ? 0 : 1)) % 4 === 0) put('dfire' + s, 0, -18);
+        // students at the doors and walking down the corridor
+        const n = people(1);
+        for (let k = 0; k < n; k++) addPerson('stand', 'idle', s * (X - 0.55), -4.2 - k * 12 - r() * 2, s > 0 ? -Math.PI / 2 : Math.PI / 2);
+      }
+      if (i % 2 === 0) {
+        const side = i % 4 ? 1 : -1;
+        const sign = this.sign(i, 2.0, 0.5, side);
+        sign.position.set(side * (X - 0.04), 3.3, -12);
+        g.add(sign);
+      }
+      return;
+    }
+    if (zone === 'dining') {
+      const X = this.zoneHalfW('dining');
+      put('ddin', 0, 0);
+      const first = prev !== 'dining';
+      for (const s of [-1, 1]) {
+        if (first && s === (i % 2 ? 1 : -1)) { put('dcounter' + s, 0, -SEG / 2); continue; }
+        for (const tx of [tw / 2 + 2.2, tw / 2 + 5.6]) {
+          if (tx + 1.5 > X) continue;
+          put('dtable', s * tx, -SEG / 2);
+          const n = people(5);
+          for (let k = 0; k < n; k++) {
+            const sx = k % 2 ? 1 : -1;
+            addPerson('sit', 'sway', s * tx + sx * 1.0, -SEG / 2 - 4 + k * 1.9 + r() * 0.4, sx < 0 ? -Math.PI / 2 : Math.PI / 2);
+          }
+        }
+      }
+      return;
+    }
+    // the yard
+    put('dyard', 0, 0);
+    const court = i % 2 ? 1 : -1;
+    put('dcourt' + court, 0, 0);
+    put('dflood' + (i % 2 ? -1 : 1), 0, -6);
+    for (const s of [-1, 1]) {
+      put('dblock' + s, 0, 0);
+      if (s !== court) {
+        put('dtree', s * (tw / 2 + 5), -5);
+        put('dtree', s * (tw / 2 + 7.5), -17);
+        put('dbench', s * (tw / 2 + 2.4), -12, s > 0 ? Math.PI : 0);
+      }
+      const n = people(1);
+      for (let k = 0; k < n; k++) addPerson('stand', 'walk', s * (tw / 2 + 3 + r() * 4), -r() * SEG, r() < 0.5 ? 0 : Math.PI, 0.8 + r() * 0.5);
+    }
+    if (people(1) > 0) addPerson('stand', 'idle', court * (tw / 2 + 8), -SEG / 2 + 2, court > 0 ? -Math.PI / 2 : Math.PI / 2);
+  }
+
   // ------------------------------------------------------------------ New York ("69.67% אחוז מהישיבה")
   private buildCity() {
     const m = this.map;
@@ -1367,7 +1752,7 @@ export class Environment {
     const lmSide = Math.floor(i / N) % 2 ? 1 : -1;
     // the small ones share the side with the usual props; the big ones replace them
     const lmBig = !!lm && !['lm_pergola', 'lm_efratsign', 'lm_overpass', 'lm_mgate', 'lm_subway'].includes(lm);
-    const key = `${i % 24}|${jer}|${gate}|${lm}|${lmSide}`;
+    const key = m0.style === 'dorm' ? `dorm|${i % (this.dormCycle * 2)}|${i === 0}` : `${i % 24}|${jer}|${gate}|${lm}|${lmSide}`;
     const cached = this.staticCache.get(key);
     const st = new THREE.Group();
     const g = new THREE.Group();
@@ -1395,6 +1780,10 @@ export class Environment {
     const m = this.map;
     if (lm) put(lm === 'lm_overpass' || lm === 'lm_mgate' ? lm + '1' : lm + lmSide, 0, -SEG / 2);
 
+    if (m.style === 'dorm') {
+      this.dormDecor(i, put, addPerson, people, r, g);
+      return done();
+    }
     if (m.style === 'dungeon') {
       const wallX = tw / 2 + 4.5;
       put('arch', 0, 0);
@@ -1581,7 +1970,7 @@ export class Environment {
   /** Decide where tunnels go, a little ahead of the decorations (whole segments, random gaps). */
   private planTunnels(uptoSeg: number) {
     const tc = this.cfg.tunnels;
-    if (!tc?.enabled) return;
+    if (!tc?.enabled || this.map.noTunnels) return;
     const rand = (a: number, b: number) => a + Math.random() * (b - a);
     if (this.nextTunnelSeg < 0) this.nextTunnelSeg = Math.ceil(tc.firstAfterMeters / SEG);
     while (this.nextTunnelSeg <= uptoSeg + 1) {
@@ -1623,7 +2012,18 @@ export class Environment {
   }
 
   /** indoor zones of a mixed indoor/outdoor map (overridden per map style); Infinity = outdoors */
-  zoneCeiling(_d: number): number { return Infinity; }
+  zoneCeiling(d: number): number {
+    if (this.map.style !== 'dorm') return Infinity;
+    const i = Math.floor(d / SEG);
+    const zone = this.zoneOf(i);
+    let c = this.zoneH(zone);
+    // the doorways between zones are as high as the corridor
+    const off = d - i * SEG;
+    const door = this.zoneH('corridor');
+    if (off < 1.5 && i > 0 && this.zoneOf(i - 1) !== zone) c = Math.min(c, door);
+    if (SEG - off < 1.5 && this.zoneOf(i + 1) !== zone) c = Math.min(c, door);
+    return c;
+  }
 
   tunnelAt(d: number): TunnelZone | null {
     for (const z of this.tunnels) if (d >= z.d0 && d <= z.d1) return z;
@@ -1771,7 +2171,9 @@ export class Environment {
       g.addColorStop(0, 'rgba(255,255,255,0.95)'); g.addColorStop(0.55, 'rgba(255,255,255,0.6)'); g.addColorStop(1, 'rgba(255,255,255,0)');
       ctx.fillStyle = g; ctx.fillRect(0, 0, 128, 128);
     });
-    const m = new THREE.SpriteMaterial({ map: tex, color: c.color, transparent: true, depthWrite: false, fog: false, opacity: c.opacity });
+    // at night (the boarding school) the clouds are dim and bluish
+    const night = this.map.style === 'dorm';
+    const m = new THREE.SpriteMaterial({ map: tex, color: night ? '#3a4466' : c.color, transparent: true, depthWrite: false, fog: false, opacity: night ? c.opacity * 0.6 : c.opacity });
     const rnd = (a: number, b: number) => a + Math.random() * (b - a);
     for (let i = 0; i < c.count; i++) {
       const cloud = new THREE.Group();
@@ -1785,7 +2187,7 @@ export class Environment {
         cloud.add(s);
       }
       const side = Math.random() < 0.5 ? -1 : 1;
-      cloud.position.set(side * rnd(c.sideMeters[0], c.sideMeters[1]), rnd(c.height[0], c.height[1]) + this.hallH, 0);
+      cloud.position.set(side * rnd(c.sideMeters[0], c.sideMeters[1]), rnd(c.height[0], c.height[1]) + (this.map.style === 'dorm' ? this.zoneH('dining') : this.hallH), 0);
       this.group.add(cloud);
       this.clouds.push({ obj: cloud, d: (i / c.count) * c.spanMeters + rnd(0, 20) });
     }
