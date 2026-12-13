@@ -42,7 +42,9 @@ export interface GameConfig {
   powerups: {
     spawnOddsPerRow: number; minMetersBetween: number; weights: Record<string, number>;
     durations: Record<string, { base: number; perLevel: number }>; maxLevel: number;
-    superJumpHeightMultiplier: number; flightHeight: number; flightRiseSpeed: number; flightCoinSpacing: number;
+    superJumpHeightMultiplier: number; flightHeight: number; flightRiseSpeed: number;
+    /** flight / pogo stay under ceilings: look this many meters ahead, keep the head this far below */
+    ceilingLookahead: number; ceilingMargin: number; flightCoinSpacing: number;
     landingClearDistance: number; landingInvulnerableSeconds: number;
     /** swipe down while flying: drop speed (negative), roll on landing, invulnerability, meters cleared past the landing spot */
     /** "a call from Chezi" (pogo): jump height, slower gravity (longer in the air), currency spacing on the arc, landing area kept clear */

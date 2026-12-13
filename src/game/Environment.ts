@@ -1609,6 +1609,22 @@ export class Environment {
   }
 
   /** The tunnel the runner is inside of (or null). */
+  /**
+   * Height of the ceiling over track point d (Infinity = open sky): the hall ceiling on indoor maps,
+   * indoor zones of mixed maps, and tunnel roofs. Flight / pogo / jumps always stay under it.
+   */
+  ceilingAt(d: number): number {
+    let c = this.hallH > 0 ? this.hallH : Infinity;
+    const z = this.zoneCeiling(d);
+    if (z < c) c = z;
+    const tz = this.tunnelAt(d);
+    if (tz && tz.roof < c) c = tz.roof;
+    return c;
+  }
+
+  /** indoor zones of a mixed indoor/outdoor map (overridden per map style); Infinity = outdoors */
+  zoneCeiling(_d: number): number { return Infinity; }
+
   tunnelAt(d: number): TunnelZone | null {
     for (const z of this.tunnels) if (d >= z.d0 && d <= z.d1) return z;
     return null;

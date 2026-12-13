@@ -422,13 +422,13 @@ export class Track {
   }
 
   /** Coins high in the air for the flight power-up / headstart, switching lanes every few coins. */
-  addAirCoins(from: number, to: number, y: number) {
+  addAirCoins(from: number, to: number, y: number | ((d: number) => number)) {
     const sp = this.cfg.powerups.flightCoinSpacing;
     let lane = Math.floor(Math.random() * 3);
     let i = 0;
     for (let d = from; d < to; d += sp, i++) {
       if (i % 10 === 9) lane = Math.max(0, Math.min(2, lane + (Math.random() < 0.5 ? -1 : 1)));
-      this.coins.push({ d, x: this.laneX(lane), y, active: true });
+      this.coins.push({ d, x: this.laneX(lane), y: typeof y === 'number' ? y : y(d), active: true });
     }
     this.coins.sort((a, b) => a.d - b.d);
   }

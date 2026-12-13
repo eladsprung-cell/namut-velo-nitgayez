@@ -687,7 +687,35 @@ export class Game {
     this.grounded = false;
     this.vy = 0;
     this.runner.play('jump');
-    this.track.addAirCoins(this.playerD + 15, this.playerD + lengthMeters, pu.flightHeight + 0.9);
+    this.track.addAirCoins(this.playerD + 15, this.playerD + lengthMeters, (d) => this.flightTop(d) + 0.9);
+  }
+
+  /**
+   * An officer is about to lunge: make sure the runner can always dodge by changing lanes.
+   * If no neighbouring lane is free for the next few meters, the obstacles of the nearest one are removed.
+   */
+  private keepDodgeLaneFree(seconds: number) {
+    const tr = this.track;
+    const d0 = this.playerD - 2, d1 = this.playerD + (this.speed + this.cfg.obstacles.movingBusSpeed) * seconds + 8;
+    const blocking = (lane: number) => tr.obstacles.filter((o) => o.kind !== 'ramp' && Math.abs(o.x - tr.laneX(lane)) < o.halfW + 0.3
+      && o.d1 + (o.moving ? o.speed * seconds : 0) >= d0 && o.d0 - (o.moving ? o.speed * seconds : 0) <= d1);
+    const near = [this.lane - 1, this.lane + 1].filter((l) => l >= 0 && l <= 2);
+    if (near.some((l) => blocking(l).length === 0)) return;
+    const lane = near.sort((a, b) => blocking(a).length - blocking(b).length)[0];
+    for (const o of blocking(lane)) tr.removeObstacle(o);
+  }
+
+  /** lowest ceiling over [d0, d1] (Infinity = open sky) */
+  private ceilingMin(d0: number, d1: number) {
+    let c = Infinity;
+    for (let d = d0; d <= d1; d += 2) c = Math.min(c, this.env.ceilingAt(d));
+    return c;
+  }
+
+  /** flying height at track point d: flightHeight, but always under a ceiling / tunnel roof just ahead */
+  private flightTop(d: number) {
+    const pu = this.cfg.powerups;
+    return Math.max(this.cfg.obstacles.busHeight + 1.5, Math.min(pu.flightHeight, this.ceilingMin(d, d + pu.ceilingLookahead) - this.cfg.physics.standHeight - pu.ceilingMargin));
   }
 
   private endFlight() {
@@ -744,8 +772,11 @@ export class Game {
     const pc = this.cfg.powerups.pogo;
     const p = this.cfg.physics;
     const g = p.gravity * pc.gravityScale;
-    // straight up through tunnel roofs / the yeshiva ceiling, into the clouds
-    const h = pc.height;
+    // high up into the sky outdoors; indoors / in tunnels the peak stays under the ceiling
+    const g0 = this.cfg.physics.gravity * pc.gravityScale;
+    const range = this.speed * 2 * Math.sqrt((2 * pc.height) / g0) + 10;
+    const room = this.ceilingMin(this.playerD, this.playerD + range) - this.y - this.cfg.physics.standHeight - this.cfg.powerups.ceilingMargin;
+    const h = Math.max(2, Math.min(pc.height, room));
     this.pogo = true;
     this.flight = 'none';
     this.grounded = false; this.rolling = false; this.rollT = 0; this.dropRoll = false; this.airJumps = 1;
@@ -930,9 +961,11 @@ export class Game {
     // vertical
     const ground = this.track.groundHeight(this.x, this.playerD);
     if (this.flight === 'up' || this.flight === 'cruise') {
-      const target = pu.flightHeight;
-      this.y = Math.min(target, this.y + pu.flightRiseSpeed * dt);
-      this.flight = this.y >= target ? 'cruise' : 'up';
+      // rise to the flying height; dip down in time before a lower ceiling / tunnel roof ahead
+      const target = this.flightTop(this.playerD);
+      if (this.y < target) this.y = Math.min(target, this.y + pu.flightRiseSpeed * dt);
+      else this.y = Math.max(target, this.y - pu.flightRiseSpeed * 2 * dt);
+      this.flight = Math.abs(this.y - target) < 0.01 ? 'cruise' : 'up';
       this.grounded = false;
       this.vy = 0;
     } else {
@@ -965,10 +998,10 @@ export class Game {
       this.rollT -= dt;
       if (this.rollT <= 0) { this.rolling = false; this.rollT = 0; }
     }
-    // tunnel ceiling: a high jump inside a tunnel stops under the roof
-    const tz = this.env.tunnelAt(this.playerD);
-    if (tz && this.flight === 'none' && !this.pogo) {
-      const top = tz.roof - p.standHeight - 0.25;
+    // ceilings (indoor halls, tunnel roofs): every jump, flight and pogo stays under them
+    const ceil = this.env.ceilingAt(this.playerD);
+    if (ceil < Infinity) {
+      const top = ceil - p.standHeight - 0.25;
       if (this.y > top) { this.y = top; this.vy = Math.min(this.vy, 0); }
     }
     this.syncAnim();
@@ -1073,6 +1106,7 @@ export class Game {
         const can = this.policeShowT > 0 && this.officers.length > 0 && this.headstartLeft <= 0 && this.flight === 'none' && !this.pogo && !this.tutorial;
         if (can && (gb.next -= dt) <= 0) {
           gb.phase = 'warn'; gb.t = 0; gb.x = this.track.laneX(this.lane);
+          this.keepDodgeLaneFree(hz.warnSeconds + hz.lungeSeconds);
           this.audio.play('whistle');
           if (!gb.warned) { gb.warned = true; this.events.onToast(`🚨 ${t('policeGrab')}`); }
         }
@@ -1304,7 +1338,10 @@ export class Game {
     // the caught scene: the camera backs up a little so everyone fits
     const pull = this.state === 'caught' || this.state === 'over' ? 1 : 0;
     this.camPull += (pull - this.camPull) * Math.min(1, dt * 2.5);
-    this.camera.position.set(this.camX, cam.height + this.camY + this.camPull * cs.cameraUp, cam.distance + this.camPull * cs.cameraBack);
-    this.camera.lookAt(this.camX, 1.2 + this.camY, -cam.lookAhead);
+    // indoors / in tunnels the camera stays under the ceiling too (it used to rise above the yeshiva roof)
+    const camCeil = Math.min(this.env.ceilingAt(this.playerD - cam.distance), this.env.ceilingAt(this.playerD)) - 0.45;
+    const camYpos = Math.min(cam.height + this.camY + this.camPull * cs.cameraUp, camCeil);
+    this.camera.position.set(this.camX, camYpos, cam.distance + this.camPull * cs.cameraBack);
+    this.camera.lookAt(this.camX, Math.min(1.2 + this.camY, camYpos - 0.6), -cam.lookAhead);
   }
 }

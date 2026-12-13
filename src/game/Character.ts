@@ -52,6 +52,8 @@ const zeroPose = (): Pose => ({ legLx: 0, legRx: 0, legLz: 0, legRz: 0, kneeL: 0
 const PIVOT_H = 0.85; // roll/stumble pivot height (center of the body)
 const NECK_H = 1.62; // the "summoned" pose hangs from here (the collar)
 const THIGH = 0.45, SHIN = 0.43;
+/** the somersault at the start of a roll takes this long (then he stays low until the roll ends) */
+const ROLL_FLIP_SECONDS = 0.38;
 const rollBox = new THREE.Box3(), rollTmp = new THREE.Vector3();
 
 export interface ModeLook { tiltDegrees: number; swingDegrees: number; swingSpeed: number; blendSeconds: number }
@@ -200,10 +202,12 @@ export class Character {
     const riding = this.riding && !this.summoned && this.anim !== 'caught';
     const procRoll = this.anim === 'roll' && !riding && !hasClip('roll') && !this.dog;
     if (procRoll) {
-      const k = Math.min(1, this.animTime / this.rollDuration);
-      // tuck-and-roll at full size (the body used to shrink to 60% here, which looked like the character got smaller);
-      // the tucked pose keeps him compact, a model without a tuck pose is only squashed a little in height
-      this.pivot.rotation.x = -k * Math.PI * 2;
+      // a quick, tight somersault: one fast flip at the start of the roll (eased), then a low crouch
+      // until the roll ends. Full size (it used to shrink to 60%); the tuck pose keeps the body compact.
+      const flip = Math.min(this.rollDuration, ROLL_FLIP_SECONDS);
+      const k = Math.min(1, this.animTime / flip);
+      const e = k * k * (3 - 2 * k);
+      this.pivot.rotation.x = -e * Math.PI * 2;
       if (this.mixer) this.pivot.scale.set(1, 0.78, 1);
       this.pivot.position.y = PIVOT_H * 0.72;
     }
@@ -270,12 +274,15 @@ export class Character {
         p.legLx = 0.9; p.kneeL = -1.2; p.legRx = -0.25; p.kneeR = -0.5;
         p.armLx = -2.6; p.armRx = -2.6; p.armLz = -0.2; p.armRz = 0.2; p.bodyRx = 0.1;
         break;
-      case 'roll':
-        // a tight ball: chest curled onto the knees, arms hugging the shins
-        p.legLx = p.legRx = 1.6; p.kneeL = p.kneeR = -2.2;
-        p.armLx = p.armRx = 1.2; p.armLz = 0.25; p.armRz = -0.25;
-        p.bodyRx = 1.0;
+      case 'roll': {
+        // a tight ball during the flip (chest on the knees, arms hugging the shins), then a low crouch
+        const inFlip = t < ROLL_FLIP_SECONDS;
+        p.legLx = p.legRx = inFlip ? 1.9 : 1.3; p.kneeL = p.kneeR = inFlip ? -2.4 : -2.0;
+        p.armLx = p.armRx = inFlip ? 1.5 : 0.45; p.armLz = inFlip ? 0.3 : -0.25; p.armRz = inFlip ? -0.3 : 0.25;
+        p.bodyRx = inFlip ? 1.25 : 0.55;
+        if (!inFlip) p.bodyY = -0.3;
         break;
+      }
       case 'stumble':
         p.legLx = Math.sin(t * 14) * 0.5; p.legRx = -p.legLx; p.kneeL = p.kneeR = -0.3;
         p.armLx = -1.8 + Math.sin(t * 20) * 0.6; p.armRx = -1.8 - Math.sin(t * 20) * 0.6; p.bodyRx = -0.2;
@@ -321,7 +328,7 @@ export class Character {
     const pr = this.parts!;
     const target = this.targetPose();
     // fast follow for normal actions (keeps the run cycle crisp), slow while blending into/out of a mode
-    const rate = this.blendT > 0 ? 3 / Math.max(0.05, this.look.blendSeconds) : this.anim === 'jump' || this.anim === 'roll' ? 30 : 45;
+    const rate = this.blendT > 0 ? 3 / Math.max(0.05, this.look.blendSeconds) : this.anim === 'roll' ? 70 : this.anim === 'jump' ? 30 : 45;
     const k = 1 - Math.exp(-rate * dt);
     for (const key of POSE_KEYS) this.pose[key] += (target[key] - this.pose[key]) * k;
     const p = this.pose;
