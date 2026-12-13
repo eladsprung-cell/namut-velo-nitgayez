@@ -1052,10 +1052,10 @@ export class Game {
       }
     }
 
-    // police: one more officer every joinEverySeconds of this run
+    // police: the first officer (with the dog) from the start if firstAtStart, then one more every joinEverySeconds
     const pol = c.police;
     if (!this.tutorial) this.policeClock += dt * this.policeSpeedup;
-    const due = Math.min(pol.max, Math.floor(this.policeClock / pol.joinEverySeconds));
+    const due = this.tutorial ? 0 : Math.min(pol.max, (pol.firstAtStart ? 1 : 0) + Math.floor(this.policeClock / pol.joinEverySeconds));
     if (this.officersWanted < due) this.addOfficer();
     if (this.policeShowT > 0) this.policeShowT -= dt;
 

@@ -81,6 +81,8 @@ export interface GameConfig {
   boxes: { oddsPerRow: number; minMetersBetween: number; superShare: number };
   police: {
     joinEverySeconds: number; max: number;
+    /** the first officer and the dog chase from the start of the run */
+    firstAtStart?: boolean;
     perOfficer: { stumbleWindowMultiplier: number; stumbleDistanceMultiplier: number; chaseSpeedMultiplier: number };
     minStumbleWindow: number; minStumbleDistance: number; showOnJoinSeconds: number; showDistance: number;
     formation: [number, number][];
