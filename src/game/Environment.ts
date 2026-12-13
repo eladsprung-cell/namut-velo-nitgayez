@@ -2002,6 +2002,14 @@ export class Environment {
    * Height of the ceiling over track point d (Infinity = open sky): the hall ceiling on indoor maps,
    * indoor zones of mixed maps, and tunnel roofs. Flight / pogo / jumps always stay under it.
    */
+  /** the lowest ceiling this map can ever have (halls, dorm corridors and doorways, tunnel roofs); Infinity = none */
+  lowestCeiling(): number {
+    let c = this.hallH > 0 ? this.hallH : Infinity;
+    if (this.map.style === 'dorm') c = Math.min(c, this.zoneH('corridor'), this.zoneH('dining'));
+    if (this.cfg.tunnels?.enabled && !this.map.noTunnels) c = Math.min(c, this.tunnel.roofHeight);
+    return c;
+  }
+
   ceilingAt(d: number): number {
     let c = this.hallH > 0 ? this.hallH : Infinity;
     const z = this.zoneCeiling(d);

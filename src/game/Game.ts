@@ -710,10 +710,13 @@ export class Game {
     return c;
   }
 
-  /** flying height at track point d: flightHeight, but always under a ceiling / tunnel roof just ahead */
-  private flightTop(d: number) {
+  /**
+   * The flying height: one fixed height for the whole flight (it never goes up and down with the roofs):
+   * flightHeight, but low enough to pass under the lowest ceiling / tunnel roof this map has.
+   */
+  private flightTop(_d?: number) {
     const pu = this.cfg.powerups;
-    const ceil = this.ceilingMin(d, d + pu.ceilingLookahead);
+    const ceil = this.env.lowestCeiling();
     // under a ceiling the camera (which follows him up) must stay well below the beams / arches / lamps,
     // or it flies through them and the screen fills up with the ceiling
     const cam = this.cfg.camera;
