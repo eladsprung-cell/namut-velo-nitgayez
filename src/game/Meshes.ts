@@ -565,17 +565,36 @@ export class MeshFactory {
       ring.name = 'ring';
       g.add(ring);
       if (type.startsWith('letter_') || type.startsWith('wletter_')) {
-        // word letter: a glowing tile with the letter on both sides (daily = blue, weekly = purple)
+        // word letter: a big glowing tile with the letter on both sides (daily = blue, weekly = gold),
+        // with a tall light beam so it can be seen from far away. Size / colors: game.json "letters".
+        const lc = this.cfg.letters;
         const weekly = type.startsWith('w');
+        const col = weekly ? lc.weeklyColor : lc.dailyColor;
         const ch = type.slice(type.indexOf('_') + 1);
-        const tex = canvasTexture(128, 128, (ctx) => {
-          ctx.fillStyle = weekly ? '#6a1fa8' : '#1d4fa8'; ctx.fillRect(0, 0, 128, 128);
-          ctx.strokeStyle = '#ffe680'; ctx.lineWidth = 10; ctx.strokeRect(5, 5, 118, 118);
-          hebrewText(ctx, ch, 64, 70, ch.length > 1 ? 74 : 88, '#ffffff');
+        const tex = canvasTexture(256, 256, (ctx) => {
+          const gr = ctx.createLinearGradient(0, 0, 0, 256);
+          gr.addColorStop(0, new THREE.Color(col).lerp(new THREE.Color('#ffffff'), 0.25).getStyle()); gr.addColorStop(1, col);
+          ctx.fillStyle = gr; ctx.fillRect(0, 0, 256, 256);
+          ctx.strokeStyle = weekly ? '#fff6c8' : '#ffffff'; ctx.lineWidth = 16; ctx.strokeRect(8, 8, 240, 240);
+          ctx.lineWidth = 10; ctx.strokeStyle = 'rgba(0,0,0,.55)';
+          ctx.font = `bold ${ch.length > 1 ? 150 : 180}px "Rubik Variable", "Noto Sans Hebrew", Arial, sans-serif`;
+          ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+          ctx.strokeText(ch, 128, 140);
+          hebrewText(ctx, ch, 128, 140, ch.length > 1 ? 150 : 180, '#ffffff');
         });
-        const face = lambert('#ffffff', { map: tex, emissive: weekly ? '#3a1455' : '#1a2a55' });
-        const edge = lambert('#ffe680', { emissive: '#554400' });
+        const face = lambert('#ffffff', { map: tex, emissive: '#ffffff', emissiveMap: tex });
+        (face as THREE.MeshLambertMaterial).emissiveIntensity = 0.45;
+        const edge = lambert(weekly ? '#ffe9a0' : '#cfe0ff', { emissive: col });
         item.add(new THREE.Mesh(new THREE.BoxGeometry(0.85, 0.85, 0.12), [edge, edge, edge, edge, face, face]));
+        item.scale.setScalar(lc.scale);
+        ring.scale.setScalar(lc.scale); halo.scale.setScalar(lc.scale * 1.3);
+        (ring.material as THREE.MeshBasicMaterial).color.set(col).multiplyScalar(1.8);
+        // a light beam up into the sky
+        if (lc.beamHeight > 0) {
+          const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.45, lc.beamHeight, 10, 1, true), additive(col, beamTex(), 0.55));
+          beam.position.y = lc.beamHeight / 2 - 0.3;
+          g.add(beam);
+        }
         return g;
       }
       switch (type) {

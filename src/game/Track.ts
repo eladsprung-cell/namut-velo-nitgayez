@@ -146,7 +146,8 @@ export class Track {
       if (!pk.obj.parent) this.group.add(pk.obj);
       pk.obj.position.set(pk.x, pk.y + Math.sin(this.spin * 1.3 + pk.d) * 0.08, -(pk.d - playerD));
       const item = pk.obj.getObjectByName('item');
-      if (item) item.rotation.y = this.spin;
+      // letters only turn a little, so they stay readable
+      if (item) item.rotation.y = pk.kind === 'letter' || pk.kind === 'wletter' ? Math.sin(this.spin * 0.6) * 0.45 : this.spin;
     }
     let n = 0;
     const maxD = playerD + this.cfg.render.viewDistance;

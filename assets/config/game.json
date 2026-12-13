@@ -303,6 +303,7 @@
       "lowerBelowFps": 30
     }
   },
+  "letters": { "_doc": "Daily / weekly word letters on the track. scale = size (1 = the old size); dailyColor = blue, weeklyColor = gold (also used for the letter tiles on screen and in the menus); beamHeight = a light beam above the letter so it can be seen from far away (0 = none).", "scale": 1.7, "dailyColor": "#1f6fe0", "weeklyColor": "#d9a400", "beamHeight": 9 },
   "clouds": { "_doc": "Clouds high in the sky, seen mostly when flying (Milner / headstart) or on the pogo. height = meters above the ground (on the yeshiva map: above the roof); sideMeters = how far to the sides; spanMeters = they repeat along this many meters; size = cloud width.", "enabled": true, "count": 22, "spanMeters": 320, "height": [16, 34], "sideMeters": [3, 45], "size": [9, 20], "color": "#ffffff", "opacity": 0.85 },
   "tunnels": {
     "_doc": "Tunnels on every map (looks per map in maps.json 'tunnel'). A tunnel is lengthSegments x 24 m long; the first starts after firstAfterMeters, then one every gapMeters (random in range). fadeMeters: how long the light takes to change at the portals. lampEveryMeters: wall lamp spacing. shadeOpacity: how dark the floor inside looks from outside. exitGlow: a soft haze over the exit seen from inside (0 = none). exitFadeMeters: the light brightens gradually over this many meters before the exit and is back to normal right at the exit. lightIntensity/lightDistance: warm light that follows the runner inside (Medium/High only).",

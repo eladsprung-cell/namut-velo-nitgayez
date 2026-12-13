@@ -1003,7 +1003,7 @@ export class Game {
       if (pk.y < this.y - 0.6 || pk.y > this.y + h + 0.6) continue;
       pk.active = false;
       if (pk.kind !== 'letter' && pk.kind !== 'wletter') this.particles.sparkle(pk.x, pk.y, pk.d, POWER_COLORS[pk.kind] ?? '#ffffff', 14, 3.5, this.speed);
-      else this.particles.sparkle(pk.x, pk.y, pk.d, pk.kind === 'letter' ? '#7fb2ff' : '#c58cff', 14, 3.5, this.speed);
+      else this.particles.sparkle(pk.x, pk.y, pk.d, pk.kind === 'letter' ? this.cfg.letters.dailyColor : this.cfg.letters.weeklyColor, 14, 3.5, this.speed);
       if ((POWERUPS as readonly string[]).includes(pk.kind)) this.activate(pk.kind as PowerType);
       else if (pk.kind === 'chezi') this.startPogo();
       else if (pk.kind === 'box' || pk.kind === 'superBox') {

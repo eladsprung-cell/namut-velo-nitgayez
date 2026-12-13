@@ -60,6 +60,9 @@ async function boot() {
   const cal = new Calendar(cfg.events);
   const progress = new Progress(cfg, save, eco, cal, t);
 
+  // word letter colors for the screens (same as on the track)
+  document.documentElement.style.setProperty('--daily', cfg.game.letters.dailyColor);
+  document.documentElement.style.setProperty('--weekly', cfg.game.letters.weeklyColor);
   let ui!: UI;
   let updUI!: UpdatesUI;
   const game = new Game(document.getElementById('game')!, cfg, audio, save, {

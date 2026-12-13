@@ -62,6 +62,8 @@ export interface GameConfig {
   dog: { sideOffset: number; aheadOffset: number; hopEverySeconds: [number, number]; hopHeight: number };
   graphics: GraphicsConfig;
   /** tunnels on every map (looks per map: MapDef.tunnel) */
+  /** daily / weekly word letters on the track */
+  letters: { scale: number; dailyColor: string; weeklyColor: string; beamHeight: number };
   /** clouds high in the sky (seen when flying / on the pogo) */
   clouds: { enabled: boolean; count: number; spanMeters: number; height: [number, number]; sideMeters: [number, number]; size: [number, number]; color: string; opacity: number };
   tunnels: {
