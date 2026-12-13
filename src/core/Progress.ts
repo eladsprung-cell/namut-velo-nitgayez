@@ -5,7 +5,7 @@ import { Economy } from './Economy';
 import { SaveManager } from './Save';
 import { wordLetters } from './Words';
 import type { RunStats } from '../game/Game';
-import { Challenges, RUN_STATS } from './Challenges';
+import { ChallengeKind, Challenges, RUN_STATS } from './Challenges';
 
 /** What the game reports while running (polled) and at the end of a run. */
 export interface LiveRun { stats: RunStats; score: number; distance: number }
@@ -41,14 +41,14 @@ export class Progress {
     private tr: (key: string) => string) {
     this.ensureMissionBase();
     this.ch = new Challenges(cfg, save, cal, tr, (s) => this.lifetime(s));
-    this.ch.onDone = (kind, text) => this.onToast(`${kind === 'daily' ? '📅' : '🏆'} ${this.tr(kind === 'daily' ? 'dailyDone' : 'weeklyDone')}: ${text}`);
+    this.ch.onDone = (kind, text) => this.onToast(`${kind === 'daily' ? '📅' : kind === 'weekly' ? '🏆' : '🌙'} ${this.tr(kind + 'Done')}: ${text}`);
   }
 
   /** Claim a finished daily/weekly mission; its rewards are queued for display. */
-  claimChallenge(kind: 'daily' | 'weekly', i: number): boolean {
+  claimChallenge(kind: ChallengeKind, i: number): boolean {
     const rewards = this.ch.claim(kind, i);
     if (!rewards) return false;
-    const title = this.tr(kind === 'daily' ? 'dailyMissions' : 'weeklyMissions');
+    const title = this.tr(`${kind}Missions`);
     for (const r of rewards) {
       if ((r.type === 'box' || r.type === 'superBox') && r.amount > 1) for (let k = 0; k < r.amount; k++) this.grant({ type: r.type, amount: 1 }, title);
       else this.grant(r, title);

@@ -1,14 +1,15 @@
-// Daily (3) and weekly (5) missions that never run out.
+// Daily (3), weekly (5) and monthly (10) missions.
 // Each mission is made from a template in config/challenges.json. Its target grows with the
-// difficulty level, which goes up every time a mission of that kind is completed and never resets.
-// A completed mission is replaced by a new, harder one as soon as its reward is claimed;
-// a new day (or week) replaces all of them at the current difficulty.
+// difficulty level, which goes up every time a mission of that kind is claimed and never resets.
+// Claimed missions are NOT replaced: when all are done the list shows "done" with a countdown,
+// and a new day / week / month brings a full new set at the current (higher) difficulty.
 import { AllConfigs, Reward } from './config';
 import { Calendar } from './Calendar';
 import { SaveManager } from './Save';
 import type { LiveRun } from './Progress';
 
-export type ChallengeKind = 'daily' | 'weekly';
+export type ChallengeKind = 'daily' | 'weekly' | 'monthly';
+export const CHALLENGE_KINDS: ChallengeKind[] = ['daily', 'weekly', 'monthly'];
 
 export interface ChallengeTemplate {
   id: string;
@@ -35,10 +36,12 @@ export interface ChallengeKindConfig {
   rewards: { currency: number; currencyGrowthPerLevel: number; keys: number; keysEveryLevels: number; boxEveryLevels: number; superBoxEveryLevels: number; superBoxes: number };
 }
 
-export interface ChallengesConfig { daily: ChallengeKindConfig; weekly: ChallengeKindConfig; templates: ChallengeTemplate[] }
+export interface ChallengesConfig { daily: ChallengeKindConfig; weekly: ChallengeKindConfig; monthly: ChallengeKindConfig; templates: ChallengeTemplate[] }
 
 export interface Challenge {
   tpl: string; n: number; level: number; base: number; best: number; done: boolean; reward: Reward[];
+  /** reward already taken */
+  claimed?: boolean;
 }
 
 export interface ChallengeState { period: string; level: number; completed: number; list: Challenge[] }
@@ -74,14 +77,26 @@ export class Challenges {
 
   private get c(): ChallengesConfig { return this.cfg.challenges; }
 
-  private period(kind: ChallengeKind) { return kind === 'daily' ? this.cal.dateKey() : this.cal.weekId(); }
+  private period(kind: ChallengeKind) {
+    if (kind === 'daily') return this.cal.dateKey();
+    if (kind === 'weekly') return this.cal.weekId();
+    return this.cal.dateKey().slice(0, 7); // 'YYYY-MM' (Israel time)
+  }
 
   /** When the current list is replaced (ms). */
   refreshAt(kind: ChallengeKind): number {
     if (kind === 'weekly') return this.cal.nextWeekStart();
     const key = this.cal.dateKey();
+    if (kind === 'monthly') {
+      const [y, m] = key.split('-').map(Number);
+      const next = m === 12 ? `${y + 1}-01-01` : `${y}-${String(m + 1).padStart(2, '0')}-01`;
+      return this.cal.midnight(next);
+    }
     return this.cal.midnight(Calendar.addDays(key, 1));
   }
+
+  /** All missions of this kind claimed: nothing left until the refresh. */
+  allDone(kind: ChallengeKind) { return this.state(kind).list.every((c) => c.claimed); }
 
   /** The state for a kind, refreshed for a new day/week and always full. */
   state(kind: ChallengeKind): ChallengeState {
@@ -96,6 +111,7 @@ export class Challenges {
       st.list = [];
       changed = true;
     }
+    // fill a new (or old-version) list; claimed missions keep their place until the next period
     while (st.list.length < k.count) { st.list.push(this.make(kind, st)); changed = true; }
     if (st.list.length > k.count) { st.list.length = k.count; changed = true; }
     if (changed) this.save.save();
@@ -156,7 +172,7 @@ export class Challenges {
   /** Mark finished missions (during a run with live data, or after it). */
   check(live: LiveRun | null) {
     let changed = false;
-    for (const kind of ['daily', 'weekly'] as ChallengeKind[]) {
+    for (const kind of CHALLENGE_KINDS) {
       const st = this.state(kind);
       for (const ch of st.list) {
         if (ch.done) continue;
@@ -173,23 +189,23 @@ export class Challenges {
   }
 
   claimable(kind?: ChallengeKind): number {
-    const kinds: ChallengeKind[] = kind ? [kind] : ['daily', 'weekly'];
-    return kinds.reduce((a, k) => a + this.state(k).list.filter((c) => c.done).length, 0);
+    const kinds: ChallengeKind[] = kind ? [kind] : CHALLENGE_KINDS;
+    return kinds.reduce((a, k) => a + this.state(k).list.filter((c) => c.done && !c.claimed).length, 0);
   }
 
   /**
-   * Claim a finished mission: returns its rewards (the caller grants and shows them) and puts a new,
-   * harder mission in its place. Cumulative missions start counting from now.
+   * Claim a finished mission: returns its rewards (the caller grants and shows them). The mission stays
+   * (marked claimed) - no replacement until the next day / week / month. The difficulty goes up.
    */
   claim(kind: ChallengeKind, index: number): Reward[] | null {
     const st = this.state(kind);
     const ch = st.list[index];
-    if (!ch || !ch.done) return null;
+    if (!ch || !ch.done || ch.claimed) return null;
+    ch.claimed = true;
     st.completed++;
     st.level += this.c[kind].levelPerCompletion;
-    const lk = kind === 'daily' ? 'dailyMissions' : 'weeklyMissions';
+    const lk = `${kind}Missions`;
     this.save.data.lifetime[lk] = (this.save.data.lifetime[lk] ?? 0) + 1;
-    st.list[index] = this.make(kind, { ...st, list: st.list.filter((_, i) => i !== index) });
     this.save.save();
     return ch.reward;
   }

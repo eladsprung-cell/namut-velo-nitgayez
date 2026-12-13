@@ -294,7 +294,7 @@
   "weeklyDone": "Weekly mission done",
   "newIn": "New in {t}",
   "oneRun": "in one run",
-  "challengesNote": "Every mission you finish is replaced right away by a harder one — with bigger rewards.",
+  "challengesNote": "3 missions a day, 5 a week and 10 a month. Every new day / week / month brings a fresh, harder set — with bigger rewards.",
   "ch_coins": "Collect {n} Prayer Attendance",
   "ch_distance": "Run {n} m",
   "ch_rolls": "Roll {n} times",
@@ -378,5 +378,14 @@
   "err_group-not-found": "No group with that code",
   "err_group-name": "Give the group a name",
   "err_too-many-groups": "You've reached the groups limit",
-  "err_group-full": "The group is full"
+  "err_group-full": "The group is full",
+  "monthlyMissions": "Monthly Missions",
+  "monthlyDone": "Monthly mission done",
+  "dailyAllDone": "All done for today! 🎉",
+  "weeklyAllDone": "All done for this week! 🎉",
+  "monthlyAllDone": "All done for this month! 🎉",
+  "nextSetIn": "New missions in",
+  "tab_daily": "Daily",
+  "tab_weekly": "Weekly",
+  "tab_monthly": "Monthly"
 }

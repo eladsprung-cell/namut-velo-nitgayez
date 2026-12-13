@@ -1,5 +1,6 @@
 // Screens for missions, awards, the daily word, the weekly leaderboard, the Shabbat block,
 // reward pop-ups, plus the extra buttons on the main menu and the info on the pause screen.
+import type { ChallengeKind } from '../core/Challenges';
 import { AllConfigs, L, Prize, Reward, t } from '../core/config';
 import { Calendar } from '../core/Calendar';
 import { Granted, Progress } from '../core/Progress';
@@ -128,7 +129,7 @@ export class MetaUI {
   }
 
   // ================================================================ missions
-  private missionTab: 'sets' | 'daily' | 'weekly' = 'daily';
+  private missionTab: 'sets' | ChallengeKind = 'daily';
   private missionTimer = 0;
 
   private buildMissions() {
@@ -137,9 +138,10 @@ export class MetaUI {
         <div class="panel tall">
           <h2>🎯 ${t('missions')}</h2>
           <div class="tabs seg">
-            <button class="tab" data-mt="daily">📅 ${t('dailyMissions')}<span class="badge" hidden></span></button>
-            <button class="tab" data-mt="weekly">🏆 ${t('weeklyMissions')}<span class="badge" hidden></span></button>
-            <button class="tab" data-mt="sets">⭐ ${t('missionSetsTab')} <span class="gold" id="mi-mult"></span></button>
+            <button class="tab" data-mt="daily">📅 ${t('tab_daily')}<span class="badge" hidden></span></button>
+            <button class="tab" data-mt="weekly">🏆 ${t('tab_weekly')}<span class="badge" hidden></span></button>
+            <button class="tab" data-mt="monthly">🌙 ${t('tab_monthly')}<span class="badge" hidden></span></button>
+            <button class="tab" data-mt="sets">⭐ ${t('missionSetsTab')}<span class="gold" id="mi-mult"></span></button>
           </div>
           <div class="mi-head"><span class="muted" id="mi-hint"></span><span class="refresh-pill" id="mi-timer" hidden></span></div>
           <div class="mission-list scroll-list" id="mi-list"></div>
@@ -149,7 +151,7 @@ export class MetaUI {
     s.querySelector('#mi-back')!.addEventListener('click', () => this.ui.show('menu'));
     s.querySelectorAll<HTMLButtonElement>('[data-mt]').forEach((b) => b.addEventListener('click', () => {
       this.audio.play('button');
-      this.missionTab = b.dataset.mt as 'sets' | 'daily' | 'weekly';
+      this.missionTab = b.dataset.mt as 'sets' | ChallengeKind;
       this.openMissions();
     }));
   }
@@ -175,22 +177,32 @@ export class MetaUI {
     }));
   }
 
-  /** Daily / weekly mission cards with progress, reward and a claim button. */
-  private challengeRows(container: HTMLElement, kind: 'daily' | 'weekly') {
+  /** Daily / weekly / monthly mission cards with progress, reward and a claim button.
+   *  Claimed missions stay in the list (marked ✅); when all are claimed a "done" banner
+   *  with a countdown to the next set is shown on top. */
+  private challengeRows(container: HTMLElement, kind: ChallengeKind) {
     const ch = this.progress.ch;
     const st = ch.state(kind);
     container.innerHTML = '';
+    if (ch.allDone(kind)) {
+      container.appendChild(this.ui.el(`
+        <div class="ch-alldone">
+          <div class="big">🏁</div>
+          <div class="ttl">${t(kind + 'AllDone')}</div>
+          <div class="muted">${t('nextSetIn')} <b class="ch-count"></b></div>
+        </div>`));
+    }
     st.list.forEach((c, i) => {
       const prog = ch.progressOf(c);
       const pct = Math.round((prog / c.n) * 100);
       const tpl = ch.template(c.tpl);
       const reward = c.reward.map((r) => `<span class="rw-chip">${prizeIcon(r.type)} ${r.type === 'box' || r.type === 'superBox' ? (r.amount > 1 ? `×${r.amount} ` : '') + t('rw_' + r.type) : fmt(r.amount)}</span>`).join('');
       const row = this.ui.el(`
-        <div class="mission ch-card ${kind}${c.done ? ' ready' : ''}" style="animation-delay:${i * 60}ms">
-          <div class="m-text">${tpl?.inRun ? '⚡ ' : ''}${esc(ch.text(c))}</div>
+        <div class="mission ch-card ${kind}${c.claimed ? ' claimed' : c.done ? ' ready' : ''}" style="animation-delay:${i * 60}ms">
+          <div class="m-text">${c.claimed ? '✅ ' : tpl?.inRun ? '⚡ ' : ''}${esc(ch.text(c))}</div>
           <div class="m-bar"><i style="width:${pct}%"></i></div>
           <div class="m-foot"><span>${fmt(prog)} / ${fmt(c.n)} · ${t('level')} ${c.level + 1}</span><span class="rw-row">${reward}</span></div>
-          ${c.done ? `<button class="btn small claim-btn" data-claim="${i}">🎁 ${t('claim')}</button>` : ''}
+          ${c.done && !c.claimed ? `<button class="btn small claim-btn" data-claim="${i}">🎁 ${t('claim')}</button>` : ''}
         </div>`);
       container.appendChild(row);
     });
@@ -212,8 +224,8 @@ export class MetaUI {
       b.classList.toggle('active', b.dataset.mt === tab);
       const k = b.dataset.mt;
       const badge = b.querySelector('.badge') as HTMLElement | null;
-      if (badge && (k === 'daily' || k === 'weekly')) {
-        const n = this.progress.ch.claimable(k);
+      if (badge && k && k !== 'sets') {
+        const n = this.progress.ch.claimable(k as ChallengeKind);
         badge.hidden = n === 0;
         badge.textContent = String(n);
       }
@@ -234,8 +246,11 @@ export class MetaUI {
         const left = this.progress.ch.refreshAt(tab) - this.cal.now();
         if (left <= 0) { this.openMissions(); return; }
         timer.textContent = `⏳ ${t('newIn').replace('{t}', durationShort(left))}`;
+        const cd = list.querySelector('.ch-count');
+        if (cd) cd.textContent = durationShort(left);
       };
       this.challengeRows(list, tab);
+      this.ui.show('missions');
       tick();
       this.missionTimer = window.setInterval(tick, 1000);
     }
