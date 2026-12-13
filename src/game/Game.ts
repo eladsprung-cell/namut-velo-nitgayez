@@ -343,6 +343,9 @@ export class Game {
     this.dogShadow.position.set(this.dogX, 0.02, this.dogZ);
   }
 
+  /** the current map's difficulty (maps.json → difficulty) */
+  private mapDifficulty: NonNullable<MapDef['difficulty']> = {};
+
   async setup(map: MapDef, runnerId: string) {
     this.setMap(map, false);
     const chars = this.all.characters;
@@ -367,6 +370,8 @@ export class Game {
     this.meshes.style = map.style;
     this.track.mapWeights = map.patternWeights ?? {};
     this.track.stairsShare = map.stairsShare ?? 0;
+    this.mapDifficulty = map.difficulty ?? {};
+    this.track.gapMultiplier = map.difficulty?.gapMultiplier ?? 1;
     this.scene.add(this.env.group);
     const l = map.light ?? { sun: '#ffffff', sunIntensity: 2, sky: '#fff8e8', ground: '#806a50', hemiIntensity: 1.2, envIntensity: 0.5, exposure: 1 };
     this.sun.color.set(l.sun);
@@ -379,7 +384,7 @@ export class Game {
     this.baseLight = { hemi: this.hemi.intensity, sun: l.sunIntensity, env: l.envIntensity, exposure: l.exposure, fog: new THREE.Color(map.fogColor) };
     this.tunnelLight?.color.set(this.env.tunnel.lamp);
     this.tunnelF = -1;
-    this.dustColor = map.style === 'yeshiva' ? '#d9ccb0' : map.ground ?? '#b8a88a';
+    this.dustColor = map.style === 'yeshiva' ? '#d9ccb0' : map.style === 'dungeon' ? '#6b6258' : map.ground ?? '#b8a88a';
     if (goToMenu) this.toMenu();
   }
 
@@ -888,7 +893,9 @@ export class Game {
     const p = c.physics;
     const pu = c.powerups;
     this.runTime += dt;
-    const baseSpeed = this.tutorial ? c.tutorial.speed : Math.min(c.speed.max, c.speed.start + c.speed.increasePerSecond * this.runTime);
+    const df = this.mapDifficulty;
+    const baseSpeed = this.tutorial ? c.tutorial.speed
+      : Math.min(c.speed.max * (df.speedMultiplier ?? 1), c.speed.start * (df.speedMultiplier ?? 1) + c.speed.increasePerSecond * (df.increaseMultiplier ?? 1) * this.runTime);
     const av = this.all.boards.abilityValues;
     this.speed = this.headstartLeft > 0 ? baseSpeed * c.boosters.headstartSpeedMultiplier
       : baseSpeed * (this.hasAbility('speedUp') ? av.speedUp : 1);

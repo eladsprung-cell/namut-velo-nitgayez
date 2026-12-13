@@ -55,6 +55,8 @@ export class Track {
   mapWeights: Record<string, number> = {};
   /** share of ramps drawn as stairs on this map */
   stairsShare = 0;
+  /** harder maps: shorter gaps between rows */
+  gapMultiplier = 1;
   /** rabbi names for the shtenders */
   names: { next(): string } | null = null;
   private cursor = 0;
@@ -377,7 +379,7 @@ export class Track {
       }
     }
 
-    const gap = this.rnd(sp.rowGapMinSeconds, sp.rowGapMaxSeconds) * speed;
+    const gap = this.rnd(sp.rowGapMinSeconds, sp.rowGapMaxSeconds) * speed * this.gapMultiplier;
     // maybe a power-up in the gap after this row (all obstacles of the row have ended there)
     const pu = this.cfg.powerups;
     const pd = start + length + gap * 0.5;

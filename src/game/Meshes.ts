@@ -505,11 +505,13 @@ export class MeshFactory {
     const W = o.busWidth, H = o.busHeight, RL = o.rampLength;
     const p = new THREE.Group();
     const n = 12, rise = H / n, run = RL / n;
-    const tread = style === 'yeshiva' ? mat({ map: woodTex('#8a5a32', 3, 'stair'), rough: 0.6 })
-      : style === 'efrat' ? mat({ map: stoneTex('#d8c9a8', 3, 'stair'), rough: 0.85 })
+    const kind = style === 'market' ? 'efrat' : style === 'newyork' ? 'bus' : style;
+    const tread = kind === 'yeshiva' ? mat({ map: woodTex('#8a5a32', 3, 'stair'), rough: 0.6 })
+      : kind === 'efrat' ? mat({ map: stoneTex('#d8c9a8', 3, 'stair'), rough: 0.85 })
+      : kind === 'dungeon' ? mat({ map: stoneTex('#6a6258', 3, 'dstair'), rough: 1 })
       : flat('#9aa0a6', 0.45, 0.75);
-    const riser = style === 'yeshiva' ? flat('#5e3b1f', 0.7) : style === 'efrat' ? flat('#bfae8c', 0.9) : flat('#3d4349', 0.5, 0.7);
-    const edge = style === 'bus' ? flat('#f2c200', 0.5, 0.2) : style === 'yeshiva' ? flat('#c9a24a', 0.35, 0.8) : flat('#e8dcc0', 0.8);
+    const riser = kind === 'yeshiva' ? flat('#5e3b1f', 0.7) : kind === 'efrat' ? flat('#bfae8c', 0.9) : kind === 'dungeon' ? flat('#3f3a34', 1) : flat('#3d4349', 0.5, 0.7);
+    const edge = kind === 'bus' ? flat('#f2c200', 0.5, 0.2) : kind === 'yeshiva' ? flat('#c9a24a', 0.35, 0.8) : kind === 'dungeon' ? flat('#2b2b2e', 0.55, 0.7) : flat('#e8dcc0', 0.8);
     for (let k = 0; k < n; k++) {
       const top = (k + 1) * rise;
       // each step is a solid block down to the ground
@@ -522,7 +524,7 @@ export class MeshFactory {
       p.add(b, tr, nose);
     }
     // hand rails on both sides
-    const railM = style === 'yeshiva' ? flat('#c9a24a', 0.35, 0.8) : flat('#7d848b', 0.35, 0.85);
+    const railM = style === 'yeshiva' ? flat('#c9a24a', 0.35, 0.8) : style === 'dungeon' ? flat('#2b2b2e', 0.55, 0.7) : flat('#7d848b', 0.35, 0.85);
     const len = Math.hypot(RL, H), ang = Math.atan2(H, RL);
     for (const sx of [-1, 1]) {
       const r = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, len, 8), railM);
@@ -560,6 +562,48 @@ export class MeshFactory {
       box(W + 0.1, 0.1, U, dark, 0, H - 0.05, -U / 2);
       box(W * 0.62, 0.03, U, flat(variant % 2 ? '#8e1b1b' : '#1b3f8e', 0.9), 0, H + 0.01, -U / 2);
       box(W, 0.5, 0.06, gold, 0, H * 0.7, 0.01);
+    } else if (style === 'market') {
+      // a wall of stacked produce crates, fruit showing on top
+      const wood = mat({ map: woodTex('#9a6a3a', 3, 'crate'), rough: 0.85 });
+      const slat = flat('#6b4423', 0.8);
+      const rows = 4, ch = H / rows, cols = 5, cw = U / cols;
+      for (let r = 0; r < rows; r++) for (let k = 0; k < cols; k++) {
+        box(W - 0.05, ch - 0.04, cw - 0.05, wood, 0, r * ch + ch / 2, -(k + 0.5) * cw);
+        for (const sx of [-1, 1]) box(0.03, 0.08, cw - 0.1, slat, sx * (W / 2), r * ch + ch * 0.7, -(k + 0.5) * cw);
+      }
+      const fruit = [['#f28c1e', '#d62828'], ['#f2d13a', '#3f7d2f'], ['#9e1b32', '#f28c1e'], ['#3b1f4a', '#f2d13a']][variant % 4];
+      for (let k = 0; k < 14; k++) {
+        const s2 = new THREE.Mesh(new THREE.SphereGeometry(0.15, 7, 5), flat(fruit[k % 2], 0.6));
+        s2.position.set(((k % 3) - 1) * 0.6, H + 0.06, -0.5 - k * ((U - 1) / 14));
+        p.add(s2);
+      }
+    } else if (style === 'newyork') {
+      // a silver subway car with a blue stripe and windows
+      const steel = mat({ color: '#c9ccd0', rough: 0.3, metal: 0.85, map: metalTex('#c9ccd0') });
+      box(W, H - 0.5, U - 0.3, steel, 0, 0.5 + (H - 0.5) / 2, -U / 2);
+      box(W + 0.02, 0.06, U - 0.2, flat('#8d939a', 0.4, 0.8), 0, H, -U / 2);
+      for (const sx of [-1, 1]) {
+        box(0.02, 0.22, U - 0.4, flat(variant % 2 ? '#1f4fb8' : '#c42020', 0.5), sx * (W / 2 + 0.01), 1.3, -U / 2);
+        for (let k = 0; k < 4; k++) box(0.02, 0.8, 1.2, flat('#1a2630', 0.1, 0.6), sx * (W / 2 + 0.01), 2.25, -1.3 - k * 2.4);
+      }
+      box(W - 0.2, 0.5, U - 0.6, flat('#2b2f33', 0.6, 0.6), 0, 0.3, -U / 2);
+      box(W - 0.1, H - 0.7, 0.05, steel, 0, 0.5 + (H - 0.5) / 2, -0.12);
+      box(0.9, 1.2, 0.06, flat('#1a2630', 0.1, 0.6), 0, 2.2, -0.08);
+      const t = canvasTexture(128, 64, (ctx) => { ctx.fillStyle = '#111'; ctx.fillRect(0, 0, 128, 64); ctx.fillStyle = variant % 2 ? '#1f4fb8' : '#c42020'; ctx.beginPath(); ctx.arc(64, 32, 26, 0, Math.PI * 2); ctx.fill(); ctx.fillStyle = '#fff'; ctx.font = 'bold 36px Arial'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(variant % 2 ? 'A' : '1', 64, 34); });
+      box(0.9, 0.45, 0.04, glow('#ffffff', 1, t), 0, H - 0.4, -0.06);
+    } else if (style === 'dungeon') {
+      // a big stone block with iron bands and studs
+      const stone = mat({ map: stoneTex('#5c544a', 5, 'dblock'), rough: 1 });
+      const iron = flat('#2b2b2e', 0.55, 0.7);
+      box(W, H, U, stone, 0, H / 2, -U / 2);
+      box(W + 0.1, 0.12, U, flat('#4a443c', 1), 0, H, -U / 2);
+      for (let k = 0; k < 3; k++) {
+        const z = -1.6 - k * ((U - 3.2) / 2);
+        box(W + 0.08, H, 0.18, iron, 0, H / 2, z);
+        for (const y of [0.6, 1.6, 2.6]) for (const sx of [-1, 1]) {
+          const st = new THREE.Mesh(new THREE.SphereGeometry(0.07, 6, 4), iron); st.position.set(sx * (W / 2 + 0.06), y, z); p.add(st);
+        }
+      }
     } else if (style === 'efrat') {
       // a Jerusalem-stone terrace with planters along its edges
       const stone = mat({ map: stoneTex('#d6c6a2', 5, 'terrace'), rough: 0.9 });

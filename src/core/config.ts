@@ -171,7 +171,11 @@ export interface TunnelTheme {
 
 export interface MapDef {
   id: string;
-  style: 'yeshiva' | 'efrat' | 'bus';
+  style: 'yeshiva' | 'efrat' | 'bus' | 'market' | 'newyork' | 'dungeon';
+  /** harder maps: speed x speedMultiplier, speed-up per second x increaseMultiplier, gaps between rows x gapMultiplier */
+  difficulty?: { speedMultiplier?: number; increaseMultiplier?: number; gapMultiplier?: number };
+  /** market / newyork / dungeon colors */
+  awnings?: string[]; buildingColors?: string[]; torch?: string;
   name: LocalizedName;
   desc: LocalizedName;
   icon: string;

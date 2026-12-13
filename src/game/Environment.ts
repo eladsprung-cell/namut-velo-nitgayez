@@ -86,7 +86,12 @@ export class Environment {
     this.trackW = cfg.lanes.width * 3 + 0.6;
     this.buildPeople();
     if (map.style === 'yeshiva') this.buildYeshiva();
-    else this.buildOutdoor();
+    else if (map.style === 'dungeon') this.buildDungeon();
+    else {
+      this.buildOutdoor();
+      if (map.style === 'market') this.buildMarket();
+      if (map.style === 'newyork') this.buildCity();
+    }
     this.buildLandmarks();
     this.buildClouds();
     // your own models (assets/models: decor_<name>, e.g. decor_car0, decor_tree) replace the built-in scenery
@@ -160,7 +165,7 @@ export class Environment {
       { shirt: '#6a8f5a', pants: '#3a3a3a', hat: 'none', skirt: '#2b3a55', hair: '#3a2a1a' },
       { shirt: '#c58cb5', pants: '#3a3a3a', hat: 'none', skirt: '#1b1b1b', hair: '#6b4f2e' },
     ];
-    const list = this.map.style === 'yeshiva' ? yeshiva : street;
+    const list = this.map.style === 'yeshiva' || this.map.style === 'dungeon' ? yeshiva : street;
     list.forEach((v, i) => {
       for (const pose of ['stand', 'sit'] as const) this.protos[`person_${pose}_${i}`] = this.person({ ...v, skin: skin[i % skin.length] }, pose);
     });
@@ -432,9 +437,9 @@ export class Environment {
     const tw = this.trackW;
     const isBus = m.style === 'bus';
     // road with lane markings (texture covers the whole road width so the lines sit between lanes)
-    const road = asphaltTex(m.floor);
+    const road = m.style === 'market' ? paversTex(m.floor) : asphaltTex(m.floor);
     const roadTex = canvasTexture(256, 256, (ctx) => {
-      ctx.drawImage(road.image as HTMLCanvasElement, 0, 0);
+      ctx.drawImage(road.image as HTMLCanvasElement, 0, 0, 256, 256);
       ctx.fillStyle = m.laneLine!;
       const px = (x: number) => ((x + tw / 2) / tw) * 256;
       ctx.globalAlpha = 0.92;
@@ -477,8 +482,9 @@ export class Environment {
         this.group.add(slope);
       }
     }
-    // distant hills (they stay put, like a far horizon)
+    // distant hills (they stay put, like a far horizon); the city maps have their own skyline
     const hills = new THREE.Group();
+    if (m.style !== 'newyork' && m.style !== 'market') {
     const ht = terraceTex(m.hill!, m.tree!);
     const hillMat = mat({ map: ht, rough: 1 });
     for (let i = 0; i < 9; i++) {
@@ -487,6 +493,7 @@ export class Environment {
       h.scale.y = 0.38 + (i % 2) * 0.12;
       h.position.set(-110 + i * 28, -1, -118 - (i % 2) * 8);
       hills.add(h);
+    }
     }
     this.group.add(hills);
 
@@ -613,7 +620,8 @@ export class Environment {
       this.protos.lamp = p.bake(this.castDecor);
     }
     // parked cars: a real side profile (extruded), glass all round, wheel arches, alloy rims, lights
-    ['#c0392b', '#e8e8e8', '#2c3e50', '#7f8c8d'].forEach((color, i) => {
+    const ny = m.style === 'newyork';
+    (ny ? ['#f2c200', '#2c3e50', '#f2c200', '#e8e8e8'] : ['#c0392b', '#e8e8e8', '#2c3e50', '#7f8c8d']).forEach((color, i) => {
       const p = new Proto();
       const body = flat(color, 0.3, 0.55);
       const len = i % 2 ? 4.4 : 4.1, wid = 1.78;
@@ -662,6 +670,11 @@ export class Environment {
         p.add(tyre, flat('#151515', 0.8), sx * (wid / 2 - 0.08), 0.33, z);
         p.add(rim, flat('#c3c8cd', 0.3, 0.55), sx * (wid / 2 + 0.045), 0.33, z, 0, sx * Math.PI / 2, 0);
       }
+      if (ny && color === '#f2c200') {
+        // NYC taxi: roof light and a checker stripe
+        p.box(0.7, 0.22, 0.3, glow('#fff6c8', 1.3), 0, 1.62, 0);
+        for (const sx of [-1, 1]) p.box(0.02, 0.12, len * 0.8, flat('#111', 0.6), sx * (wid / 2 + 0.06), 0.72, 0);
+      }
       this.protos['car' + i] = p.bake(this.castDecor);
     });
     // garden wall with a hedge (efrat)
@@ -709,6 +722,264 @@ export class Environment {
     }
   }
 
+  // ------------------------------------------------------------------ dungeon ("המרתף של מינה")
+  /** torch light materials (flicker in animate) */
+  private flicker: { m: THREE.Material & { opacity: number }; base: number; ph: number }[] = [];
+
+  private buildDungeon() {
+    const m = this.map;
+    const lw = this.cfg.lanes.width;
+    const tw = this.trackW;
+    const wallX = tw / 2 + 4.5;
+    const H = m.hallHeight ?? 13;
+    this.hallH = H;
+    // flagstone floor with dark grooves between the lanes
+    const fl = texCopy(stoneTex(m.floor, 4, 'dfloor'));
+    this.groundStrip(wallX * 2, 0, 0, mat({ map: fl, bump: Q.detail >= 1 ? fl : null, bumpScale: 0.9, rough: 0.95 }), fl, 3, wallX / 1.5);
+    for (const x of [-lw / 2, lw / 2, -tw / 2, tw / 2]) {
+      const g = new THREE.Mesh(new THREE.PlaneGeometry(0.12, LEN), flat('#120d09', 1));
+      g.rotation.x = -Math.PI / 2; g.position.set(x, 0.01, Z_OFF); this.group.add(g);
+    }
+    // rough stone walls, vaulted ceiling
+    const wt = stoneTex(m.wall!, 10, 'dwall');
+    for (const s of [-1, 1]) {
+      const t = texCopy(wt); t.repeat.set(LEN / 6, 2);
+      this.scroll(t, 6, 'x', s > 0 ? -1 : 1);
+      const wall = new THREE.Mesh(new THREE.PlaneGeometry(LEN, H), mat({ map: t, bump: Q.detail >= 1 ? t : null, bumpScale: 1.2, rough: 1 }));
+      wall.rotation.y = -s * Math.PI / 2;
+      wall.position.set(s * wallX, H / 2, Z_OFF);
+      wall.receiveShadow = Q.shadows;
+      this.group.add(wall);
+    }
+    const ct = texCopy(stoneTex(m.wallTrim!, 6, 'dceil')); ct.repeat.set(4, LEN / 4); this.scroll(ct, 4, 'y', -1);
+    const ceil = new THREE.Mesh(new THREE.PlaneGeometry(wallX * 2, LEN), mat({ map: ct, rough: 1 }));
+    ceil.rotation.x = Math.PI / 2; ceil.position.set(0, H, Z_OFF); this.group.add(ceil);
+    // above ground (seen when flying out of the dungeon): grass
+    const gt = texCopy(noiseTex('#4f6b35', 0.15, 3, 'dgrass')); gt.repeat.set(6, LEN / 6); this.scroll(gt, 6, 'y', 1);
+    const top = new THREE.Mesh(new THREE.PlaneGeometry(wallX * 2 + 60, LEN), mat({ map: gt, rough: 1 }));
+    top.rotation.x = -Math.PI / 2; top.position.set(0, H + 0.15, Z_OFF); this.group.add(top);
+
+    this.makeSignMats((ctx, text) => {
+      ctx.fillStyle = '#3a2614'; ctx.fillRect(0, 0, 256, 64);
+      for (let y = 6; y < 64; y += 14) { ctx.fillStyle = 'rgba(0,0,0,.25)'; ctx.fillRect(0, y, 256, 2); }
+      ctx.strokeStyle = '#1a0f06'; ctx.lineWidth = 6; ctx.strokeRect(3, 3, 250, 58);
+      hebrewText(ctx, text, 128, 34, 32, '#ff6a3c');
+    });
+
+    const stone = mat({ map: stoneTex('#5c544a', 6, 'dpillar'), rough: 1 });
+    const iron = flat('#2b2b2e', 0.55, 0.7);
+    const wood = mat({ map: woodTex('#4a3018', 3, 'dwood'), rough: 0.8 });
+    const flame = glow('#ff8a2a', 2.6), core = glow('#fff1a8', 3);
+    const halo = additive('#ff9a40', radialTex(), 0.42);
+    const pool = additive('#ff8a30', radialTex(), 0.3);
+    this.flicker.push({ m: halo as THREE.MeshBasicMaterial, base: 0.42, ph: 0 }, { m: pool as THREE.MeshBasicMaterial, base: 0.3, ph: 1.7 });
+    // heavy stone arch
+    {
+      const p = new Proto();
+      for (const s of [-1, 1]) {
+        p.box(1.1, H, 1.1, stone, s * (tw / 2 + 0.9), H / 2, 0);
+        p.box(1.4, 0.5, 1.4, stone, s * (tw / 2 + 0.9), 0.25, 0);
+      }
+      p.box(tw + 3, 1.2, 1.2, stone, 0, H - 0.6, 0);
+      // corner braces under the beam
+      for (const s of [-1, 1]) { const b = p.box(2.2, 0.8, 1.15, stone, s * (tw / 2 - 0.2), H - 1.6, 0); b.rotation.z = s * 0.6; }
+      this.protos.arch = p.bake(this.castDecor);
+    }
+    // wall torch with a flickering glow (per side)
+    for (const s of [-1, 1]) {
+      const p = new Proto();
+      const x = s * (wallX - 0.12);
+      p.box(0.12, 0.12, 0.5, iron, x, 3.0, 0);
+      p.box(0.1, 0.55, 0.1, iron, x - s * 0.28, 3.2, 0, 0, 0, s * 0.35);
+      p.cyl(0.06, 0.04, 0.7, 6, wood, x - s * 0.42, 3.55, 0, 0, 0, s * 0.3);
+      p.add(new THREE.ConeGeometry(0.16, 0.5, 7), flame, x - s * 0.52, 4.05, 0);
+      p.add(new THREE.ConeGeometry(0.08, 0.3, 6), core, x - s * 0.52, 3.98, 0);
+      p.plane(3.4, 3.4, halo, x - s * 0.06, 3.9, 0, 0, -s * Math.PI / 2);
+      if (Q.detail >= 1) p.plane(5, 5, pool, x - s * 2.2, 0.03, 0, -Math.PI / 2);
+      this.protos['torch' + s] = p.bake();
+    }
+    // prison cell with iron bars (per side)
+    for (const s of [-1, 1]) {
+      const p = new Proto();
+      const x = s * (wallX - 0.05);
+      p.plane(3, 3.4, flat('#07050a', 1), x - s * 0.02, 1.7, 0, 0, -s * Math.PI / 2);
+      p.box(0.3, 0.3, 3.6, stone, x - s * 0.15, 3.55, 0);
+      for (const dz of [-1.65, 1.65]) p.box(0.3, 3.7, 0.3, stone, x - s * 0.15, 1.85, dz);
+      for (let k = 0; k < 9; k++) p.cyl(0.035, 0.035, 3.35, 6, iron, x - s * 0.3, 1.7, -1.4 + k * 0.35);
+      for (const y of [0.6, 2.8]) p.box(0.06, 0.08, 3.1, iron, x - s * 0.3, y, 0);
+      p.box(0.06, 0.25, 0.18, flat('#8a6a2a', 0.4, 0.8), x - s * 0.34, 1.7, 1.1);
+      this.protos['cell' + s] = p.bake(this.castDecor);
+    }
+    // barrels
+    {
+      const p = new Proto();
+      for (const [dx, dz, y] of [[0, 0, 0], [0.95, 0.3, 0], [0.45, -0.85, 0], [0.5, -0.2, 1.15]] as const) {
+        p.cyl(0.44, 0.44, 1.1, 12, wood, dx, y + 0.55, dz);
+        p.cyl(0.47, 0.47, 0.07, 12, iron, dx, y + 0.22, dz);
+        p.cyl(0.47, 0.47, 0.07, 12, iron, dx, y + 0.88, dz);
+      }
+      this.protos.barrels = p.bake(this.castDecor);
+    }
+    // chains hanging from the ceiling
+    {
+      const p = new Proto();
+      const link = new THREE.TorusGeometry(0.09, 0.022, 4, 8);
+      for (const [dx, len] of [[0, 18], [0.7, 12], [-0.6, 15]] as const) for (let k = 0; k < len; k++) {
+        p.add(link, iron, dx, H - 0.2 - k * 0.15, 0, 0, k % 2 ? Math.PI / 2 : 0, 0);
+      }
+      p.add(new THREE.TorusGeometry(0.22, 0.05, 5, 12), iron, 0, H - 0.2 - 18 * 0.15 - 0.2, 0);
+      this.protos.chains = p.bake();
+    }
+    // cobweb in the corner between wall and ceiling (per side)
+    for (const s of [-1, 1]) {
+      const web = canvasTexture(128, 128, (ctx) => {
+        ctx.clearRect(0, 0, 128, 128); ctx.strokeStyle = 'rgba(230,230,230,.55)'; ctx.lineWidth = 1.2;
+        for (let a = 0; a <= 8; a++) { const t = (a / 8) * Math.PI / 2; ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(Math.cos(t) * 128, Math.sin(t) * 128); ctx.stroke(); }
+        for (let r = 16; r < 128; r += 16) { ctx.beginPath(); ctx.arc(0, 0, r, 0, Math.PI / 2); ctx.stroke(); }
+      });
+      const p = new Proto();
+      p.plane(3, 3, mat({ map: web, transparent: true, side: THREE.DoubleSide, rough: 1 }), s * (wallX - 1.0), H - 1.0, 0, 0, s > 0 ? Math.PI : 0, s > 0 ? -Math.PI / 4 : Math.PI / 4).rotation.order = 'YXZ';
+      this.protos['web' + s] = p.bake();
+    }
+  }
+
+  // ------------------------------------------------------------------ market ("שלישי רחוקים")
+  private buildMarket() {
+    const m = this.map;
+    const tw = this.trackW;
+    const awn = m.awnings ?? ['#c0392b', '#2f6db8', '#2f8a4f', '#e0a21f'];
+    const wood = mat({ map: woodTex('#9a6a3a', 3, 'crate'), rough: 0.85 });
+    const dark = flat('#3a2a1a', 0.8);
+    const produce = [['#f28c1e', '#e07a12'], ['#d62828', '#b81f1f'], ['#f2d13a', '#e6c02a'], ['#3b1f4a', '#4a2a5c'], ['#3f7d2f', '#4f8f3a'], ['#9e1b32', '#7d1426']];
+    // stalls: a counter with crates of fruit and vegetables under a striped awning (per side, 4 kinds)
+    for (let k = 0; k < 4; k++) for (const s of [-1, 1]) {
+      const p = new Proto();
+      const c = awn[k % awn.length];
+      const stripes = canvasTexture(128, 64, (ctx) => {
+        for (let i = 0; i < 8; i++) { ctx.fillStyle = i % 2 ? '#f4efe2' : c; ctx.fillRect(i * 16, 0, 16, 64); }
+        ctx.fillStyle = 'rgba(0,0,0,.15)'; ctx.fillRect(0, 56, 128, 8);
+      });
+      const L = 6;
+      p.box(1.3, 0.9, L, wood, 0, 0.45, 0);
+      for (let j = 0; j < 4; j++) {
+        const z = -L / 2 + 0.8 + j * 1.45;
+        const [a, b] = produce[(k * 2 + j) % produce.length];
+        p.box(1.0, 0.25, 1.2, wood, -s * 0.1, 1.02, z, 0, 0, s * 0.25);
+        for (let f = 0; f < 9; f++) p.sph(0.14, flat(f % 2 ? a : b, 0.6), -s * 0.1 + ((f % 3) - 1) * 0.28 + s * 0.05 * (f % 3), 1.24 + (f > 5 ? 0.12 : 0), z + (Math.floor(f / 3) - 1) * 0.32, 7, 5);
+      }
+      // price signs
+      for (let j = 0; j < 3; j++) p.box(0.02, 0.22, 0.32, flat('#ffffff', 0.6), -s * 0.66, 1.35, -L / 2 + 1.5 + j * 1.6);
+      for (const dz of [-L / 2, L / 2]) { p.box(0.1, 3.2, 0.1, dark, s * 0.75, 1.6, dz); p.box(0.1, 2.6, 0.1, dark, -s * 0.9, 1.3, dz); }
+      const awGeo = new THREE.PlaneGeometry(2.4, L + 0.4);
+      awGeo.rotateX(-Math.PI / 2);
+      awGeo.rotateZ(s * 0.35); // high at the back wall, lower toward the track
+      p.add(awGeo, mat({ map: stripes, side: THREE.DoubleSide, rough: 0.9 }), -s * 0.1, 2.95, 0);
+      // back wall of the shop with a sign
+      p.box(0.2, 3.2, L, flat(k % 2 ? '#cbb994' : '#d8c8a4', 0.9), s * 1.0, 1.6, 0);
+      this.protos[`stall${k}${s}`] = p.bake(this.castDecor);
+    }
+    // the covered market: steel arches and a translucent roof high above the alley
+    {
+      const p = new Proto();
+      const steel = flat('#4b5157', 0.5, 0.7);
+      const W = tw + 14, Y = 9;
+      for (const z of [0, -SEG / 2]) {
+        for (const s of [-1, 1]) p.box(0.3, Y, 0.3, steel, s * W / 2, Y / 2, z);
+        for (let k = 0; k < 10; k++) {
+          const a0 = (k / 10) * Math.PI, a1 = ((k + 1) / 10) * Math.PI;
+          const x0 = -Math.cos(a0) * W / 2, y0 = Y + Math.sin(a0) * 2.2, x1 = -Math.cos(a1) * W / 2, y1 = Y + Math.sin(a1) * 2.2;
+          const seg = p.box(Math.hypot(x1 - x0, y1 - y0), 0.22, 0.22, steel, (x0 + x1) / 2, (y0 + y1) / 2, z);
+          seg.rotation.z = Math.atan2(y1 - y0, x1 - x0);
+        }
+      }
+      const roof = mat({ color: '#d7e6ea', transparent: true, opacity: 0.3, side: THREE.DoubleSide, rough: 0.3 });
+      // a half cylinder along the track, flattened to the arches' height
+      const vault = new THREE.CylinderGeometry(W / 2, W / 2, SEG, 16, 1, true, -Math.PI / 2, Math.PI);
+      vault.rotateX(Math.PI / 2);
+      vault.scale(1, 2.2 / (W / 2), 1);
+      p.add(vault, roof, 0, Y + 0.1, -SEG / 2);
+      // a string of bulbs across the alley
+      const bulb = glow('#ffd98a', 2.4);
+      for (let k = 0; k <= 12; k++) { const x = -tw / 2 - 2 + (k / 12) * (tw + 4); p.sph(0.09, bulb, x, 6.2 - Math.sin((k / 12) * Math.PI) * 0.7, -SEG / 4, 6, 4); }
+      this.protos.mroof = p.bake();
+    }
+    // stacked empty crates
+    {
+      const p = new Proto();
+      for (const [x, y, z, r] of [[0, 0, 0, 0], [0.7, 0, 0.1, 0.2], [0.3, 0.55, 0.05, -0.15], [0, 0, 0.75, 0.1]] as const) p.box(0.65, 0.5, 0.6, wood, x, y + 0.25, z, 0, r, 0);
+      this.protos.crates = p.bake(this.castDecor);
+    }
+  }
+
+  // ------------------------------------------------------------------ New York ("69.67% אחוז מהישיבה")
+  private buildCity() {
+    const m = this.map;
+    const cols = m.buildingColors ?? ['#8a8f99', '#a8846a', '#6f7a86', '#b9a58a'];
+    const glass = mat({ color: '#2a3b48', rough: 0.08, metal: 0.7 });
+    // skyscrapers: facades full of windows, some lit; a wooden water tank on some roofs
+    cols.forEach((c, i) => {
+      const p = new Proto();
+      const w = 12, d = 12, h = 28 + i * 11;
+      const t = canvasTexture(128, 256, (ctx) => {
+        ctx.fillStyle = c; ctx.fillRect(0, 0, 128, 256);
+        const r = rng(i + 11);
+        for (let y = 6; y < 256; y += 16) for (let x = 6; x < 128; x += 16) {
+          ctx.fillStyle = r() < 0.25 ? '#ffe2a0' : r() < 0.5 ? '#26323d' : '#3b4a57';
+          ctx.fillRect(x, y, 9, 10);
+        }
+      });
+      t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(1.2, h / 26);
+      const facade = mat({ map: t, rough: 0.6, emissive: '#ffffff', emissiveMap: t, emissiveIntensity: 0.12 });
+      p.box(d, h, w, facade, 0, h / 2, 0);
+      p.box(d + 0.4, 0.6, w + 0.4, flat(c, 0.8), 0, h + 0.3, 0);
+      p.box(d + 0.2, 4, w + 0.2, glass, 0, 2, 0); // shop windows at street level
+      p.box(0.6, 0.5, w + 0.4, flat('#7a1f1f', 0.8), d / 2 + 0.3, 4.2, 0); // awning band
+      if (i % 2 === 0) {
+        const tank = mat({ map: woodTex('#7a5a3a', 6, 'nytank'), rough: 0.9 });
+        for (const dx of [-0.9, 0.9]) for (const dz of [-0.9, 0.9]) p.box(0.15, 2, 0.15, flat('#222'), dx - 2, h + 1.6, dz + 2);
+        p.cyl(1.3, 1.3, 2.6, 12, tank, -2, h + 3.9, 2);
+        p.add(new THREE.ConeGeometry(1.4, 1.1, 12), flat('#3a3a3a'), -2, h + 5.7, 2);
+      }
+      this.protos['tower' + i] = p.bake(this.castDecor);
+    });
+    // fire hydrant
+    {
+      const p = new Proto();
+      const red = flat('#c42020', 0.5, 0.2);
+      p.cyl(0.16, 0.18, 0.7, 10, red, 0, 0.35, 0);
+      p.sph(0.17, red, 0, 0.72, 0, 10, 6);
+      p.cyl(0.07, 0.07, 0.45, 8, red, 0, 0.45, 0, 0, 0, Math.PI / 2);
+      this.protos.hydrant = p.bake();
+    }
+    // hot dog cart with an umbrella
+    {
+      const p = new Proto();
+      p.box(1.0, 0.9, 1.8, flat('#d8dde2', 0.3, 0.7), 0, 0.85, 0);
+      for (const dz of [-0.6, 0.6]) p.cyl(0.25, 0.25, 0.08, 12, flat('#151515'), 0.5, 0.3, dz, 0, 0, Math.PI / 2);
+      p.cyl(0.03, 0.03, 1.6, 6, flat('#888'), 0, 2.0, 0);
+      p.add(new THREE.ConeGeometry(1.3, 0.5, 8), flat('#2f6db8', 0.7), 0, 2.85, 0);
+      p.add(new THREE.ConeGeometry(1.32, 0.5, 8, 1, true, 0, Math.PI / 4), flat('#f2c200', 0.7), 0, 2.86, 0);
+      this.protos.hotdog = p.bake(this.castDecor);
+    }
+    // crosswalk across the road
+    {
+      const p = new Proto();
+      const wm = flat('#f2f2f2', 0.7);
+      for (let k = 0; k < 10; k++) p.box(this.trackW / 11, 0.02, 3, wm, -this.trackW / 2 + (k + 0.5) * this.trackW / 10, 0.012, 0);
+      this.protos.zebra = p.bake();
+    }
+    // a far skyline that stays on the horizon
+    const sky = new THREE.Group();
+    const r = rng(5);
+    for (let k = 0; k < 26; k++) {
+      const h = 30 + r() * 70;
+      const b = new THREE.Mesh(new THREE.BoxGeometry(10 + r() * 10, h, 10), flat(k % 2 ? '#5f6f85' : '#6d7d92', 1));
+      b.position.set(-180 + k * 14, h / 2 - 2, -200 - r() * 30);
+      sky.add(b);
+    }
+    this.group.add(sky);
+  }
+
   // ------------------------------------------------------------------ landmarks
   /** Landmark names per map style (one every map.landmarkEvery segments, cycling through the list). */
   private static LANDMARKS: Record<string, string[]> = {
@@ -716,6 +987,9 @@ export class Environment {
     efrat: ['lm_watertower', 'lm_pergola', 'lm_efratsign', 'lm_playground'],
     bus: ['lm_overpass', 'lm_gas', 'lm_overpass', 'lm_olives'],
     jerusalem: ['lm_citywall', 'lm_chords'],
+    market: ['lm_spices', 'lm_juice', 'lm_mgate', 'lm_halva'],
+    newyork: ['lm_empire', 'lm_times', 'lm_liberty', 'lm_subway'],
+    dungeon: ['lm_cauldron', 'lm_throne', 'lm_crystals'],
   };
 
   /**
@@ -793,6 +1067,154 @@ export class Environment {
       return;
     }
     const sideOff = tw / 2 + 3.2;
+    if (st === 'dungeon') {
+      const wallX = tw / 2 + 4.5;
+      const stone = mat({ map: stoneTex('#5c544a', 6, 'dpillar'), rough: 1 });
+      const iron = flat('#2b2b2e', 0.55, 0.7);
+      // a bubbling cauldron with a green glow
+      both('lm_cauldron', (p, s) => {
+        const x = s * (wallX - 1.8);
+        p.add(new THREE.SphereGeometry(1.0, 16, 10, 0, Math.PI * 2, Math.PI * 0.35, Math.PI * 0.65), iron, x, 1.1, 0);
+        p.cyl(0.95, 0.95, 0.05, 16, glow('#6dff5a', 2.2), x, 1.55, 0);
+        for (let k = 0; k < 5; k++) p.sph(0.1 + (k % 2) * 0.06, glow('#a8ff8a', 2.5), x + Math.cos(k * 1.3) * 0.5, 1.65 + (k % 3) * 0.12, Math.sin(k * 1.3) * 0.5, 6, 5);
+        p.plane(5, 5, additive('#58ff4a', radialTex(), 0.35), x, 0.04, 0, -Math.PI / 2);
+        p.plane(4, 4, additive('#58ff4a', radialTex(), 0.25), x - s * 0.0, 2.6, 0, 0, -s * Math.PI / 2);
+        for (let k = 0; k < 3; k++) p.box(0.15, 0.5, 0.15, flat('#3a2614'), x + Math.cos(k * 2.1) * 0.7, 0.25, Math.sin(k * 2.1) * 0.7);
+      });
+      // Mina's throne under a banner
+      both('lm_throne', (p, s) => {
+        const x = s * (wallX - 1.2);
+        const red = flat('#7a0f1a', 0.8), gold = flat('#d4af37', 0.3, 0.85);
+        p.box(2.6, 0.5, 3.6, stone, x, 0.25, 0);
+        p.box(1.2, 0.7, 1.6, red, x, 0.85, 0);
+        p.box(0.3, 3.2, 1.8, red, x + s * 0.55, 2.1, 0);
+        for (const dz of [-0.8, 0.8]) { p.box(1.3, 0.25, 0.2, gold, x, 1.35, dz); p.sph(0.16, gold, x + s * 0.55, 3.75, dz, 8, 6); }
+        const t = canvasTexture(256, 512, (ctx) => {
+          ctx.fillStyle = '#4a0a12'; ctx.fillRect(0, 0, 256, 512);
+          ctx.strokeStyle = '#d4af37'; ctx.lineWidth = 10; ctx.strokeRect(10, 10, 236, 492);
+          hebrewText(ctx, 'המרתף', 128, 150, 64, '#d4af37');
+          hebrewText(ctx, 'של', 128, 240, 56, '#d4af37');
+          hebrewText(ctx, 'מינה', 128, 330, 72, '#ffd34d');
+        });
+        p.plane(2.2, 4.4, mat({ map: t, rough: 0.9, side: THREE.DoubleSide }), s * (wallX - 0.08), 6.4, 0, 0, -s * Math.PI / 2);
+      });
+      // glowing purple crystals growing from the floor
+      both('lm_crystals', (p, s) => {
+        const x = s * (wallX - 1.6);
+        const cr = [glow('#b46cff', 1.8), glow('#7a5cff', 1.6), glow('#e08aff', 2)];
+        for (let k = 0; k < 7; k++) {
+          const h = 1 + (k % 3) * 0.9;
+          const c = p.add(new THREE.ConeGeometry(0.25 + (k % 2) * 0.12, h, 5), cr[k % 3], x + Math.cos(k * 2.4) * 0.8, h / 2, -1.5 + k * 0.5);
+          c.rotation.set((k % 3 - 1) * 0.3, 0, (k % 2 ? 1 : -1) * 0.25);
+        }
+        p.plane(6, 6, additive('#a060ff', radialTex(), 0.3), x, 0.04, 0, -Math.PI / 2);
+      });
+      return;
+    }
+    if (st === 'market') {
+      // spice shop: colorful spice mounds in bowls
+      both('lm_spices', (p, s) => {
+        const x = s * (sideOff - 0.4);
+        p.box(1.6, 0.85, 6, mat({ map: woodTex('#6b4423', 3, 'spice'), rough: 0.8 }), x, 0.42, 0);
+        const sp = ['#d62828', '#f2a51e', '#e6c02a', '#7a8f2a', '#8a4a1e', '#c0392b', '#f2d13a', '#5a7a2a'];
+        for (let k = 0; k < 8; k++) {
+          const z = -2.6 + (k % 4) * 1.7, dx = Math.floor(k / 4) ? -0.4 : 0.35;
+          p.cyl(0.42, 0.32, 0.2, 12, flat('#c9b48a', 0.8), x + dx, 0.95, z);
+          p.add(new THREE.ConeGeometry(0.4, 0.55, 12), flat(sp[k], 0.95), x + dx, 1.32, z);
+        }
+        const t = canvasTexture(512, 128, (ctx) => { ctx.fillStyle = '#7a1f1f'; ctx.fillRect(0, 0, 512, 128); hebrewText(ctx, 'תבלינים', 256, 66, 70, '#ffd34d'); });
+        p.plane(4, 1, glow('#ffffff', 0.95, t), x + s * 0.3, 3.4, 0, 0, -s * Math.PI / 2);
+      });
+      // juice bar: a pyramid of oranges and a glowing menu
+      both('lm_juice', (p, s) => {
+        const x = s * (sideOff - 0.2);
+        p.box(1.5, 1.0, 4, flat('#2f8a4f', 0.6), x, 0.5, 0);
+        const o = flat('#f28c1e', 0.6), pom = flat('#9e1b32', 0.6);
+        for (let r = 0; r < 4; r++) for (let a = 0; a < 4 - r; a++) for (let b = 0; b < 4 - r; b++) p.sph(0.13, (a + b + r) % 3 ? o : pom, x - 0.3 + a * 0.26 + r * 0.13, 1.13 + r * 0.21, -1.2 + b * 0.26 + r * 0.13, 7, 5);
+        const t = canvasTexture(512, 256, (ctx) => {
+          ctx.fillStyle = '#111'; ctx.fillRect(0, 0, 512, 256);
+          hebrewText(ctx, 'מיץ סחוט', 256, 60, 60, '#ff9a3d');
+          hebrewText(ctx, 'תפוזים 12 ₪', 256, 140, 40, '#ffffff');
+          hebrewText(ctx, 'רימונים 18 ₪', 256, 200, 40, '#ffffff');
+        });
+        p.plane(3.2, 1.6, glow('#ffffff', 1.1, t), x + s * 0.6, 3.0, 0.5, 0, -s * Math.PI / 2);
+      });
+      // halva shop: big wheels of halva
+      both('lm_halva', (p, s) => {
+        const x = s * (sideOff - 0.4);
+        p.box(1.5, 0.9, 5, mat({ map: woodTex('#6b4423', 3, 'halva'), rough: 0.8 }), x, 0.45, 0);
+        const hv = [flat('#e6cfa0', 0.9), flat('#8a5a3a', 0.9), flat('#d9b87a', 0.9), flat('#6b8e4a', 0.9)];
+        for (let k = 0; k < 8; k++) p.cyl(0.42, 0.42, 0.45 + (k % 3) * 0.15, 14, hv[k % 4], x + (k % 2 ? 0.3 : -0.3), 1.15, -2 + Math.floor(k / 2) * 1.2);
+        const t = canvasTexture(512, 128, (ctx) => { ctx.fillStyle = '#2f5d8a'; ctx.fillRect(0, 0, 512, 128); hebrewText(ctx, 'ממלכת החלבה', 256, 66, 60, '#ffffff'); });
+        p.plane(4, 1, glow('#ffffff', 0.95, t), x + s * 0.3, 3.4, 0, 0, -s * Math.PI / 2);
+      });
+      // the market gate over the alley
+      {
+        const p = P();
+        const iron = flat('#2b2f33', 0.5, 0.6);
+        for (const s of [-1, 1]) p.box(0.5, 7.5, 0.5, iron, s * (tw / 2 + 1.6), 3.75, 0);
+        const t = canvasTexture(1024, 160, (ctx) => {
+          ctx.fillStyle = '#7a1f1f'; ctx.fillRect(0, 0, 1024, 160);
+          ctx.strokeStyle = '#ffd34d'; ctx.lineWidth = 8; ctx.strokeRect(8, 8, 1008, 144);
+          hebrewText(ctx, L(this.map.name), 512, 84, 92, '#ffd34d');
+        });
+        p.plane(tw + 3, 1.6, glow('#ffffff', 1.1, t), 0, 7.3, 0.28);
+        p.box(tw + 3.4, 1.9, 0.5, iron, 0, 7.3, 0);
+        this.protos['lm_mgate-1'] = this.protos.lm_mgate1 = p.bake(this.castDecor);
+      }
+      return;
+    }
+    if (st === 'newyork') {
+      // an Empire State-like stepped tower with a spire
+      both('lm_empire', (p, s) => {
+        const x = s * (sideOff + 22);
+        const c = flat('#b9b2a2', 0.8), w = glow('#ffe2a0', 0.9);
+        const tiers: [number, number][] = [[18, 40], [14, 22], [10, 16], [6, 10], [3, 6]];
+        let y = 0;
+        for (const [sz, h] of tiers) { p.box(sz, h, sz, c, x, y + h / 2, 0); for (let k = 0; k < h; k += 3) p.box(sz + 0.05, 0.3, 0.6, w, x, y + k + 1.5, 0); y += h; }
+        p.cyl(0.2, 0.6, 16, 8, flat('#c9c9c9', 0.3, 0.8), x, y + 8, 0);
+        p.sph(0.4, glow('#ff3030', 3), x, y + 16.2, 0, 8, 6);
+      });
+      // Times Square: walls of glowing billboards
+      both('lm_times', (p, s) => {
+        const x = s * (sideOff + 1.4);
+        const ads: [string, string, string][] = [['69.67%', '#ff2a6d', '#111'], ['NEW YORK', '#05d9e8', '#1b0f2b'], ['ניו יורק', '#ffd34d', '#2a0f0f'], ['SALE 50%', '#d1f7ff', '#ff2a6d']];
+        p.box(2, 26, 16, flat('#2b2b2e', 0.7), x + s * 1.2, 13, 0);
+        ads.forEach(([txt, fg, bg], k) => {
+          const t = canvasTexture(512, 256, (ctx) => {
+            ctx.fillStyle = bg; ctx.fillRect(0, 0, 512, 256);
+            ctx.fillStyle = fg; ctx.font = 'bold 96px Arial'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+            if (/[א-ת]/.test(txt)) hebrewText(ctx, txt, 256, 130, 96, fg); else ctx.fillText(txt, 256, 130);
+          });
+          p.plane(k % 2 ? 7 : 9, 4.5, glow('#ffffff', 1.4, t), x + s * 0.15, 5 + k * 5.2, (k % 2 ? 3.5 : -2.5), 0, -s * Math.PI / 2);
+        });
+      });
+      // the Statue of Liberty far beside the road
+      both('lm_liberty', (p, s) => {
+        const x = s * (sideOff + 30);
+        const g = flat('#7fb8a4', 0.7, 0.2);
+        p.box(8, 10, 8, flat('#b8ae98', 0.9), x, 5, 0);
+        p.box(5, 4, 5, flat('#c4baa4', 0.9), x, 12, 0);
+        p.cyl(1.4, 2.2, 10, 10, g, x, 19, 0);
+        p.sph(1.2, g, x, 25, 0, 10, 8);
+        for (let k = 0; k < 7; k++) p.add(new THREE.ConeGeometry(0.2, 1.2, 4), g, x + Math.cos(k * 0.5 - 1.5) * 1.3, 26.4 + Math.sin(k * 0.5 - 1.5 + Math.PI) * 0.0 + 0.6, Math.sin(k * 0.5 - 1.5) * 1.3);
+        p.cyl(0.3, 0.3, 6, 8, g, x - s * 1.4, 26, 0.6, 0.2, 0, s * 0.25);
+        p.sph(0.5, glow('#ffcc33', 3), x - s * 2.1, 29.3, 1.2, 8, 6);
+        p.box(1.0, 1.4, 0.3, g, x + s * 1.2, 21, -1.2);
+      });
+      // a subway entrance with green globes
+      both('lm_subway', (p, s) => {
+        const x = s * (tw / 2 + 2.0);
+        const iron = flat('#1f3b2a', 0.5, 0.5);
+        p.box(2.2, 0.1, 5, flat('#222', 0.9), x, 0.06, 0);
+        for (const dx of [-1.05, 1.05]) { p.box(0.08, 1.0, 5, iron, x + dx, 0.6, 0); }
+        p.box(2.2, 1.0, 0.08, iron, x, 0.6, -2.5);
+        for (const dx of [-1.05, 1.05]) { p.cyl(0.05, 0.05, 2.4, 6, iron, x + dx, 1.2, 2.5); p.sph(0.22, glow('#4bff7a', 2), x + dx, 2.5, 2.5, 10, 8); }
+        const t = canvasTexture(256, 64, (ctx) => { ctx.fillStyle = '#111'; ctx.fillRect(0, 0, 256, 64); ctx.fillStyle = '#fff'; ctx.font = 'bold 40px Arial'; ctx.textAlign = 'center'; ctx.fillText('SUBWAY', 128, 46); });
+        p.plane(2, 0.5, glow('#ffffff', 1, t), x, 2.1, 2.52);
+      });
+      return;
+    }
     if (st === 'efrat') {
       // the water tower on the hill
       both('lm_watertower', (p, s) => {
@@ -942,7 +1364,7 @@ export class Environment {
     const lm = N > 0 && i > 2 && !gate && i % N === 0 && lmList.length ? lmList[Math.floor(i / N) % lmList.length] : '';
     const lmSide = Math.floor(i / N) % 2 ? 1 : -1;
     // the small ones share the side with the usual props; the big ones replace them
-    const lmBig = !!lm && !['lm_pergola', 'lm_efratsign', 'lm_overpass'].includes(lm);
+    const lmBig = !!lm && !['lm_pergola', 'lm_efratsign', 'lm_overpass', 'lm_mgate', 'lm_subway'].includes(lm);
     const key = `${i % 24}|${jer}|${gate}|${lm}|${lmSide}`;
     const cached = this.staticCache.get(key);
     const st = new THREE.Group();
@@ -969,7 +1391,69 @@ export class Environment {
       this.addPerson(g, st, !!cached, actors, r, pose, type, x, z, rotY, speed);
     const people = (n: number) => Math.round(n * Q.people + r() * 0.4);
     const m = this.map;
-    if (lm) put(lm === 'lm_overpass' ? 'lm_overpass1' : lm + lmSide, 0, -SEG / 2);
+    if (lm) put(lm === 'lm_overpass' || lm === 'lm_mgate' ? lm + '1' : lm + lmSide, 0, -SEG / 2);
+
+    if (m.style === 'dungeon') {
+      const wallX = tw / 2 + 4.5;
+      put('arch', 0, 0);
+      for (const s of [-1, 1]) {
+        put('torch' + s, 0, -6);
+        put('torch' + s, 0, -18);
+        if ((i + (s > 0 ? 1 : 0)) % 2) put('web' + s, 0, -3);
+        if (lmBig && s === lmSide) continue;
+        const pick = (i * 7 + (s > 0 ? 3 : 0)) % 4;
+        if (pick === 0 || pick === 3) put('cell' + s, 0, -12);
+        else if (pick === 1) put('barrels', s * (wallX - 1.3), -12);
+        else put('chains', s * (tw / 2 + 2.3), -12);
+      }
+      if (i % 3 === 1) {
+        const sign = this.sign(i, 2.2, 0.55, side);
+        sign.position.set(side * (wallX - 0.05), 4.6, -12);
+        g.add(sign);
+      }
+      return done();
+    }
+    if (m.style === 'market' || m.style === 'newyork') {
+      const sideOff = tw / 2 + 3.2;
+      const houses = (m.houseColors ?? []).length || 1;
+      if (m.style === 'market') put('mroof', 0, 0);
+      if (m.style === 'newyork' && i % 4 === 2) put('zebra', 0, -SEG / 2);
+      for (const s of [-1, 1]) {
+        const face = s > 0 ? -Math.PI / 2 : Math.PI / 2;
+        const pick = (i * 7 + (s > 0 ? 3 : 0)) % 5;
+        if (m.style === 'market') {
+          if (!(lmBig && s === lmSide)) {
+            put(`stall${(i + (s > 0 ? 1 : 0)) % 4}${s}`, s * (tw / 2 + 2.0), -SEG * 0.27);
+            put(`stall${(i + (s > 0 ? 3 : 2)) % 4}${s}`, s * (tw / 2 + 2.0), -SEG * 0.73);
+            const sign = this.sign(i + (s > 0 ? 1 : 0), 2.0, 0.5, s);
+            sign.position.set(s * (tw / 2 + 2.88), 3.5, -SEG * 0.27);
+            g.add(sign);
+          } else put('crates', s * (tw / 2 + 0.9), -SEG * 0.85);
+          put('house' + ((i + (s > 0 ? 1 : 0)) % houses), s * (sideOff + 7), -SEG / 2, face);
+          if (pick < 2) put('crates', s * (tw / 2 + 0.7), -SEG * 0.5);
+          // shoppers at the stalls and people walking through the market
+          const n = people(2);
+          for (let k = 0; k < n; k++) addPerson('stand', 'idle', s * (tw / 2 + 0.75), -3 - k * 8 - r() * 2, s > 0 ? -Math.PI / 2 + Math.PI : Math.PI / 2 + Math.PI);
+          if (people(1) > 0 && r() < 0.6) addPerson('stand', 'walk', s * (tw / 2 + 0.45), -r() * SEG, r() < 0.5 ? 0 : Math.PI, 0.8 + r() * 0.4);
+        } else {
+          put('lamp', s * (tw / 2 + 0.7), 0, s > 0 ? Math.PI : 0);
+          if (lmBig && s === lmSide) continue;
+          put('tower' + ((i + (s > 0 ? 2 : 0)) % 4), s * (sideOff + 8), -SEG / 2, face);
+          if (pick === 0) put('hydrant', s * (tw / 2 + 0.6), -SEG * 0.6);
+          if (pick === 1) put('hotdog', s * (tw / 2 + 2.0), -SEG * 0.4);
+          if (pick === 2 && Q.detail >= 1) put('car' + (i % 4), s * (tw / 2 + 1.7), -SEG * 0.7);
+          if (pick === 3) put('hydrant', s * (tw / 2 + 0.6), -SEG * 0.25);
+          const n = people(2);
+          for (let k = 0; k < n; k++) addPerson('stand', 'walk', s * (tw / 2 + 1.2 + r() * 1.4), -r() * SEG, r() < 0.5 ? 0 : Math.PI, 1 + r() * 0.6);
+        }
+      }
+      if (m.style === 'newyork' && i % 3 === 0) {
+        const sign = this.sign(i, 2.2, 0.55, side);
+        sign.position.set(side * (tw / 2 + 1.0), 3.6, -SEG / 2);
+        g.add(sign);
+      }
+      return done();
+    }
 
     if (m.style === 'yeshiva') {
       const wallX = tw / 2 + 6;
@@ -1244,6 +1728,7 @@ export class Environment {
   animate(dt: number) {
     this.time += dt;
     const t = this.time;
+    for (const f of this.flicker) f.m.opacity = f.base * (0.82 + 0.1 * Math.sin(t * 13 + f.ph) + 0.08 * Math.sin(t * 29 + f.ph * 2));
     for (const seg of this.decor) for (const a of seg.actors) {
       if (a.type === 'sway' && a.upper) a.upper.rotation.x = 0.12 + Math.sin(t * 2.6 + a.phase) * 0.16;
       else if (a.type === 'idle' && a.upper) { a.upper.rotation.z = Math.sin(t * 0.9 + a.phase) * 0.04; a.upper.rotation.x = Math.sin(t * 0.6 + a.phase) * 0.03; }
