@@ -62,6 +62,8 @@ export interface GameConfig {
   dog: { sideOffset: number; aheadOffset: number; hopEverySeconds: [number, number]; hopHeight: number };
   graphics: GraphicsConfig;
   /** tunnels on every map (looks per map: MapDef.tunnel) */
+  /** clouds high in the sky (seen when flying / on the pogo) */
+  clouds: { enabled: boolean; count: number; spanMeters: number; height: [number, number]; sideMeters: [number, number]; size: [number, number]; color: string; opacity: number };
   tunnels: {
     enabled: boolean; firstAfterMeters: number; gapMeters: [number, number]; lengthSegments: [number, number];
     fadeMeters: number; lampEveryMeters: number; shadeOpacity: number; exitGlow: number;
@@ -172,6 +174,8 @@ export interface MapDef {
   sky: string; fogColor: string; floor: string; floorAlt: string; accent: string; signs: string[];
   // yeshiva
   laneRunner?: string; wall?: string; wallTrim?: string;
+  /** yeshiva hall: ceiling height (m) - high enough that jumps never reach it */
+  hallHeight?: number;
   // outdoor
   laneLine?: string; sidewalk?: string; ground?: string; houseColors?: string[]; roof?: string;
   tree?: string; trunk?: string; hill?: string; rail?: string; jerusalemAfterMeters?: number;

@@ -47,7 +47,7 @@
         "roof": "#5a4835",
         "lamp": "#ffc870",
         "portal": "#c9b48c",
-        "roofHeight": 7.7,
+        "roofHeight": 12.5,
         "label": {
           "he": "מעבר לבית המדרש",
           "en": "Passage to the Beit Midrash"
@@ -61,7 +61,8 @@
           "fog": "#1d140b",
           "fogMix": 0.6
         }
-      }
+      },
+      "hallHeight": 13
     },
     {
       "id": "efrat",
@@ -119,7 +120,7 @@
         "roof": "#55524c",
         "lamp": "#ffb04a",
         "portal": "#d8cbb0",
-        "roofHeight": 9,
+        "roofHeight": 12.5,
         "label": {
           "he": "מנהרת אפרת",
           "en": "Efrat Tunnel"
@@ -191,7 +192,7 @@
         "roof": "#4b4c4b",
         "lamp": "#e9f3ff",
         "portal": "#cfc4ad",
-        "roofHeight": 9,
+        "roofHeight": 12.5,
         "label": {
           "he": "מנהרות",
           "en": "Tunnels Road"

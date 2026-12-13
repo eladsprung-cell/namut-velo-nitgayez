@@ -680,7 +680,8 @@ export class Game {
     this.flight = 'down';
     this.vy = 0;
     this.invuln = Math.max(this.invuln, pu.landingInvulnerableSeconds);
-    this.track.clearRange(this.playerD - 5, this.playerD + pu.landingClearDistance);
+    // the way down from high up is long: clear everything until the landing spot (+ landingClearDistance)
+    this.clearLanding(0, this.cfg.physics.gravity * 0.6, pu.landingClearDistance);
   }
 
   /**
@@ -728,11 +729,8 @@ export class Game {
     const pc = this.cfg.powerups.pogo;
     const p = this.cfg.physics;
     const g = p.gravity * pc.gravityScale;
-    let h = pc.height;
-    // inside / into a tunnel: stay under the roof
-    const guessT = 2 * Math.sqrt((2 * h) / g);
-    const tz = this.env.tunnels.find((z) => z.d1 > this.playerD - 2 && z.d0 < this.playerD + this.speed * guessT + 5);
-    if (tz) h = Math.max(2, Math.min(h, tz.roof - p.standHeight - 0.4 - this.y));
+    // straight up through tunnel roofs / the yeshiva ceiling, into the clouds
+    const h = pc.height;
     this.pogo = true;
     this.flight = 'none';
     this.grounded = false; this.rolling = false; this.rollT = 0; this.dropRoll = false; this.airJumps = 1;
@@ -952,7 +950,7 @@ export class Game {
     }
     // tunnel ceiling: a high jump inside a tunnel stops under the roof
     const tz = this.env.tunnelAt(this.playerD);
-    if (tz && this.flight === 'none') {
+    if (tz && this.flight === 'none' && !this.pogo) {
       const top = tz.roof - p.standHeight - 0.25;
       if (this.y > top) { this.y = top; this.vy = Math.min(this.vy, 0); }
     }

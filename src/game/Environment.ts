@@ -48,13 +48,17 @@ export interface TunnelZone { d0: number; d1: number; roof: number; counted?: bo
 const smooth = (x: number) => { const t = Math.max(0, Math.min(1, x)); return t * t * (3 - 2 * t); };
 
 const DEFAULT_TUNNEL: TunnelTheme = {
-  style: 'concrete', wall: '#8b8b86', rib: '#5d5d5a', roof: '#4a4a48', lamp: '#ffd9a0', portal: '#a09a8e', roofHeight: 9,
+  style: 'concrete', wall: '#8b8b86', rib: '#5d5d5a', roof: '#4a4a48', lamp: '#ffd9a0', portal: '#a09a8e', roofHeight: 12.5,
   label: { he: 'מנהרה', en: 'Tunnel' }, signColor: '#1f6b3a',
   dark: { hemi: 0.35, sun: 0.12, env: 0.5, exposure: 0.9, fog: '#15120e', fogMix: 0.55 },
 };
 
 export class Environment {
   readonly group = new THREE.Group();
+  /** clouds high in the sky (seen when flying / on the pogo) */
+  private clouds: { obj: THREE.Object3D; d: number }[] = [];
+  /** the yeshiva hall's ceiling height (0 = outdoors) */
+  hallH = 0;
   private scrolls: Scroll[] = [];
   private decor: { d: number; obj: THREE.Object3D; actors: Actor[] }[] = [];
   private nextDecor = 0;
@@ -83,6 +87,7 @@ export class Environment {
     this.buildPeople();
     if (map.style === 'yeshiva') this.buildYeshiva();
     else this.buildOutdoor();
+    this.buildClouds();
     // your own models (assets/models: decor_<name>, e.g. decor_car0, decor_tree) replace the built-in scenery
     for (const k of Object.keys(this.protos)) {
       if (k.startsWith('person_')) continue;
@@ -255,7 +260,8 @@ export class Environment {
       this.groundStrip(12, s * (tw / 2 + 6), -0.01, mat({ map: t2, rough: 0.45 }), t2, 2, 6);
     }
     // walls: plaster with a wooden wainscot
-    const wallH = 8;
+    const wallH = this.map.hallHeight ?? 13;
+    this.hallH = wallH;
     const wallTex = plasterWallTex(m.wall!, m.wallTrim!);
     for (const s of [-1, 1]) {
       const tex = texCopy(wallTex);
@@ -276,6 +282,14 @@ export class Environment {
     ceiling.rotation.x = Math.PI / 2;
     ceiling.position.set(0, wallH, Z_OFF);
     this.group.add(ceiling);
+    // the roof outside (seen when flying above the hall)
+    const rtex = texCopy(roofTex('#a5452c'));
+    rtex.repeat.set(5, LEN / 3);
+    this.scroll(rtex, 3, 'y', 1);
+    const roofOut = new THREE.Mesh(new THREE.PlaneGeometry(wallX * 2 + 2, LEN), mat({ map: rtex, rough: 0.9 }));
+    roofOut.rotation.x = -Math.PI / 2;
+    roofOut.position.set(0, wallH + 0.15, Z_OFF);
+    this.group.add(roofOut);
 
     this.makeSignMats((ctx, text) => {
       ctx.fillStyle = m.accent; ctx.fillRect(0, 0, 256, 64);
@@ -293,18 +307,18 @@ export class Environment {
       const p = new Proto();
       for (const s of [-1, 1]) {
         const x = s * (tw / 2 + 0.6);
-        p.box(0.62, 7.4, 0.62, stone, x, 3.7, 0);
+        p.box(0.62, wallH - 0.6, 0.62, stone, x, (wallH - 0.6) / 2, 0);
         p.box(0.8, 0.3, 0.8, stone, x, 0.15, 0);
-        p.box(0.8, 0.3, 0.8, stone, x, 7.45, 0);
+        p.box(0.8, 0.3, 0.8, stone, x, wallH - 0.55, 0);
       }
-      p.box(tw + 1.8, 0.45, 0.5, woodDark, 0, 7.8, 0);
-      p.box(wallX * 2, 0.3, 0.35, woodDark, 0, 7.92, 0);
+      p.box(tw + 1.8, 0.45, 0.5, woodDark, 0, wallH - 0.2, 0);
+      p.box(wallX * 2, 0.3, 0.35, woodDark, 0, wallH - 0.08, 0);
       this.protos.arch = p.bake(this.castDecor);
     }
     // chandelier: brass ring with glowing bulbs + a soft pool of light on the floor
     {
       const p = new Proto();
-      p.cyl(0.015, 0.015, 1.3, 4, flat('#2a2a2a'), 0, 7.35, 0);
+      p.cyl(0.015, 0.015, wallH - 6.7, 4, flat('#2a2a2a'), 0, (wallH + 6.7) / 2, 0);
       const ring = new THREE.TorusGeometry(0.75, 0.04, 6, 24);
       ring.rotateX(Math.PI / 2);
       p.add(ring, brass, 0, 6.65, 0);
@@ -933,6 +947,10 @@ export class Environment {
       const roofTex2 = texCopy(this.tunnelTex());
       roofTex2.repeat.set(wx / 2, SEG / 4);
       p.plane(wx * 2, SEG, mat({ map: roofTex2, color: th.roof, rough: 1 }, false), 0, H, -SEG / 2, Math.PI / 2);
+      // the top of the tunnel (seen when flying over it)
+      const topTex = texCopy(this.tunnelTex());
+      topTex.repeat.set(wx / 2, SEG / 4);
+      p.box(wx * 2 + 1.6, 0.6, SEG, mat({ map: topTex, color: th.portal, rough: 1 }, false), 0, H + 0.3, -SEG / 2);
       // ribs (frames) and lamps
       const ribMat = flat(th.rib, 0.85);
       const every = this.cfg.tunnels?.lampEveryMeters ?? 6;
@@ -1017,7 +1035,40 @@ export class Environment {
     }
   }
 
+  private buildClouds() {
+    const c = this.cfg.clouds;
+    if (!c?.enabled) return;
+    const tex = canvasTexture(128, 128, (ctx) => {
+      const g = ctx.createRadialGradient(64, 64, 4, 64, 64, 62);
+      g.addColorStop(0, 'rgba(255,255,255,0.95)'); g.addColorStop(0.55, 'rgba(255,255,255,0.6)'); g.addColorStop(1, 'rgba(255,255,255,0)');
+      ctx.fillStyle = g; ctx.fillRect(0, 0, 128, 128);
+    });
+    const m = new THREE.SpriteMaterial({ map: tex, color: c.color, transparent: true, depthWrite: false, fog: false, opacity: c.opacity });
+    const rnd = (a: number, b: number) => a + Math.random() * (b - a);
+    for (let i = 0; i < c.count; i++) {
+      const cloud = new THREE.Group();
+      const puffs = 3 + Math.floor(Math.random() * 3);
+      const size = rnd(c.size[0], c.size[1]);
+      for (let k = 0; k < puffs; k++) {
+        const s = new THREE.Sprite(m);
+        const w = size * rnd(0.55, 1);
+        s.scale.set(w, w * 0.6, 1);
+        s.position.set((k - puffs / 2) * size * 0.35, rnd(-0.15, 0.2) * size, rnd(-1, 1));
+        cloud.add(s);
+      }
+      const side = Math.random() < 0.5 ? -1 : 1;
+      cloud.position.set(side * rnd(c.sideMeters[0], c.sideMeters[1]), rnd(c.height[0], c.height[1]) + this.hallH, 0);
+      this.group.add(cloud);
+      this.clouds.push({ obj: cloud, d: (i / c.count) * c.spanMeters + rnd(0, 20) });
+    }
+  }
+
   update(playerD: number) {
+    const cc = this.cfg.clouds;
+    for (const cl of this.clouds) {
+      while (cl.d < playerD - 10) cl.d += cc.spanMeters;
+      cl.obj.position.z = -(cl.d - playerD);
+    }
     for (const s of this.scrolls) {
       const v = ((playerD / s.metersPerRepeat) % 1) * s.sign;
       if (s.axis === 'y') s.tex.offset.y = v; else s.tex.offset.x = v;
