@@ -1,4 +1,6 @@
 import '@fontsource-variable/rubik';
+import { Wheel } from './core/Wheel';
+import { WheelUI } from './ui/WheelUI';
 import { App as CapApp } from '@capacitor/app';
 import { APP_NAME, L, loadConfigs, setLang, t } from './core/config';
 import { pickLanguage } from './ui/LanguagePicker';
@@ -229,6 +231,7 @@ async function boot() {
     location.reload();
   });
   let shop!: ShopUI;
+  let wheelUI: WheelUI | null = null;
   const lb = new Leaderboard(cfg.leaderboard, cloud, save, cal, (uid) => {
     const first = cloud.info().name.split(' ')[0];
     return first || `${t('guest')} ${uid.slice(-4).toUpperCase()}`;
@@ -288,6 +291,15 @@ async function boot() {
   await game.setup(map, save.data.selectedRunner);
   shop = new ShopUI(ui, cfg, eco, save, game, audio, () => { ui.show('menu'); ui.refreshMenu(); });
   shop.boxOpener = meta.boxes;
+  // wheel of fortune (menu → 🎡)
+  const wheel = new Wheel(cfg, save, eco, progress);
+  wheelUI = new WheelUI(ui, cfg, wheel, audio, meta.boxes, () => { ui.show('menu'); ui.refreshMenu(); meta.refreshMenu(); });
+  if (wheel.enabled) {
+    const row = document.querySelector('#menu .menu-row')!;
+    const b = ui.el(`<button class="btn wheel-btn" id="m-wheel">🎡 ${t('wheel')}</button>`);
+    row.insertBefore(b, row.firstChild);
+    b.addEventListener('click', () => { audio.play('button'); wheelUI!.open(); });
+  }
   ui.show('menu');
   ui.refreshMenu(L(map.name));
   audio.playMusic('menu');
@@ -319,6 +331,7 @@ async function boot() {
   CapApp.addListener('backButton', () => {
     const screen = ui.current;
     if (screen === 'shabbat') CapApp.exitApp();
+    else if (wheelUI?.back()) { /* handled */ }
     else if (meta.back()) { /* handled */ }
     else if (friendsUI.back()) { /* handled */ }
     else if (game.state === 'running' || ui.counting) pauseIfRunning();
@@ -334,7 +347,7 @@ async function boot() {
     else CapApp.exitApp();
   }).catch(() => {});
 
-  if (import.meta.env.DEV) Object.assign(window as any, { game, cloud, save, cal, progress, lb, meta, checkBlock });
+  if (import.meta.env.DEV) Object.assign(window as any, { game, cloud, save, cal, progress, lb, meta, checkBlock, wheelUI, eco });
   // missions are checked twice a second during a run (toast as soon as one is done)
   let missionTimer = 0;
   const loop = () => {

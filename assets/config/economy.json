@@ -35,6 +35,32 @@
       { "type": "jackpot", "amount": 50000, "weight": 2 }
     ]
   },
+  "wheel": {
+    "_doc": "Wheel of fortune (menu → 🎡). Each spin costs priceCurrency 'הגעת לתפילה' OR priceKeys keys (the player chooses). The slots are drawn around the wheel in this order. weight = chance (relative to the sum of all weights; the 'i' button shows the % to the player). type: currency / keys / skateboards / headstart / scoreBooster / jackpot (a big rare currency prize) / box / superBox / runner (a random character the player doesn't own yet) / police (a random police skin the player doesn't own yet) / nothing. For runner / police: if the player already owns all of them he gets ownedCurrency instead. color = slot color. spinSeconds / turns = how long and how many full turns the wheel spins.",
+    "enabled": true,
+    "priceCurrency": 1000,
+    "priceKeys": 2,
+    "spinSeconds": 5.5,
+    "turns": 6,
+    "slots": [
+      { "type": "currency",     "amount": 250,   "weight": 14,  "color": "#2f7de1" },
+      { "type": "nothing",      "amount": 0,     "weight": 11,  "color": "#5b6275" },
+      { "type": "keys",         "amount": 1,     "weight": 9,   "color": "#e0a21f" },
+      { "type": "skateboards",  "amount": 2,     "weight": 9,   "color": "#21a67a" },
+      { "type": "currency",     "amount": 750,   "weight": 10,  "color": "#7a4fe0" },
+      { "type": "runner",       "amount": 1,     "weight": 1.5, "color": "#e0476b", "ownedCurrency": 3000 },
+      { "type": "headstart",    "amount": 1,     "weight": 8,   "color": "#2f7de1" },
+      { "type": "nothing",      "amount": 0,     "weight": 11,  "color": "#5b6275" },
+      { "type": "box",          "amount": 1,     "weight": 7,   "color": "#e07a1f" },
+      { "type": "currency",     "amount": 1500,  "weight": 6,   "color": "#21a67a" },
+      { "type": "scoreBooster", "amount": 1,     "weight": 8,   "color": "#7a4fe0" },
+      { "type": "jackpot",      "amount": 25000, "weight": 0.5, "color": "#ffc814" },
+      { "type": "keys",         "amount": 3,     "weight": 4,   "color": "#e0a21f" },
+      { "type": "nothing",      "amount": 0,     "weight": 10,  "color": "#5b6275" },
+      { "type": "superBox",     "amount": 1,     "weight": 2.5, "color": "#c23fd1" },
+      { "type": "police",       "amount": 1,     "weight": 1.5, "color": "#1f4fb8", "ownedCurrency": 2500 }
+    ]
+  },
   "dailyLogin": {
     "_doc": "Daily login reward: open the game on consecutive days (Israel date) to climb the 7-day calendar. resetOnMiss = missing a day starts again from day 1. After the last day it starts again. autoOpen = show the calendar by itself on the menu when today's reward is waiting. Reward types: currency, keys, skateboards, headstart, scoreBooster, box, superBox.",
     "enabled": true,

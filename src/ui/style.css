@@ -405,3 +405,48 @@ h1, h2, .bo-amount, .score { font-weight: 800; letter-spacing: .2px; }
   .side-btn { width: 44px; height: 44px; font-size: 19px; }
   .side-btn .side-lbl { font-size: 10px; }
 }
+
+/* ---------- wheel of fortune */
+.wheel-btn { font-size: 18px; background-image: linear-gradient(180deg, rgba(255,255,255,.18), rgba(255,255,255,0) 55%), linear-gradient(180deg, #ff9a3d, #e0571f); }
+.box-open.noBox .bo-box { display: none; }
+.wheel-panel { position: relative; align-items: center; }
+.wh-info { position: absolute; top: 14px; inset-inline-start: 14px; width: 34px; height: 34px; padding: 0; border-radius: 50%; font: bold italic 18px Georgia, serif; }
+.wh-bal { display: flex; gap: 8px; justify-content: center; }
+.wh-stage { position: relative; width: min(78vw, 330px, 42vh); aspect-ratio: 1; margin: 8px auto 4px; }
+.wh-ring { position: absolute; inset: 0; border-radius: 50%; box-shadow: 0 0 0 6px #7a4a00, 0 0 0 9px #ffd34d, 0 12px 30px rgba(0,0,0,.5), 0 0 40px rgba(255,211,77,.35); overflow: hidden; }
+.wh-ring canvas { width: 100%; height: 100%; display: block; will-change: transform; }
+.wh-pointer { position: absolute; top: -14px; left: 50%; width: 34px; height: 44px; margin-left: -17px; transform-origin: 50% 20%; z-index: 2;
+  background: linear-gradient(180deg, #fff3b0, #ffb300); clip-path: polygon(0 0, 100% 0, 50% 100%); filter: drop-shadow(0 3px 2px rgba(0,0,0,.5)); }
+.wh-pointer::after { content: ''; position: absolute; top: 5px; left: 50%; width: 10px; height: 10px; margin-left: -5px; border-radius: 50%; background: #c0392b; }
+.wh-pointer.flick { animation: whFlick .12s ease-out; }
+@keyframes whFlick { 0% { transform: rotate(0); } 40% { transform: rotate(-22deg); } 100% { transform: rotate(0); } }
+.wh-hub { position: absolute; left: 50%; top: 50%; width: 22%; height: 22%; transform: translate(-50%, -50%); border-radius: 50%; display: grid; place-items: center; font-size: 26px;
+  background: radial-gradient(circle at 35% 30%, #fff6c8, #ffb300 60%, #a06400); box-shadow: 0 4px 10px rgba(0,0,0,.5), inset 0 -3px 0 rgba(0,0,0,.25); }
+.wh-pay { display: flex; gap: 10px; width: 100%; }
+.wh-pay .btn { flex: 1; line-height: 1.15; font-size: 18px; }
+.wh-pay .btn small { font-size: 14px; opacity: .9; }
+.wh-pay .btn.cant { filter: grayscale(.7) brightness(.8); }
+.wh-pay .btn:disabled { opacity: .6; }
+.wh-odds { position: absolute; inset: 0; background: rgba(0,0,0,.6); display: grid; place-items: center; padding: 16px; z-index: 5; }
+.wh-odds[hidden] { display: none; }
+.wh-odds .panel { max-height: 80vh; overflow: auto; width: min(380px, 100%); }
+.wh-odd { display: flex; justify-content: space-between; gap: 10px; padding: 7px 4px; border-bottom: 1px solid rgba(255,255,255,.08); }
+.wh-odd.rare span { color: var(--gold); font-weight: bold; }
+.wh-nothing { position: absolute; inset: -6%; display: flex; flex-direction: column; align-items: center; justify-content: center; pointer-events: none; z-index: 3; }
+.wh-nothing[hidden] { display: none; }
+.wh-nothing .wn-face { font-size: 96px; filter: drop-shadow(0 6px 8px rgba(0,0,0,.5)); }
+.wh-nothing .wn-puff { position: absolute; font-size: 44px; opacity: 0; }
+.wh-nothing .wn-text { margin-top: 6px; padding: 8px 14px; border-radius: 14px; background: rgba(20,20,35,.92); font-weight: bold; text-align: center; max-width: 90%; box-shadow: 0 6px 16px rgba(0,0,0,.5); }
+.wh-nothing.play .wn-face { animation: wnFace 2.4s ease both; }
+.wh-nothing.play .wn-puff { animation: wnPuff 1.4s ease-out .9s both; }
+.wh-nothing.play .wn-text { animation: wnText .5s cubic-bezier(.3,1.6,.5,1) .35s both; }
+@keyframes wnFace {
+  0% { transform: translateY(-120px) scale(.3) rotate(-30deg); opacity: 0; }
+  18% { transform: translateY(0) scale(1.15) rotate(8deg); opacity: 1; }
+  28% { transform: scale(1.25, .75); } 38% { transform: scale(.9, 1.12); } 46% { transform: scale(1); }
+  60% { transform: rotate(-14deg); } 70% { transform: rotate(12deg); } 80% { transform: rotate(0) scale(1); }
+  100% { transform: translateY(14px) scale(.92, .86); }
+}
+@keyframes wnPuff { 0% { opacity: 0; transform: translate(30px, 10px) scale(.4); } 30% { opacity: 1; } 100% { opacity: 0; transform: translate(130px, -30px) scale(1.6); } }
+@keyframes wnText { from { transform: scale(.2); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+.box-open .bo-amount { white-space: pre-line; text-align: center; max-width: calc(100vw - 32px); }

@@ -113,22 +113,44 @@ export class BoxOpener {
 
   private reveal(item: BoxItem) {
     const rar = this.rarity(item.prize, item.kind);
+    const p = item.prize;
+    this.revealPrize(rar, item.kind === 'super', ICON[p.type] ?? '🎁', `${p.amount.toLocaleString()} ${t('prize_' + p.type)}`);
+  }
+
+  /** Show a prize with the box-opening effects but without a box (used by the wheel of fortune). */
+  showPrize(p: { title: string; icon: string; text: string; rarity: Rarity; big?: boolean }, done: () => void) {
+    this.queue = [];
+    this.done = done;
+    this.cur = null;
+    this.el.hidden = false;
+    this.resize();
+    this.last = performance.now();
+    cancelAnimationFrame(this.raf);
+    this.raf = requestAnimationFrame((t2) => this.loop(t2));
+    this.stage = 'opening';
+    this.el.className = `box-open noBox${p.big ? ' super' : ''}`;
+    (this.el.querySelector('.bo-title') as HTMLElement).textContent = p.title;
+    (this.el.querySelector('.bo-hint') as HTMLElement).hidden = true;
+    (this.el.querySelector('.bo-btns') as HTMLElement).hidden = true;
+    this.revealPrize(p.rarity, !!p.big, p.icon, p.text);
+  }
+
+  private revealPrize(rar: Rarity, big: boolean, icon: string, text: string) {
     this.el.classList.add('burst', rar);
     const box = this.el.querySelector('.bo-box') as HTMLElement;
     box.className = 'bo-box opened';
     const r = this.canvas.getBoundingClientRect();
     const cx = r.width / 2, cy = r.height * 0.45;
-    const n = Math.round((item.kind === 'super' ? 140 : 80) * (rar === 'jackpot' ? 1.6 : rar === 'rare' ? 1.25 : 1) * Math.max(0.5, Q.particles));
-    this.emit(cx, cy, n, COLORS[rar], item.kind === 'super' ? 900 : 650);
+    const n = Math.round((big ? 140 : 80) * (rar === 'jackpot' ? 1.6 : rar === 'rare' ? 1.25 : 1) * Math.max(0.5, Q.particles));
+    this.emit(cx, cy, n, COLORS[rar], big ? 900 : 650);
     if (rar === 'jackpot') { this.rainUntil = performance.now() + 3500; this.rainColors = COLORS.jackpot; }
-    else if (item.kind === 'super' || rar === 'rare') { this.rainUntil = performance.now() + 1200; this.rainColors = COLORS[rar]; }
+    else if (big || rar === 'rare') { this.rainUntil = performance.now() + 1200; this.rainColors = COLORS[rar]; }
     this.audio.play('boxOpen');
     setTimeout(() => this.audio.play(rar === 'jackpot' ? 'jackpot' : rar === 'rare' ? 'rare' : 'powerup'), 120);
-    const p = item.prize;
     const pr = this.el.querySelector('.bo-prize') as HTMLElement;
     (pr.querySelector('.bo-rarity') as HTMLElement).textContent = t(rar === 'jackpot' ? 'jackpot' : rar);
-    (pr.querySelector('.bo-icon') as HTMLElement).textContent = ICON[p.type] ?? '🎁';
-    (pr.querySelector('.bo-amount') as HTMLElement).textContent = `${p.amount.toLocaleString()} ${t('prize_' + p.type)}`;
+    (pr.querySelector('.bo-icon') as HTMLElement).textContent = icon;
+    (pr.querySelector('.bo-amount') as HTMLElement).textContent = text;
     pr.hidden = false;
     pr.className = `bo-prize ${rar}`;
     setTimeout(() => {

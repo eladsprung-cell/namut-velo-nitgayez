@@ -197,7 +197,13 @@ export interface AudioConfig {
 
 export interface Prize { type: 'currency' | 'keys' | 'skateboards' | 'headstart' | 'scoreBooster' | 'jackpot'; amount: number; weight: number }
 
+export type WheelSlotType = Prize['type'] | 'box' | 'superBox' | 'runner' | 'police' | 'nothing';
+export interface WheelSlot { type: WheelSlotType; amount: number; weight: number; color: string; ownedCurrency?: number }
+export interface WheelConfig { enabled: boolean; priceCurrency: number; priceKeys: number; spinSeconds: number; turns: number; slots: WheelSlot[] }
+
 export interface EconomyConfig {
+  /** wheel of fortune (see docs/CONFIG.md) */
+  wheel?: WheelConfig;
   /** box opening: a prize whose chance in its box is below rareBelowChance shows as rare */
   boxReveal?: { rareBelowChance: number };
   upgradePrices: number[];

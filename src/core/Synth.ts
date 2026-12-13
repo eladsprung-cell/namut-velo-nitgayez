@@ -65,6 +65,10 @@ const VOICES: Record<string, Voice> = {
     [523, 659, 784, 1047].forEach((f) => tone(c, o, t + 0.55, 'triangle', f, f, 1.1, 0.12));
     for (let i = 0; i < 8; i++) tone(c, o, t + 0.6 + i * 0.09, 'sine', 2093 + (i % 2) * 540, 2093 + (i % 2) * 540, 0.08, 0.06);
   },
+  // wheel of fortune: a short dry click for every slot that passes the pointer
+  wheelTick: (c, o, t) => { noise(c, o, t, 0.025, 0.35, 'highpass', 2500, 5000); tone(c, o, t, 'square', 1800, 1200, 0.02, 0.06); },
+  // "womp womp womp wommmp" – the sad trombone for an empty slot
+  womp: (c, o, t) => [392, 370, 349, 330].forEach((f, i) => tone(c, o, t + i * 0.32, 'sawtooth', f, i === 3 ? f * 0.82 : f * 0.97, i === 3 ? 0.9 : 0.28, 0.13)),
   // short two-tone police siren
   police: (c, o, t) => [0, 1, 2, 3].forEach((i) => tone(c, o, t + i * 0.28, 'sine', i % 2 ? 960 : 720, i % 2 ? 720 : 960, 0.28, 0.16)),
 };
