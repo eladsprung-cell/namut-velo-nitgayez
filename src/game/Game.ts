@@ -103,6 +103,11 @@ export class Game {
   private playerD = 0;
   private speed = 0;
   private runTime = 0;
+  /** police timer (seconds of this run; faster with the hidden debug option) */
+  private policeClock = 0;
+  private camPull = 0;
+  /** debug: police timer speed-up (1 = normal) */
+  policeSpeedup = 1;
   private stumbleTimer = 0;
   private stumbleCooldown = 0;
   private chaserDist = 0;
@@ -310,9 +315,9 @@ export class Game {
     const side = ox < this.chaserX ? 1 : -1;
     let tx = ox + side * dc.sideOffset;
     let tz = o.c.root.position.z - dc.aheadOffset;
-    if (caught) { tx = this.x + (this.x > 0 ? -1 : 1) * 1.0; tz = 0.9; }
+    if (caught) { tx = this.x + this.cfg.police.caughtScene.dog[0]; tz = this.cfg.police.caughtScene.dog[1]; }
     const lim = this.cfg.lanes.width * 1.45;
-    tx = Math.max(-lim, Math.min(lim, tx));
+    if (!caught) tx = Math.max(-lim, Math.min(lim, tx));
     const k = Math.min(1, dt * (caught ? 4 : 8));
     this.dogX += (tx - this.dogX) * k;
     this.dogZ += (tz - this.dogZ) * k;
@@ -468,7 +473,7 @@ export class Game {
     this.grounded = true; this.rolling = false; this.dropRoll = false; this.pogo = false;
     if (this.tutorial) { this.tutorial = null; this.events.onTutorial?.(null); }
     this.timeScale = 1;
-    this.playerD = 0; this.runTime = 0;
+    this.playerD = 0; this.runTime = 0; this.policeClock = 0;
     this.speed = this.cfg.speed.start;
     this.stumbleTimer = 0; this.stumbleCooldown = 0;
     this.chaserDist = this.cfg.chaser.startDistance;
@@ -582,6 +587,7 @@ export class Game {
         this.tutorial = null;
         this.timeScale = 1;
         this.runTime = 0; // the real run starts now: normal speed curve, police from the start
+        this.policeClock = 0;
         this.track.unscript(this.playerD, this.cfg.spawn.firstObstacleDistance);
         this.events.onTutorialDone?.(skipped);
       },
@@ -1040,7 +1046,8 @@ export class Game {
 
     // police: one more officer every joinEverySeconds of this run
     const pol = c.police;
-    const due = Math.min(pol.max, Math.floor(this.runTime / pol.joinEverySeconds));
+    if (!this.tutorial) this.policeClock += dt * this.policeSpeedup;
+    const due = Math.min(pol.max, Math.floor(this.policeClock / pol.joinEverySeconds));
     if (this.officersWanted < due) this.addOfficer();
     if (this.policeShowT > 0) this.policeShowT -= dt;
 
@@ -1194,19 +1201,40 @@ export class Game {
     const g = this.track.groundHeight(this.x, this.playerD);
     this.shadow.position.set(this.x, g + 0.02, 0);
     this.shadow.scale.setScalar(Math.max(0.4, 1 - (this.y - g) * 0.08));
-    // offset the chaser sideways (toward the center) so he doesn't hide the runner
-    const side = this.state === 'caught' ? 0 : (this.x > 0.1 ? -0.9 : 0.9);
-    this.chaserX += (this.x + side - this.chaserX) * Math.min(1, dt * 6);
-    this.chaser.root.position.set(this.chaserX, 0, this.chaserDist);
-    this.chaserShadow.position.set(this.chaserX, 0.02, this.chaserDist);
+    const caught = this.state === 'caught' || this.state === 'over';
+    const cs = this.cfg.police.caughtScene;
+    // the caught scene: everyone gathers around the runner (staff chaser, every officer, the dog)
+    const gk = Math.min(1, dt * 5);
+    if (caught) {
+      this.chaserX += (this.x + cs.chaser[0] - this.chaserX) * gk;
+      this.chaserDist += (cs.chaser[1] - this.chaserDist) * gk;
+    } else {
+      // offset the chaser sideways (toward the center) so he doesn't hide the runner
+      const side = this.x > 0.1 ? -0.9 : 0.9;
+      this.chaserX += (this.x + side - this.chaserX) * Math.min(1, dt * 6);
+    }
+    const lim = this.cfg.lanes.width * 1.3;
+    const gy = (x: number, z: number) => caught ? this.track.groundHeight(x, this.playerD - z) : 0;
+    this.chaser.root.position.set(this.chaserX, gy(this.chaserX, this.chaserDist), this.chaserDist);
+    this.chaserShadow.position.set(this.chaserX, gy(this.chaserX, this.chaserDist) + 0.02, this.chaserDist);
     this.chaser.root.visible = this.chaserShadow.visible = this.chaserDist < cam.distance + 2;
     const form = this.cfg.police.formation;
     this.officers.forEach((o, i) => {
-      const [ox, oz] = form[i % form.length];
-      const z = this.chaserDist + oz + Math.floor(i / form.length) * 1.2;
-      const x = Math.max(-this.cfg.lanes.width * 1.3, Math.min(this.cfg.lanes.width * 1.3, this.chaserX + ox));
-      o.c.root.position.set(x, 0, z);
-      o.shadow.position.set(x, 0.02, z);
+      let x: number, z: number;
+      if (caught) {
+        const [ox, oz] = cs.officers[i % cs.officers.length];
+        const tx = this.x + ox, tz = oz + Math.floor(i / cs.officers.length) * 1.0;
+        x = o.c.root.position.x + (tx - o.c.root.position.x) * gk;
+        z = o.c.root.position.z + (tz - o.c.root.position.z) * gk;
+        o.c.root.rotation.y = Math.atan2(this.x - x, z) * 0.7; // turned toward the runner
+      } else {
+        const [ox, oz] = form[i % form.length];
+        z = this.chaserDist + oz + Math.floor(i / form.length) * 1.2;
+        x = Math.max(-lim, Math.min(lim, this.chaserX + ox));
+        o.c.root.rotation.y = 0;
+      }
+      o.c.root.position.set(x, gy(x, z), z);
+      o.shadow.position.set(x, gy(x, z) + 0.02, z);
       o.c.root.visible = o.shadow.visible = z < cam.distance + 2 && this.state !== 'menu';
     });
     this.placeDog(dt);
@@ -1222,7 +1250,10 @@ export class Game {
     const k = 1 - Math.exp(-cam.followSmoothing * dt);
     this.camX += (this.x * 0.7 - this.camX) * k;
     this.camY += (this.y * (flying || this.pogo ? 0.85 : 0.6) - this.camY) * (this.pogo ? Math.min(1, k * 1.6) : k);
-    this.camera.position.set(this.camX, cam.height + this.camY, cam.distance);
+    // the caught scene: the camera backs up a little so everyone fits
+    const pull = this.state === 'caught' || this.state === 'over' ? 1 : 0;
+    this.camPull += (pull - this.camPull) * Math.min(1, dt * 2.5);
+    this.camera.position.set(this.camX, cam.height + this.camY + this.camPull * cs.cameraUp, cam.distance + this.camPull * cs.cameraBack);
     this.camera.lookAt(this.camX, 1.2 + this.camY, -cam.lookAhead);
   }
 }

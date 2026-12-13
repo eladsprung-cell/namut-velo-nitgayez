@@ -65,6 +65,8 @@ export interface GameConfig {
   tunnels: {
     enabled: boolean; firstAfterMeters: number; gapMeters: [number, number]; lengthSegments: [number, number];
     fadeMeters: number; lampEveryMeters: number; shadeOpacity: number; exitGlow: number;
+    /** the light brightens gradually over this many meters before the exit (back to normal right at the exit) */
+    exitFadeMeters?: number;
     /** a light that follows the runner inside (Medium/High) */
     lightIntensity: number; lightDistance: number;
   };
@@ -76,6 +78,10 @@ export interface GameConfig {
     perOfficer: { stumbleWindowMultiplier: number; stumbleDistanceMultiplier: number; chaseSpeedMultiplier: number };
     minStumbleWindow: number; minStumbleDistance: number; showOnJoinSeconds: number; showDistance: number;
     formation: [number, number][];
+    /** hidden debug option (Settings → tap the version 7 times): the police timer runs this many times faster */
+    debugSpeedup: number;
+    /** the "caught" scene: where everyone stands, relative to the runner [sideways, behind(+)/in front(-)] */
+    caughtScene: { chaser: [number, number]; officers: [number, number][]; dog: [number, number]; cameraBack: number; cameraUp: number };
   };
 }
 

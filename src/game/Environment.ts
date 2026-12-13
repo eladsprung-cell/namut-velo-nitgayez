@@ -72,7 +72,7 @@ export class Environment {
   readonly tunnel: TunnelTheme;
   /** floor darkening seen from outside, and the bright exit seen from inside (opacity driven by Game) */
   readonly shadeMat = new THREE.MeshBasicMaterial({ color: '#000000', transparent: true, opacity: 0.5, depthWrite: false, fog: false });
-  readonly exitMat = new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending, fog: false });
+  readonly exitMat = new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false, fog: false });
 
   constructor(private cfg: GameConfig, private map: MapDef, scene: THREE.Scene) {
     this.tunnel = map.tunnel ?? DEFAULT_TUNNEL;
@@ -871,11 +871,15 @@ export class Environment {
   /** 0 outside, 1 deep inside a tunnel; smooth through the portals. */
   tunnelFactor(d: number): number {
     const fade = this.cfg.tunnels?.fadeMeters ?? 12;
+    // entering: quick fade at the portal. Leaving: a long gentle brightening that ends right at the exit.
+    const exitFade = this.cfg.tunnels?.exitFadeMeters ?? 40;
     let f = 0;
     for (const z of this.tunnels) {
-      if (d < z.d0 - fade || d > z.d1 + fade) continue;
-      f = Math.max(f, Math.min(smooth((d - (z.d0 - fade * 0.4)) / fade), smooth((z.d1 + fade * 0.4 - d) / fade)));
+      if (d < z.d0 - fade || d > z.d1) continue;
+      const len = Math.min(exitFade, (z.d1 - z.d0) * 0.6);
+      f = Math.max(f, Math.min(smooth((d - (z.d0 - fade * 0.4)) / fade), Math.sqrt(Math.max(0, (z.d1 - d) / len))));
     }
+    f = Math.min(1, f);
     return f;
   }
 

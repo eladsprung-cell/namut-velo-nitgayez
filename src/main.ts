@@ -252,6 +252,22 @@ async function boot() {
       ui.actions.play();
     });
   }
+  {
+    // hidden debug option (only for the developer): tap the version line 7 times -> faster police timer
+    let taps = 0, tapTimer = 0;
+    document.querySelector('#st-version')!.addEventListener('click', () => {
+      clearTimeout(tapTimer);
+      tapTimer = window.setTimeout(() => { taps = 0; }, 1500);
+      if (++taps < 7) return;
+      taps = 0;
+      const f = save.data.flags;
+      f.debugPoliceFast = !f.debugPoliceFast;
+      save.save(false);
+      game.policeSpeedup = f.debugPoliceFast ? cfg.game.police.debugSpeedup : 1;
+      ui.toast(`🛠️ Debug: police timer x${game.policeSpeedup} ${f.debugPoliceFast ? 'ON' : 'OFF'}`);
+    });
+    game.policeSpeedup = save.data.flags.debugPoliceFast ? cfg.game.police.debugSpeedup : 1;
+  }
   const account = new AccountUI(ui, cloud, cloudCfg, audio, () => updUI.openSettings());
   // friends & groups (menu → 👥)
   const friends = new Friends(cfg.leaderboard.friends, cloud, save, cal, lb);
