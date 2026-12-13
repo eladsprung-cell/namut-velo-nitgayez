@@ -479,6 +479,7 @@
     },
     {
       "id": "dorm",
+      "difficulty": { "powerupMultiplier": 2 },
       "style": "dorm",
       "name": {
         "he": "הפנימיה",

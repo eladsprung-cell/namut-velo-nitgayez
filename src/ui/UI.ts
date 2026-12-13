@@ -91,12 +91,11 @@ export class UI {
           <button class="pill map-pill" id="m-mapbtn">🗺️ ${t('map')}: <span id="m-map"></span> <span class="muted">▾</span></button>
           <div class="menu-row">
             <button class="btn shop-btn" id="m-shop">🛒 ${t('shop')}</button>
-            <button class="btn big" id="m-play">${t('play')}</button>
           </div>
+          <div class="tap-start">👆 ${t('tapStart')}</div>
           <div class="muted" style="text-align:center;text-shadow:0 1px 0 #000">${t('howTo')}</div>
         </div>
       </div>`);
-    s.querySelector('#m-play')!.addEventListener('click', () => this.actions.play());
     // tap anywhere on the menu to start a run (except on buttons, pills and other controls)
     s.addEventListener('click', (e) => {
       const el = e.target as HTMLElement;

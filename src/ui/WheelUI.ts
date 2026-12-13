@@ -153,6 +153,7 @@ export class WheelUI {
 
   open() {
     this.lucky = true;
+    this.held = null;
     if (!this.s) this.build();
     this.refresh();
     this.ui.show('wheel');
@@ -173,10 +174,14 @@ export class WheelUI {
     return true;
   }
 
+  /** balances shown while the wheel spins: already paid, but the prize not yet revealed */
+  private held: Record<Currency, number> | null = null;
+
   private refresh() {
     const s = this.s!;
-    s.querySelector('#wh-coins')!.textContent = fmt(this.wheel.balance('currency'));
-    s.querySelector('#wh-keys')!.textContent = fmt(this.wheel.balance('keys'));
+    const bal = (c: Currency) => (this.held ? this.held[c] : this.wheel.balance(c));
+    s.querySelector('#wh-coins')!.textContent = fmt(bal('currency'));
+    s.querySelector('#wh-keys')!.textContent = fmt(bal('keys'));
     (s.querySelector('#wh-pay-c') as HTMLButtonElement).disabled = this.spinning;
     (s.querySelector('#wh-pay-k') as HTMLButtonElement).disabled = this.spinning;
     (s.querySelector('#wh-pay-c') as HTMLElement).classList.toggle('cant', !this.wheel.canPay('currency'));
@@ -187,7 +192,10 @@ export class WheelUI {
   private spin(pay: Currency) {
     if (this.spinning) return;
     if (!this.wheel.canPay(pay)) { this.audio.play('button'); this.ui.toast(t('notEnough')); return; }
+    const before: Record<Currency, number> = { currency: this.wheel.balance('currency'), keys: this.wheel.balance('keys') };
+    before[pay] -= this.wheel.price(pay);
     const res = this.wheel.spin(pay, t('wheel'), this.lucky);
+    if (res) this.held = before;
     if (res) this.lucky = false;
     if (!res) { this.ui.toast(t('notEnough')); return; }
     this.audio.play('button');
@@ -244,10 +252,11 @@ export class WheelUI {
 
   private reveal(res: WheelResult) {
     const odds = this.wheel.odds()[res.slot];
-    if (res.def.type === 'nothing') { this.nothing(); return; }
+    const done = () => { this.held = null; this.refresh(); };
+    if (res.def.type === 'nothing') { done(); this.nothing(); return; }
     if (res.box) {
       // the box opening itself is the reveal
-      this.boxes.show([{ kind: res.box.box ?? 'normal', prize: res.box.prize, title: `🎡 ${t('wheel')}` }], () => this.refresh());
+      this.boxes.show([{ kind: res.box.box ?? 'normal', prize: res.box.prize, title: `🎡 ${t('wheel')}` }], done);
       return;
     }
     let rarity: Rarity = res.def.type === 'jackpot' ? 'jackpot' : (res.def.type === 'runner' || res.def.type === 'police' || odds < 0.06) ? 'rare' : 'common';
@@ -260,7 +269,7 @@ export class WheelUI {
       rarity = 'rare';
       icon = ICON.currency;
     }
-    this.boxes.showPrize({ title: `🎡 ${t('wheel')}`, icon, text, rarity, big: rarity !== 'common' }, () => this.refresh());
+    this.boxes.showPrize({ title: `🎡 ${t('wheel')}`, icon, text, rarity, big: rarity !== 'common' }, done);
   }
 
   /** The funny "you won nothing" animation: a face that spins, squashes and sighs, with a sad trombone. */

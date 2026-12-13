@@ -279,9 +279,10 @@ async function boot() {
   // the music player (menu → 🎵 and the pause screen)
   const musicUI = new MusicUI(ui, audio, save);
   if (musicUI.available) {
-    const icons = document.querySelector('#menu .menu-icons')!;
-    const mb = ui.el(`<button class="btn small gray icon-btn" id="m-music" aria-label="${t('mu_title')}">🎵</button>`);
-    icons.insertBefore(mb, icons.firstChild);
+    // a big green button next to the shop, easy to see
+    const row = document.querySelector('#menu .menu-row')!;
+    const mb = ui.el(`<button class="btn music-btn" id="m-music" aria-label="${t('mu_title')}">🎵 ${t('mu_title')}</button>`);
+    row.appendChild(mb);
     mb.addEventListener('click', () => musicUI.open());
     const pp = document.querySelector('#pause .panel')!;
     const pb = ui.el(`<button class="btn gray" id="p-music">🎵 ${t('mu_title')}</button>`);

@@ -238,6 +238,8 @@ export interface WheelConfig {
 }
 
 export interface EconomyConfig {
+  /** every price paid in currency (shop, upgrades, characters, police, boards, boosters, boxes, wheel) is multiplied by this */
+  priceMultiplier?: number;
   /** wheel of fortune (see docs/CONFIG.md) */
   wheel?: WheelConfig;
   /** box opening: a prize whose chance in its box is below rareBelowChance shows as rare */
@@ -305,6 +307,23 @@ async function fetchJson<T>(path: string): Promise<T> {
 
 export let CFG: AllConfigs;
 
+/** economy.priceMultiplier: raise every currency price at once (rounded to 50) */
+function applyPriceMultiplier(economy: EconomyConfig, boards: BoardsConfig, characters: CharactersConfig) {
+  const k = economy.priceMultiplier ?? 1;
+  if (k === 1) return;
+  const m = (v: number | undefined) => (v ? Math.max(50, Math.round((v * k) / 50) * 50) : v ?? 0);
+  economy.upgradePrices = economy.upgradePrices.map((v) => m(v));
+  for (const b of Object.values(economy.boosters) as { price: number; packPrice?: number }[]) {
+    b.price = m(b.price);
+    if (b.packPrice) b.packPrice = m(b.packPrice);
+  }
+  economy.mysteryBox.price = m(economy.mysteryBox.price);
+  if (economy.wheel) economy.wheel.priceCurrency = m(economy.wheel.priceCurrency);
+  for (const b of boards.boards) b.price = m(b.price);
+  for (const r of characters.runners) r.price = m(r.price);
+  for (const p of characters.police ?? []) p.price = m(p.price);
+}
+
 export async function loadConfigs(): Promise<AllConfigs> {
   const [game, characters, maps, audio, he, en, economy, boards, missions, awards, words, events, leaderboard, challenges] = await Promise.all([
     fetchJson<GameConfig>('config/game.json'),
@@ -323,6 +342,7 @@ export async function loadConfigs(): Promise<AllConfigs> {
     fetchJson<ChallengesConfig>('config/challenges.json'),
   ]);
   words.lists = await loadWords(words.file || 'data/words.txt');
+  applyPriceMultiplier(economy, boards, characters);
   CFG = {
     game, characters, maps: maps.maps, audio, strings: he, stringsByLang: { he, en }, economy, boards,
     missions, challenges, awards: awards.awards, words, events, leaderboard,

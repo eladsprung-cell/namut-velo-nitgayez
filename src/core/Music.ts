@@ -37,11 +37,14 @@ export class Music {
   repeatOne = false;
   /** called when the song changes / starts / pauses (the music player screen listens) */
   onChange: (() => void) | null = null;
+  /** also called on every change (the phone's music notification listens) */
+  onNotify: (() => void) | null = null;
+  private changed() { this.onChange?.(); this.onNotify?.(); }
 
   constructor(private cfg: PlaylistConfig) {
     this.el.preload = 'auto';
     try { const pr = JSON.parse(localStorage.getItem(PREFS_KEY) || '{}'); this.shuffleOn = pr.shuffle ?? true; this.repeatOne = pr.repeatOne ?? false; } catch { /* ignore */ }
-    for (const ev of ['play', 'pause', 'loadedmetadata']) this.el.addEventListener(ev, () => this.onChange?.());
+    for (const ev of ['play', 'pause', 'loadedmetadata']) this.el.addEventListener(ev, () => this.changed());
     this.el.addEventListener('ended', () => this.next());
     this.el.addEventListener('error', () => { if (this.wanted) setTimeout(() => this.next(), 1500); });
     // autoplay needs a tap first: retry on the first touch
@@ -80,7 +83,7 @@ export class Music {
   // ---------------------------------------------------------------- the music player (settings → 🎵)
   /** Load the song list (if not loaded yet). */
   async ensureList() {
-    if (!this.tracks.length) { this.tracks = await this.loadList(); if (this.tracks.length) this.shuffle(); this.onChange?.(); }
+    if (!this.tracks.length) { this.tracks = await this.loadList(); if (this.tracks.length) this.shuffle(); this.changed(); }
     return this.tracks.map((t) => ({ title: t.title || t.file, seconds: t.seconds }));
   }
 
@@ -112,11 +115,11 @@ export class Music {
     if (!this.el.src) return;
     const d = isFinite(this.el.duration) ? this.el.duration : Infinity;
     this.el.currentTime = Math.max(0, Math.min(d - 0.25, seconds));
-    this.onChange?.();
+    this.changed();
   }
 
-  setShuffle(on: boolean) { this.shuffleOn = on; this.shuffle(); this.savePrefs(); this.onChange?.(); }
-  setRepeatOne(on: boolean) { this.repeatOne = on; this.savePrefs(); this.onChange?.(); }
+  setShuffle(on: boolean) { this.shuffleOn = on; this.shuffle(); this.savePrefs(); this.changed(); }
+  setRepeatOne(on: boolean) { this.repeatOne = on; this.savePrefs(); this.changed(); }
   private savePrefs() { try { localStorage.setItem(PREFS_KEY, JSON.stringify({ shuffle: this.shuffleOn, repeatOne: this.repeatOne })); } catch { /* ignore */ } }
 
   private async loadList(): Promise<Track[]> {
@@ -162,7 +165,7 @@ export class Music {
   private async next(back = -1) {
     if (!this.tracks.length || this.loading) return;
     this.loading = true;
-    this.onChange?.();
+    this.changed();
     try {
       // prefer a song that is already downloaded when offline
       for (let tries = 0; tries < this.tracks.length; tries++) {
@@ -184,7 +187,7 @@ export class Music {
       }
     } finally {
       this.loading = false;
-      this.onChange?.();
+      this.changed();
       // a song picked while another one was loading
       if (this.queued >= 0) setTimeout(() => this.next(), 0);
     }

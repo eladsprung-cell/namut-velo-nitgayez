@@ -1,5 +1,7 @@
 {
   "_doc": "Shop prices, revive cost and mystery box prizes. Currency = הגעת לתפילה, keys = מפתחות. See docs/CONFIG.md",
+  "priceMultiplier": 3,
+  "_priceMultiplierDoc": "Every price paid in הגעת לתפילה (upgrades, boosters, mystery box, characters, police skins, skateboards, wheel spin) is multiplied by this when the game loads, rounded to 50. 1 = the prices written in the files. Key prices are not changed.",
   "upgradePrices": [
     0,
     400,

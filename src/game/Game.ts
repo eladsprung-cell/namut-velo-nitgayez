@@ -691,18 +691,16 @@ export class Game {
   }
 
   /**
-   * An officer is about to lunge: make sure the runner can always dodge by changing lanes.
-   * If no neighbouring lane is free for the next few meters, the obstacles of the nearest one are removed.
+   * An officer may lunge only when the runner can dodge it by changing lanes: a neighbouring lane must be
+   * free for the next few meters. (Obstacles are never removed for this — removing them made things vanish
+   * in front of the player.)
    */
-  private keepDodgeLaneFree(seconds: number) {
+  private hasDodgeLane(seconds: number) {
     const tr = this.track;
     const d0 = this.playerD - 2, d1 = this.playerD + (this.speed + this.cfg.obstacles.movingBusSpeed) * seconds + 8;
-    const blocking = (lane: number) => tr.obstacles.filter((o) => o.kind !== 'ramp' && Math.abs(o.x - tr.laneX(lane)) < o.halfW + 0.3
+    const blocked = (lane: number) => tr.obstacles.some((o) => o.kind !== 'ramp' && Math.abs(o.x - tr.laneX(lane)) < o.halfW + 0.3
       && o.d1 + (o.moving ? o.speed * seconds : 0) >= d0 && o.d0 - (o.moving ? o.speed * seconds : 0) <= d1);
-    const near = [this.lane - 1, this.lane + 1].filter((l) => l >= 0 && l <= 2);
-    if (near.some((l) => blocking(l).length === 0)) return;
-    const lane = near.sort((a, b) => blocking(a).length - blocking(b).length)[0];
-    for (const o of blocking(lane)) tr.removeObstacle(o);
+    return [this.lane - 1, this.lane + 1].some((l) => l >= 0 && l <= 2 && !blocked(l));
   }
 
   /** lowest ceiling over [d0, d1] (Infinity = open sky) */
@@ -1111,9 +1109,9 @@ export class Game {
     if (hz?.enabled) {
       if (gb.phase === 'idle') {
         const can = this.policeShowT > 0 && this.officers.length > 0 && this.headstartLeft <= 0 && this.flight === 'none' && !this.pogo && !this.tutorial;
-        if (can && (gb.next -= dt) <= 0) {
+        if (can && (gb.next -= dt) <= 0 && !this.hasDodgeLane(hz.warnSeconds + hz.lungeSeconds)) gb.next = 0.2; // wait for a free lane
+        else if (can && gb.next <= 0) {
           gb.phase = 'warn'; gb.t = 0; gb.x = this.track.laneX(this.lane);
-          this.keepDodgeLaneFree(hz.warnSeconds + hz.lungeSeconds);
           this.audio.play('whistle');
           if (!gb.warned) { gb.warned = true; this.events.onToast(`🚨 ${t('policeGrab')}`); }
         }

@@ -62,7 +62,10 @@ h2 { margin: 0; font-size: 28px; }
 .err { color: #ffb4a8; font-size: 15px; }
 
 .menu-row { display: flex; gap: 10px; width: min(90vw, 380px); }
-.menu-row #m-play { flex: 1; }
+.menu-row > .btn { flex: 1; }
+.tap-start { text-align: center; font-size: 24px; font-weight: 800; color: #fff; text-shadow: 0 2px 0 #000, 0 0 12px rgba(0,0,0,.6); animation: tapPulse 1.4s ease-in-out infinite; }
+@keyframes tapPulse { 0%, 100% { transform: scale(1); opacity: .9; } 50% { transform: scale(1.08); opacity: 1; } }
+.music-btn { font-size: 18px; background-image: linear-gradient(180deg, rgba(255,255,255,.18), rgba(255,255,255,0) 55%), linear-gradient(180deg, #1ed760, #12a04a) !important; }
 .shop-btn { background: #6741d9; font-size: 18px; }
 /* ---------- shop ---------- */
 .screen.shop { justify-content: flex-start; padding: 0; gap: 0; }

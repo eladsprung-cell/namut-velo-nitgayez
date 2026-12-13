@@ -1,9 +1,17 @@
+import { Capacitor, registerPlugin } from '@capacitor/core';
+
+interface MediaNotificationPlugin {
+  update(o: { title: string; subtitle: string; playing: boolean }): Promise<void>;
+  hide(): Promise<void>;
+  addListener(ev: 'action', cb: (e: { action: 'prev' | 'next' | 'play' | 'pause' }) => void): Promise<{ remove: () => void }>;
+}
+const MediaNotification = registerPlugin<MediaNotificationPlugin>('MediaNotification');
 // The music player (menu → 🎵, pause screen → 🎵): the song playing now, a seek bar and ±10 seconds,
 // previous / play-pause / skip, shuffle and repeat-one, and the whole song list (tap a song to play it).
 // Play / pause here is the same as the music on/off switch in the settings.
 import { AudioManager } from '../core/Audio';
 import { SaveManager } from '../core/Save';
-import { t } from '../core/config';
+import { APP_NAME, t } from '../core/config';
 import { UI } from './UI';
 
 const fmt = (s: number) => { s = Math.max(0, Math.floor(s || 0)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
@@ -14,7 +22,32 @@ export class MusicUI {
   private dragging = false;
   private songs: { title: string; seconds: number }[] = [];
 
-  constructor(private ui: UI, private audio: AudioManager, private save: SaveManager) {}
+  constructor(private ui: UI, private audio: AudioManager, private save: SaveManager) {
+    this.initNotification();
+  }
+
+  /** the phone's music notification (like Spotify): song name, previous / play-pause / next */
+  private initNotification() {
+    const pl = this.audio.player;
+    if (!pl || !Capacitor.isNativePlatform()) return;
+    let last = '';
+    const sync = () => {
+      const st = pl.state();
+      const show = !!st.title && this.save.data.settings.music;
+      const key = show ? `${st.title}|${st.playing}` : '';
+      if (key === last) return;
+      last = key;
+      (show ? MediaNotification.update({ title: st.title, subtitle: `🎵 ${APP_NAME}`, playing: st.playing }) : MediaNotification.hide()).catch(() => {});
+    };
+    pl.onNotify = sync;
+    MediaNotification.addListener('action', ({ action }) => {
+      if (action === 'next') { this.setMusic(true, false); pl.skip(); }
+      else if (action === 'prev') { this.setMusic(true, false); pl.prev(); }
+      else if (action === 'play') this.setMusic(true);
+      else if (action === 'pause') this.setMusic(false);
+      sync();
+    }).catch(() => {});
+  }
 
   get available() { return !!this.audio.player; }
 
@@ -95,7 +128,7 @@ export class MusicUI {
   }
 
   /** Music on/off: the same switch as in the settings (saved). start = also start playing now. */
-  private setMusic(on: boolean, start = true) {
+  setMusic(on: boolean, start = true) {
     const d = this.save.data.settings;
     if (d.music !== on) { d.music = on; this.save.save(false); }
     this.audio.musicOn = on;
