@@ -159,7 +159,7 @@ export class Game {
     this.renderer.shadowMap.enabled = Q.shadows;
     this.renderer.shadowMap.type = Q.softShadows ? THREE.PCFSoftShadowMap : THREE.PCFShadowMap;
     container.appendChild(this.renderer.domElement);
-    this.camera = new THREE.PerspectiveCamera(this.cfg.camera.fov, window.innerWidth / window.innerHeight, 0.1, r.viewDistance + 10);
+    this.camera = new THREE.PerspectiveCamera(this.cfg.camera.fov, window.innerWidth / window.innerHeight, 0.3, r.viewDistance + 10); // near 0.3: more depth precision on phones (less flicker)
     window.addEventListener('resize', () => this.resize());
 
     this.hemi = new THREE.HemisphereLight('#fff8e8', '#806a50', 1.2);
@@ -715,7 +715,12 @@ export class Game {
   /** flying height at track point d: flightHeight, but always under a ceiling / tunnel roof just ahead */
   private flightTop(d: number) {
     const pu = this.cfg.powerups;
-    return Math.max(this.cfg.obstacles.busHeight + 1.5, Math.min(pu.flightHeight, this.ceilingMin(d, d + pu.ceilingLookahead) - this.cfg.physics.standHeight - pu.ceilingMargin));
+    const ceil = this.ceilingMin(d, d + pu.ceilingLookahead);
+    // under a ceiling the camera (which follows him up) must stay well below the beams / arches / lamps,
+    // or it flies through them and the screen fills up with the ceiling
+    const cam = this.cfg.camera;
+    const camLimit = (ceil - pu.ceilingCameraGap - cam.height) / 0.85;
+    return Math.max(this.cfg.obstacles.busHeight + 1.5, Math.min(pu.flightHeight, ceil - this.cfg.physics.standHeight - pu.ceilingMargin, camLimit));
   }
 
   private endFlight() {
@@ -775,7 +780,9 @@ export class Game {
     // high up into the sky outdoors; indoors / in tunnels the peak stays under the ceiling
     const g0 = this.cfg.physics.gravity * pc.gravityScale;
     const range = this.speed * 2 * Math.sqrt((2 * pc.height) / g0) + 10;
-    const room = this.ceilingMin(this.playerD, this.playerD + range) - this.y - this.cfg.physics.standHeight - this.cfg.powerups.ceilingMargin;
+    const ceilP = this.ceilingMin(this.playerD, this.playerD + range);
+    const room = Math.min(ceilP - this.y - this.cfg.physics.standHeight - this.cfg.powerups.ceilingMargin,
+      (ceilP - this.cfg.powerups.ceilingCameraGap - this.cfg.camera.height) / 0.85 - this.y);
     const h = Math.max(2, Math.min(pc.height, room));
     this.pogo = true;
     this.flight = 'none';
@@ -1339,7 +1346,7 @@ export class Game {
     const pull = this.state === 'caught' || this.state === 'over' ? 1 : 0;
     this.camPull += (pull - this.camPull) * Math.min(1, dt * 2.5);
     // indoors / in tunnels the camera stays under the ceiling too (it used to rise above the yeshiva roof)
-    const camCeil = Math.min(this.env.ceilingAt(this.playerD - cam.distance), this.env.ceilingAt(this.playerD)) - 0.45;
+    const camCeil = Math.min(this.env.ceilingAt(this.playerD - cam.distance), this.env.ceilingAt(this.playerD)) - this.cfg.powerups.ceilingCameraGap;
     const camYpos = Math.min(cam.height + this.camY + this.camPull * cs.cameraUp, camCeil);
     this.camera.position.set(this.camX, camYpos, cam.distance + this.camPull * cs.cameraBack);
     this.camera.lookAt(this.camX, Math.min(1.2 + this.camY, camYpos - 0.6), -cam.lookAhead);

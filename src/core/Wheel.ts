@@ -39,8 +39,24 @@ export class Wheel {
     return this.slots.map((s) => Math.max(0, s.weight) / total);
   }
 
-  private pickSlot(): number {
-    const o = this.odds();
+  /** weights of a lucky first spin (see economy.json wheel.firstSpin) */
+  private luckyWeights(): number[] {
+    const f = this.c?.firstSpin;
+    return this.slots.map((s) => {
+      if (!f) return s.weight;
+      if (f.exclude.includes(s.type)) return 0;
+      if (s.type === 'currency' && (s.amount ?? 0) < f.minCurrency) return 0;
+      if (s.type === 'keys' && (s.amount ?? 0) < f.minKeys) return 0;
+      return Math.max(0, s.weight) * (f.boost[s.type] ?? 1);
+    });
+  }
+
+  private pickSlot(lucky = false): number {
+    let o = this.odds();
+    if (lucky && this.c?.firstSpin?.enabled) {
+      const w = this.luckyWeights(), tot = w.reduce((a, b) => a + b, 0);
+      if (tot > 0) o = w.map((x) => x / tot);
+    }
     let r = Math.random();
     for (let i = 0; i < o.length; i++) if ((r -= o[i]) <= 0) return i;
     return o.length - 1;
@@ -54,9 +70,9 @@ export class Wheel {
   }
 
   /** Pay and spin. Returns null if the player can't pay. The prize is already granted and saved. */
-  spin(pay: Currency, title: string): WheelResult | null {
+  spin(pay: Currency, title: string, lucky = false): WheelResult | null {
     if (!this.enabled || !this.eco.spend(pay, this.price(pay))) return null;
-    const slot = this.pickSlot();
+    const slot = this.pickSlot(lucky);
     const def = this.slots[slot];
     const res: WheelResult = { slot, def, type: def.type, amount: def.amount };
     const d = this.save.data;

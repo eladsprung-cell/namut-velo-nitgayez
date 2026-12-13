@@ -52,8 +52,8 @@ const zeroPose = (): Pose => ({ legLx: 0, legRx: 0, legLz: 0, legRz: 0, kneeL: 0
 const PIVOT_H = 0.85; // roll/stumble pivot height (center of the body)
 const NECK_H = 1.62; // the "summoned" pose hangs from here (the collar)
 const THIGH = 0.45, SHIN = 0.43;
-/** the somersault at the start of a roll takes this long (then he stays low until the roll ends) */
-const ROLL_FLIP_SECONDS = 0.38;
+/** hip height when lying on the skateboard */
+const LIE_H = 0.22;
 const rollBox = new THREE.Box3(), rollTmp = new THREE.Vector3();
 
 export interface ModeLook { tiltDegrees: number; swingDegrees: number; swingSpeed: number; blendSeconds: number }
@@ -82,6 +82,8 @@ export class Character {
   /** look settings for the summoned pose (from game.json → flightPose) */
   look: ModeLook = { tiltDegrees: 24, swingDegrees: 9, swingSpeed: 2.4, blendSeconds: 0.35 };
   private rideW = 0;
+  /** 0..1: lying on the back on the skateboard (a roll while riding) */
+  private lieW = 0;
   private sumW = 0;
   private pose = zeroPose();
   private blendT = 0;
@@ -192,6 +194,8 @@ export class Character {
     const blend = 1 - Math.exp(-dt / Math.max(0.05, this.look.blendSeconds / 3));
     this.rideW += ((this.riding && !this.summoned && this.anim !== 'caught' ? 1 : 0) - this.rideW) * blend;
     this.sumW += ((this.summoned && this.anim !== 'caught' ? 1 : 0) - this.sumW) * blend;
+    const lying = this.riding && !this.summoned && this.anim === 'roll';
+    this.lieW += ((lying ? 1 : 0) - this.lieW) * (1 - Math.exp(-dt * 22));
     if (this.blendT > 0) this.blendT -= dt;
     if (this.mixer) this.mixer.update(dt * (this.anim === 'run' && !this.riding ? this.speedFactor : 1));
     const hasClip = (n: ClipName) => !!this.mixer && this.actions.has(n);
@@ -202,10 +206,9 @@ export class Character {
     const riding = this.riding && !this.summoned && this.anim !== 'caught';
     const procRoll = this.anim === 'roll' && !riding && !hasClip('roll') && !this.dog;
     if (procRoll) {
-      // a quick, tight somersault: one fast flip at the start of the roll (eased), then a low crouch
-      // until the roll ends. Full size (it used to shrink to 60%); the tuck pose keeps the body compact.
-      const flip = Math.min(this.rollDuration, ROLL_FLIP_SECONDS);
-      const k = Math.min(1, this.animTime / flip);
+      // a quick, tight somersault that lasts the whole roll (no in-between crouch at the end, which looked
+      // stuck); full size, the tuck pose keeps the body compact.
+      const k = Math.min(1, this.animTime / (this.rollDuration * 0.92));
       const e = k * k * (3 - 2 * k);
       this.pivot.rotation.x = -e * Math.PI * 2;
       if (this.mixer) this.pivot.scale.set(1, 0.78, 1);
@@ -217,12 +220,17 @@ export class Character {
     if (this.mixer && this.rideW > 0.001) {
       const clip = this.wantedClip();
       if (!hasClip(clip as ClipName) && !hasClip('ride')) {
-        const crouch = clip === 'rideRoll' ? 0.28 : clip === 'rideJump' ? 0.16 : 0.08;
-        this.pivot.rotation.y += -1.25 * this.rideW;
+        const crouch = clip === 'rideRoll' ? 0 : clip === 'rideJump' ? 0.16 : 0.08;
+        this.pivot.rotation.y += -1.25 * this.rideW * (1 - this.lieW);
         this.pivot.position.y -= crouch * PIVOT_H * this.rideW;
         this.pivot.scale.y *= 1 - crouch * 0.6 * this.rideW;
         this.pivot.rotation.z += Math.sin(this.time * 2.2) * 0.04 * this.rideW;
       }
+    }
+    // a roll on the skateboard: lie flat on the back along the board, feet first (like a luge)
+    if (this.lieW > 0.001 && !hasClip('rideRoll')) {
+      this.pivot.rotation.x += (Math.PI / 2) * this.lieW;
+      this.pivot.position.y += (LIE_H - this.pivot.position.y) * this.lieW;
     }
     // summoned: hang from the collar, body tilted with the legs trailing, dangling swing
     if (this.sumW > 0.001 && !(this.mixer && hasClip('summoned'))) this.hang(this.sumW);
@@ -276,7 +284,7 @@ export class Character {
         break;
       case 'roll': {
         // a tight ball during the flip (chest on the knees, arms hugging the shins), then a low crouch
-        const inFlip = t < ROLL_FLIP_SECONDS;
+        const inFlip = t < this.rollDuration;
         p.legLx = p.legRx = inFlip ? 1.9 : 1.3; p.kneeL = p.kneeR = inFlip ? -2.4 : -2.0;
         p.armLx = p.armRx = inFlip ? 1.5 : 0.45; p.armLz = inFlip ? 0.3 : -0.25; p.armRz = inFlip ? -0.3 : 0.25;
         p.bodyRx = inFlip ? 1.25 : 0.55;
@@ -290,18 +298,23 @@ export class Character {
       case 'caught':
         p.armLx = p.armRx = -2.8; p.bodyRx = -0.1; p.kneeL = p.kneeR = -0.2;
         break;
-      case 'ride': case 'rideJump': case 'rideRoll': {
+      case 'rideRoll':
+        // lying on the back on the board (the body is laid down in update()): legs straight, hands on the chest
+        p.legLx = p.legRx = 0.05; p.kneeL = p.kneeR = -0.05;
+        p.legLz = -0.05; p.legRz = 0.05;
+        p.armLx = p.armRx = -0.55; p.armLz = 0.55; p.armRz = -0.55;
+        break;
+      case 'ride': case 'rideJump': {
         // surf stance: sideways on the board, knees bent, arms out for balance
-        const a = clip === 'rideRoll' ? 1.15 : clip === 'rideJump' ? 0.85 : 0.5;
-        const spread = clip === 'rideRoll' ? 0.32 : 0.26;
+        const a = clip === 'rideJump' ? 0.85 : 0.5;
+        const spread = 0.26;
         const bal = Math.sin(T * 2.3) * 0.12;
         p.bodyRy = 1.35;
         p.legLx = p.legRx = a; p.kneeL = p.kneeR = -a * 1.7;
         p.legLz = -spread; p.legRz = spread;
         p.armLz = -1.15 + bal; p.armRz = 1.15 + bal; p.armLx = p.armRx = 0.15;
-        p.bodyRx = clip === 'rideRoll' ? 0.45 : 0.08;
+        p.bodyRx = 0.08;
         if (clip === 'rideJump') { p.armRx = 0.9; p.armRz = 0.35; } // grab the board
-        if (clip === 'rideRoll') { p.armLx = p.armRx = -0.6; p.armLz = -0.5; p.armRz = 0.5; } // duck, arms over the head
         if (this.anim === 'stumble') { p.armLz += Math.sin(t * 22) * 0.5; p.armRz += Math.sin(t * 22 + 1) * 0.5; }
         // drop the hips so the feet stay on the board
         const h = (THIGH * Math.cos(a) + SHIN * Math.cos(a - a * 1.7)) * Math.cos(spread);

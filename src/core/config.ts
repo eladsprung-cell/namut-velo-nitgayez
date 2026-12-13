@@ -44,7 +44,9 @@ export interface GameConfig {
     durations: Record<string, { base: number; perLevel: number }>; maxLevel: number;
     superJumpHeightMultiplier: number; flightHeight: number; flightRiseSpeed: number;
     /** flight / pogo stay under ceilings: look this many meters ahead, keep the head this far below */
-    ceilingLookahead: number; ceilingMargin: number; flightCoinSpacing: number;
+    ceilingLookahead: number; ceilingMargin: number;
+    /** meters the camera keeps below a ceiling (so it never flies through beams / arches) */
+    ceilingCameraGap: number; flightCoinSpacing: number;
     landingClearDistance: number; landingInvulnerableSeconds: number;
     /** swipe down while flying: drop speed (negative), roll on landing, invulnerability, meters cleared past the landing spot */
     /** "a call from Chezi" (pogo): jump height, slower gravity (longer in the air), currency spacing on the arc, landing area kept clear */
@@ -227,7 +229,11 @@ export interface Prize { type: 'currency' | 'keys' | 'skateboards' | 'headstart'
 
 export type WheelSlotType = Prize['type'] | 'box' | 'superBox' | 'runner' | 'police' | 'nothing';
 export interface WheelSlot { type: WheelSlotType; amount: number; weight: number; color: string; ownedCurrency?: number }
-export interface WheelConfig { enabled: boolean; priceCurrency: number; priceKeys: number; spinSeconds: number; turns: number; slots: WheelSlot[] }
+export interface WheelConfig {
+  enabled: boolean; priceCurrency: number; priceKeys: number; spinSeconds: number; turns: number; slots: WheelSlot[];
+  /** the first spin every time the wheel is opened is a lucky one: some slot types are left out, the good ones get more weight */
+  firstSpin?: { enabled: boolean; exclude: string[]; minCurrency: number; minKeys: number; boost: Record<string, number> };
+}
 
 export interface EconomyConfig {
   /** wheel of fortune (see docs/CONFIG.md) */

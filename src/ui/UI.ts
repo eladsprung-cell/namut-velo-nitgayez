@@ -97,6 +97,12 @@ export class UI {
         </div>
       </div>`);
     s.querySelector('#m-play')!.addEventListener('click', () => this.actions.play());
+    // tap anywhere on the menu to start a run (except on buttons, pills and other controls)
+    s.addEventListener('click', (e) => {
+      const el = e.target as HTMLElement;
+      if (this.current !== 'menu' || el.closest('button, a, input, select, textarea, label, .pill, .menu-side, .menu-top, .menu-row, [data-noplay], .modal, .popup')) return;
+      this.actions.play();
+    });
     s.querySelector('#m-shop')!.addEventListener('click', () => this.actions.openShop());
     s.querySelector('#m-mapbtn')!.addEventListener('click', () => this.actions.openMaps());
     s.querySelector('#m-updates')!.addEventListener('click', () => this.actions.openUpdates());

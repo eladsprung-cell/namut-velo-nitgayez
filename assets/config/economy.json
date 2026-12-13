@@ -1,38 +1,129 @@
 {
   "_doc": "Shop prices, revive cost and mystery box prizes. Currency = הגעת לתפילה, keys = מפתחות. See docs/CONFIG.md",
-  "upgradePrices": [0, 400, 1200, 3000, 6500, 12000],
+  "upgradePrices": [
+    0,
+    400,
+    1200,
+    3000,
+    6500,
+    12000
+  ],
   "_upgradePricesDoc": "Cost to reach level N (index 0 = level 1, already owned). 6 levels.",
   "boosters": {
-    "skateboards": { "price": 300, "amount": 1, "packPrice": 1200, "packAmount": 5 },
-    "headstart": { "price": 1000, "amount": 1 },
-    "scoreBooster": { "price": 800, "amount": 1 }
+    "skateboards": {
+      "price": 300,
+      "amount": 1,
+      "packPrice": 1200,
+      "packAmount": 5
+    },
+    "headstart": {
+      "price": 1000,
+      "amount": 1
+    },
+    "scoreBooster": {
+      "price": 800,
+      "amount": 1
+    }
   },
-  "revive": { "baseKeys": 1, "multiplierPerRevive": 2, "offerSeconds": 5, "invulnerableSeconds": 2.5, "clearDistance": 40 },
-  "boxReveal": { "_doc": "Box opening screen: a prize with a chance below rareBelowChance (in its own box) shows as 'rare' (purple glow); jackpot always gets the gold celebration.", "rareBelowChance": 0.12 },
+  "revive": {
+    "baseKeys": 1,
+    "multiplierPerRevive": 2,
+    "offerSeconds": 5,
+    "invulnerableSeconds": 2.5,
+    "clearDistance": 40
+  },
+  "boxReveal": {
+    "_doc": "Box opening screen: a prize with a chance below rareBelowChance (in its own box) shows as 'rare' (purple glow); jackpot always gets the gold celebration.",
+    "rareBelowChance": 0.12
+  },
   "mysteryBox": {
     "price": 500,
     "prizes": [
-      { "type": "currency", "amount": 100, "weight": 30 },
-      { "type": "currency", "amount": 300, "weight": 18 },
-      { "type": "currency", "amount": 750, "weight": 8 },
-      { "type": "keys", "amount": 1, "weight": 10 },
-      { "type": "skateboards", "amount": 1, "weight": 14 },
-      { "type": "headstart", "amount": 1, "weight": 8 },
-      { "type": "scoreBooster", "amount": 1, "weight": 8 },
-      { "type": "jackpot", "amount": 10000, "weight": 0.5 }
+      {
+        "type": "currency",
+        "amount": 100,
+        "weight": 30
+      },
+      {
+        "type": "currency",
+        "amount": 300,
+        "weight": 18
+      },
+      {
+        "type": "currency",
+        "amount": 750,
+        "weight": 8
+      },
+      {
+        "type": "keys",
+        "amount": 1,
+        "weight": 10
+      },
+      {
+        "type": "skateboards",
+        "amount": 1,
+        "weight": 14
+      },
+      {
+        "type": "headstart",
+        "amount": 1,
+        "weight": 8
+      },
+      {
+        "type": "scoreBooster",
+        "amount": 1,
+        "weight": 8
+      },
+      {
+        "type": "jackpot",
+        "amount": 10000,
+        "weight": 0.5
+      }
     ]
   },
   "superMysteryBox": {
     "priceKeys": 5,
     "prizes": [
-      { "type": "currency", "amount": 1000, "weight": 25 },
-      { "type": "currency", "amount": 2500, "weight": 15 },
-      { "type": "keys", "amount": 2, "weight": 15 },
-      { "type": "keys", "amount": 5, "weight": 6 },
-      { "type": "skateboards", "amount": 3, "weight": 15 },
-      { "type": "headstart", "amount": 2, "weight": 10 },
-      { "type": "scoreBooster", "amount": 2, "weight": 10 },
-      { "type": "jackpot", "amount": 50000, "weight": 2 }
+      {
+        "type": "currency",
+        "amount": 1000,
+        "weight": 25
+      },
+      {
+        "type": "currency",
+        "amount": 2500,
+        "weight": 15
+      },
+      {
+        "type": "keys",
+        "amount": 2,
+        "weight": 15
+      },
+      {
+        "type": "keys",
+        "amount": 5,
+        "weight": 6
+      },
+      {
+        "type": "skateboards",
+        "amount": 3,
+        "weight": 15
+      },
+      {
+        "type": "headstart",
+        "amount": 2,
+        "weight": 10
+      },
+      {
+        "type": "scoreBooster",
+        "amount": 2,
+        "weight": 10
+      },
+      {
+        "type": "jackpot",
+        "amount": 50000,
+        "weight": 2
+      }
     ]
   },
   "wheel": {
@@ -43,23 +134,122 @@
     "spinSeconds": 5.5,
     "turns": 6,
     "slots": [
-      { "type": "currency",     "amount": 250,   "weight": 14,  "color": "#2f7de1" },
-      { "type": "nothing",      "amount": 0,     "weight": 11,  "color": "#5b6275" },
-      { "type": "keys",         "amount": 1,     "weight": 9,   "color": "#e0a21f" },
-      { "type": "skateboards",  "amount": 2,     "weight": 9,   "color": "#21a67a" },
-      { "type": "currency",     "amount": 750,   "weight": 10,  "color": "#7a4fe0" },
-      { "type": "runner",       "amount": 1,     "weight": 1.5, "color": "#e0476b", "ownedCurrency": 3000 },
-      { "type": "headstart",    "amount": 1,     "weight": 8,   "color": "#2f7de1" },
-      { "type": "nothing",      "amount": 0,     "weight": 11,  "color": "#5b6275" },
-      { "type": "box",          "amount": 1,     "weight": 7,   "color": "#e07a1f" },
-      { "type": "currency",     "amount": 1500,  "weight": 6,   "color": "#21a67a" },
-      { "type": "scoreBooster", "amount": 1,     "weight": 8,   "color": "#7a4fe0" },
-      { "type": "jackpot",      "amount": 25000, "weight": 0.5, "color": "#ffc814" },
-      { "type": "keys",         "amount": 3,     "weight": 4,   "color": "#e0a21f" },
-      { "type": "nothing",      "amount": 0,     "weight": 10,  "color": "#5b6275" },
-      { "type": "superBox",     "amount": 1,     "weight": 2.5, "color": "#c23fd1" },
-      { "type": "police",       "amount": 1,     "weight": 1.5, "color": "#1f4fb8", "ownedCurrency": 2500 }
-    ]
+      {
+        "type": "currency",
+        "amount": 250,
+        "weight": 16,
+        "color": "#2f7de1"
+      },
+      {
+        "type": "nothing",
+        "amount": 0,
+        "weight": 3,
+        "color": "#5b6275"
+      },
+      {
+        "type": "keys",
+        "amount": 1,
+        "weight": 11,
+        "color": "#e0a21f"
+      },
+      {
+        "type": "skateboards",
+        "amount": 2,
+        "weight": 11,
+        "color": "#21a67a"
+      },
+      {
+        "type": "currency",
+        "amount": 750,
+        "weight": 12,
+        "color": "#7a4fe0"
+      },
+      {
+        "type": "runner",
+        "amount": 1,
+        "weight": 2.5,
+        "color": "#e0476b",
+        "ownedCurrency": 3000
+      },
+      {
+        "type": "headstart",
+        "amount": 1,
+        "weight": 10,
+        "color": "#2f7de1"
+      },
+      {
+        "type": "nothing",
+        "amount": 0,
+        "weight": 3,
+        "color": "#5b6275"
+      },
+      {
+        "type": "box",
+        "amount": 1,
+        "weight": 9,
+        "color": "#e07a1f"
+      },
+      {
+        "type": "currency",
+        "amount": 1500,
+        "weight": 8,
+        "color": "#21a67a"
+      },
+      {
+        "type": "scoreBooster",
+        "amount": 1,
+        "weight": 10,
+        "color": "#7a4fe0"
+      },
+      {
+        "type": "jackpot",
+        "amount": 25000,
+        "weight": 1,
+        "color": "#ffc814"
+      },
+      {
+        "type": "keys",
+        "amount": 3,
+        "weight": 6,
+        "color": "#e0a21f"
+      },
+      {
+        "type": "nothing",
+        "amount": 0,
+        "weight": 3,
+        "color": "#5b6275"
+      },
+      {
+        "type": "superBox",
+        "amount": 1,
+        "weight": 4,
+        "color": "#c23fd1"
+      },
+      {
+        "type": "police",
+        "amount": 1,
+        "weight": 2.5,
+        "color": "#1f4fb8",
+        "ownedCurrency": 2500
+      }
+    ],
+    "firstSpin": {
+      "_doc": "The FIRST spin every time the player opens the wheel is a lucky one, so it feels good: these slot types can't come up (exclude), nor currency below minCurrency or keys below minKeys, and the weight of the types in boost is multiplied (e.g. box x2). enabled: false = every spin uses the normal odds. The 'i' button shows the normal odds.",
+      "enabled": true,
+      "exclude": [
+        "nothing"
+      ],
+      "minCurrency": 750,
+      "minKeys": 2,
+      "boost": {
+        "box": 2,
+        "superBox": 2.5,
+        "runner": 2,
+        "police": 2,
+        "jackpot": 3,
+        "keys": 1.5
+      }
+    }
   },
   "dailyLogin": {
     "_doc": "Daily login reward: open the game on consecutive days (Israel date) to climb the 7-day calendar. resetOnMiss = missing a day starts again from day 1. After the last day it starts again. autoOpen = show the calendar by itself on the menu when today's reward is waiting. Reward types: currency, keys, skateboards, headstart, scoreBooster, box, superBox.",
@@ -67,13 +257,34 @@
     "resetOnMiss": true,
     "autoOpen": true,
     "rewards": [
-      { "type": "currency", "amount": 200 },
-      { "type": "skateboards", "amount": 1 },
-      { "type": "currency", "amount": 500 },
-      { "type": "keys", "amount": 1 },
-      { "type": "box", "amount": 1 },
-      { "type": "headstart", "amount": 1 },
-      { "type": "superBox", "amount": 1 }
+      {
+        "type": "currency",
+        "amount": 200
+      },
+      {
+        "type": "skateboards",
+        "amount": 1
+      },
+      {
+        "type": "currency",
+        "amount": 500
+      },
+      {
+        "type": "keys",
+        "amount": 1
+      },
+      {
+        "type": "box",
+        "amount": 1
+      },
+      {
+        "type": "headstart",
+        "amount": 1
+      },
+      {
+        "type": "superBox",
+        "amount": 1
+      }
     ]
   }
 }

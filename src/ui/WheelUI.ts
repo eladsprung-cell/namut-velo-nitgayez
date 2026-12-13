@@ -148,7 +148,11 @@ export class WheelUI {
     o.hidden = !show;
   }
 
+  /** the first spin of every visit is a lucky one (economy.json wheel.firstSpin) */
+  private lucky = true;
+
   open() {
+    this.lucky = true;
     if (!this.s) this.build();
     this.refresh();
     this.ui.show('wheel');
@@ -183,7 +187,8 @@ export class WheelUI {
   private spin(pay: Currency) {
     if (this.spinning) return;
     if (!this.wheel.canPay(pay)) { this.audio.play('button'); this.ui.toast(t('notEnough')); return; }
-    const res = this.wheel.spin(pay, t('wheel'));
+    const res = this.wheel.spin(pay, t('wheel'), this.lucky);
+    if (res) this.lucky = false;
     if (!res) { this.ui.toast(t('notEnough')); return; }
     this.audio.play('button');
     this.spinning = true;

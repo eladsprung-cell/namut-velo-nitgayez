@@ -954,7 +954,7 @@ export class Environment {
     const Xc = this.zoneHalfW('corridor'), Xd = this.zoneHalfW('dining');
     // a dark base floor everywhere (each zone lays its own floor over it)
     const base = texCopy(asphaltTex('#2b2d33'));
-    this.groundStrip(140, 0, -0.02, mat({ map: base, rough: 0.95 }), base, 6, 23);
+    this.groundStrip(140, 0, -0.06, mat({ map: base, rough: 0.95 }), base, 6, 23);
     // the night sky: stars and a moon
     {
       const n = 500, pos = new Float32Array(n * 3), r = rng(77);
@@ -993,15 +993,15 @@ export class Environment {
       const ct = texCopy(tileTex('#e9e6dc', '#e2dfd4', '#b9b5aa', 4)); ct.repeat.set(4, SEG / 3);
       p.plane(Xc * 2, SEG, mat({ map: ct, rough: 0.8 }, false), 0, Hc, -SEG / 2, Math.PI / 2);
       const ft = texCopy(tileTex('#7d8fa3', '#6f8195', '#5d6d7e', 2)); ft.repeat.set(Xc, SEG / 2);
-      p.plane(Xc * 2, SEG, mat({ map: ft, rough: 0.35 }, false), 0, 0.006, -SEG / 2, -Math.PI / 2);
-      for (const x of [-lw / 2, lw / 2]) p.plane(0.08, SEG, flat('#e8e2c8', 0.6), x, 0.012, -SEG / 2, -Math.PI / 2);
-      for (const s of [-1, 1]) p.box(0.06, 0.18, SEG, dark, s * (Xc - 0.03), 0.09, -SEG / 2); // baseboards
+      p.plane(Xc * 2, SEG, mat({ map: ft, rough: 0.35 }, false), 0, 0.012, -SEG / 2, -Math.PI / 2);
+      for (const x of [-lw / 2, lw / 2]) p.plane(0.08, SEG, flat('#e8e2c8', 0.6), x, 0.035, -SEG / 2, -Math.PI / 2);
+      for (const s of [-1, 1]) p.box(0.06, 0.18, SEG, dark, s * (Xc - 0.06), 0.09, -SEG / 2); // baseboards
       // fluorescent ceiling panels with light pools on the floor
       for (let k = 0; k < 4; k++) {
         const z = -3 - k * 6;
         p.box(1.4, 0.08, 0.5, glow('#f4f8ff', 2.2), 0, Hc - 0.05, z);
         p.box(1.5, 0.05, 0.6, metal, 0, Hc - 0.01, z);
-        if (pool) p.plane(6, 6, pool, 0, 0.02, z, -Math.PI / 2);
+        if (pool) p.plane(6, 6, pool, 0, 0.06, z, -Math.PI / 2);
       }
       this.protos.dcorr = p.bake();
       // doors: a room number, a frame and a handle; some are open with a lit room and a bunk bed inside
@@ -1046,11 +1046,11 @@ export class Environment {
       }
       for (const s of [-1, 1]) {
         const q = new Proto(); // a notice board with papers ("לוח מודעות")
-        const x = s * (Xc - 0.03);
+        const x = s * (Xc - 0.07);
         q.box(0.05, 1.1, 1.8, flat('#a9784c', 0.9), x, 1.7, 0);
         const papers = ['#ffffff', '#fff3a6', '#c9e7ff', '#ffd0d0', '#ffffff'];
-        papers.forEach((c, k) => q.box(0.02, 0.32, 0.26, flat(c, 0.9), x - s * 0.04, 1.5 + (k % 2) * 0.42, -0.6 + k * 0.3));
-        q.plane(1.6, 0.26, glow('#ffffff', 0.8, label('לוח מודעות', 256, 42, '#7a1f1f', '#ffffff', 26)), x - s * 0.04, 2.42, 0, 0, -s * Math.PI / 2);
+        papers.forEach((c, k) => q.box(0.02, 0.32, 0.26, flat(c, 0.9), x - s * 0.05, 1.5 + (k % 2) * 0.42, -0.6 + k * 0.3));
+        q.plane(1.6, 0.26, glow('#ffffff', 0.8, label('לוח מודעות', 256, 42, '#7a1f1f', '#ffffff', 26)), x - s * 0.07, 2.42, 0, 0, -s * Math.PI / 2);
         this.protos['dboard' + s] = q.bake();
         const e = new Proto(); // a fire extinguisher on the wall
         e.cyl(0.11, 0.11, 0.55, 10, flat('#c42020', 0.4, 0.2), x - s * 0.15, 0.75, 0);
@@ -1070,22 +1070,22 @@ export class Environment {
         for (let k = 0; k < 3; k++) {
           const z = -4 - k * 8;
           p.box(0.08, 5, 2.6, flat('#ece6d6', 0.6), s * (Xd - 0.02), 5.3, z);
-          p.box(0.06, 4.6, 2.2, glow('#16264a', 1), s * (Xd - 0.05), 5.3, z);
-          p.box(0.07, 4.6, 0.08, flat('#ece6d6', 0.6), s * (Xd - 0.06), 5.3, z);
-          p.box(0.07, 0.08, 2.2, flat('#ece6d6', 0.6), s * (Xd - 0.06), 5.6, z);
+          p.box(0.04, 4.6, 2.2, glow('#16264a', 1), s * (Xd - 0.08), 5.3, z);
+          p.box(0.07, 4.6, 0.08, flat('#ece6d6', 0.6), s * (Xd - 0.13), 5.3, z);
+          p.box(0.07, 0.08, 2.2, flat('#ece6d6', 0.6), s * (Xd - 0.13), 5.6, z);
         }
       }
       const ct = texCopy(woodTex('#6b4a2e', 8, 'dceilwood')); ct.repeat.set(5, SEG / 3);
       p.plane(Xd * 2, SEG, mat({ map: ct, rough: 0.8 }, false), 0, Hd, -SEG / 2, Math.PI / 2);
       const ft = texCopy(tileTex('#c9b08a', '#b89c74', '#8a7458', 2)); ft.repeat.set(Xd, SEG / 2);
-      p.plane(Xd * 2, SEG, mat({ map: ft, rough: 0.4 }, false), 0, 0.006, -SEG / 2, -Math.PI / 2);
+      p.plane(Xd * 2, SEG, mat({ map: ft, rough: 0.4 }, false), 0, 0.012, -SEG / 2, -Math.PI / 2);
       // hanging lamps over the tables
       for (const x of [-(tw / 2 + 4), tw / 2 + 4, 0]) for (let k = 0; k < 3; k++) {
         const z = -4 - k * 8;
         p.cyl(0.015, 0.015, Hd - 6, 4, dark, x, (Hd + 6) / 2, z);
         p.add(new THREE.ConeGeometry(0.55, 0.45, 12, 1, true), flat('#2f5d50', 0.5, 0.3), x, 5.9, z);
         p.sph(0.16, glow('#ffe2a8', 2.5), x, 5.7, z, 8, 6);
-        if (pool && x !== 0) p.plane(5, 5, pool, x, 0.02, z, -Math.PI / 2);
+        if (pool && x !== 0) p.plane(5, 5, pool, x, 0.06, z, -Math.PI / 2);
       }
       this.protos.ddin = p.bake();
       // a long table with benches, plates, cups and bread baskets
@@ -1119,9 +1119,9 @@ export class Environment {
     {
       const p = new Proto();
       const pt = texCopy(paversTex('#7a7a80')); pt.repeat.set(tw / 2, SEG / 2);
-      p.plane(tw + 0.6, SEG, mat({ map: pt, rough: 0.9 }, false), 0, 0.006, -SEG / 2, -Math.PI / 2);
+      p.plane(tw + 0.6, SEG, mat({ map: pt, rough: 0.9 }, false), 0, 0.012, -SEG / 2, -Math.PI / 2);
       const gt = texCopy(noiseTex('#2f5a2a', 0.18, 3, 'dormgrass')); gt.repeat.set(10, SEG / 3);
-      for (const s of [-1, 1]) p.plane(60, SEG, mat({ map: gt, rough: 1 }, false), s * (tw / 2 + 0.3 + 30), 0.004, -SEG / 2, -Math.PI / 2);
+      for (const s of [-1, 1]) p.plane(60, SEG, mat({ map: gt, rough: 1 }, false), s * (tw / 2 + 0.3 + 30), 0.012, -SEG / 2, -Math.PI / 2);
       for (const s of [-1, 1]) p.box(0.25, 0.15, SEG, flat('#9a9a9a', 0.9), s * (tw / 2 + 0.3), 0.07, -SEG / 2); // curbs
       // a low fence along the path
       for (const s of [-1, 1]) {
@@ -1135,11 +1135,11 @@ export class Environment {
       for (const s of [-1, 1]) {
         const c = new Proto();
         const cx = s * (tw / 2 + 9.5);
-        c.plane(14, 20, flat('#b0502f', 0.85), cx, 0.01, -SEG / 2, -Math.PI / 2);
+        c.plane(14, 20, flat('#b0502f', 0.85), cx, 0.05, -SEG / 2, -Math.PI / 2);
         const line = flat('#f2f2f2', 0.7);
-        for (const dx of [-6.8, 6.8]) c.plane(0.1, 20, line, cx + dx, 0.015, -SEG / 2, -Math.PI / 2);
-        for (const dz of [-SEG / 2 - 9.8, -SEG / 2 + 9.8, -SEG / 2]) c.plane(14, 0.1, line, cx, 0.015, dz, -Math.PI / 2);
-        c.add(new THREE.RingGeometry(1.7, 1.8, 24), line, cx, 0.016, -SEG / 2, -Math.PI / 2);
+        for (const dx of [-6.8, 6.8]) c.plane(0.1, 20, line, cx + dx, 0.09, -SEG / 2, -Math.PI / 2);
+        for (const dz of [-SEG / 2 - 9.8, -SEG / 2 + 9.8, -SEG / 2]) c.plane(14, 0.1, line, cx, 0.09, dz, -Math.PI / 2);
+        c.add(new THREE.RingGeometry(1.7, 1.8, 24), line, cx, 0.09, -SEG / 2, -Math.PI / 2);
         c.cyl(0.08, 0.08, 3.4, 8, metal, cx, 1.7, -SEG / 2 - 9.6);
         c.box(1.8, 1.1, 0.06, flat('#f4f4f4', 0.5), cx, 3.4, -SEG / 2 - 9.4);
         c.add(new THREE.TorusGeometry(0.23, 0.025, 6, 16), flat('#e8641c', 0.4, 0.4), cx, 3.0, -SEG / 2 - 9.1, Math.PI / 2);
@@ -1156,7 +1156,7 @@ export class Environment {
         if (Q.detail >= 1) {
           const cone = new THREE.ConeGeometry(4.5, 9, 16, 1, true);
           f.add(cone, additive('#fff2d0', radialTex(), 0.07), x - s * 2.5, 4.6, 0, 0, 0, s * 0.25);
-          f.plane(12, 12, additive('#fff2d0', radialTex(), 0.18), x - s * 3, 0.03, 0, -Math.PI / 2);
+          f.plane(12, 12, additive('#fff2d0', radialTex(), 0.18), x - s * 3, 0.12, 0, -Math.PI / 2);
         }
         this.protos['dflood' + s] = f.bake();
       }
@@ -1255,7 +1255,7 @@ export class Environment {
       if (i % 2 === 0) {
         const side = i % 4 ? 1 : -1;
         const sign = this.sign(i, 2.0, 0.5, side);
-        sign.position.set(side * (X - 0.04), 3.3, -12);
+        sign.position.set(side * (X - 0.1), 3.3, -12);
         g.add(sign);
       }
       return;
