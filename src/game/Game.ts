@@ -19,6 +19,7 @@ import { Q } from './Quality';
 import { Tutorial, TutorialView } from './Tutorial';
 import { F_BOARD, F_FLY, F_JUMP, F_ROLL, RunRecorder } from './Recorder';
 import { GhostRunner, GhostSetup } from './Ghost';
+import { mulberry32 } from '../core/rng';
 import { Boss } from './Boss';
 import type { Reward } from '../core/config';
 
@@ -33,6 +34,8 @@ export interface RunStats {
   bosses?: number;
   /** phones confiscated */
   phones?: number;
+  /** season tokens */
+  tokens?: number;
   jumps: number; rolls: number; laneChanges: number; stumbles: number;
   powerups: number; boardsUsed: number; coins: number; busRoofMeters: number;
   boxes: number; letters: number;
@@ -71,6 +74,8 @@ export interface GameEvents {
   onTutorialDone?(skipped: boolean): void;
   /** the boss (בן שושן): warn = alert, fight, won = survived (reward), end = gone */
   onBoss?(e: 'warn' | 'fight' | 'won' | 'end', reward?: Reward): void;
+  /** a season token was picked up */
+  onToken?(): void;
   /** 'פלאפון מוחרם': the HUD is taken away (true) / given back (false) */
   onPhone?(off: boolean): void;
 }
@@ -566,6 +571,8 @@ export class Game {
     this.audio.bossMusic(false);
     this.shake = { a: 0, t: 0, total: 1 };
     this.track.setSeed(this.runSeed);
+    this.tokenRng = mulberry32((this.runSeed ^ 0x5ea50a) >>> 0);
+    this.track.extraRow = (start, len, gap, lanes) => this.placeTokens(start, len, gap, lanes);
     this.track.speedAt = (d) => this.plannedSpeed(d);
     this.track.reset();
     this.env.reset(this.runSeed);
@@ -1157,9 +1164,13 @@ export class Game {
       if (Math.abs(pk.d - this.playerD) > 1.0 || Math.abs(pk.x - this.x) > 1.0) continue;
       if (pk.y < this.y - 0.6 || pk.y > this.y + h + 0.6) continue;
       pk.active = false;
-      if (pk.kind !== 'letter' && pk.kind !== 'wletter') this.particles.sparkle(pk.x, pk.y, pk.d, POWER_COLORS[pk.kind] ?? '#ffffff', 14, 3.5, this.speed);
+      if (pk.kind !== 'letter' && pk.kind !== 'wletter') this.particles.sparkle(pk.x, pk.y, pk.d, pk.kind.startsWith('token_') ? pk.kind.split('_')[1] : POWER_COLORS[pk.kind] ?? '#ffffff', 14, 3.5, this.speed);
       else this.particles.sparkle(pk.x, pk.y, pk.d, pk.kind === 'letter' ? this.cfg.letters.dailyColor : this.cfg.letters.weeklyColor, 14, 3.5, this.speed);
-      if ((POWERUPS as readonly string[]).includes(pk.kind)) this.activate(pk.kind as PowerType);
+      if (pk.kind.startsWith('token_')) {
+        this.stats.tokens = (this.stats.tokens ?? 0) + 1;
+        this.audio.play('coin');
+        this.events.onToken?.();
+      } else if ((POWERUPS as readonly string[]).includes(pk.kind)) this.activate(pk.kind as PowerType);
       else if (pk.kind === 'chezi') this.startPogo();
       else if (pk.kind === 'box' || pk.kind === 'superBox') {
         this.stats.boxes++;
@@ -1385,6 +1396,19 @@ export class Game {
     if (this.phoneOff <= 0) return;
     this.phoneOff -= dt;
     if (this.phoneOff <= 0) { this.phoneOff = 0; this.events.onPhone?.(false); this.events.onToast(`📱 ${t('phoneBack')}`); }
+  }
+
+  /** Season tokens on the track (own random stream: the rest of the track stays the same). */
+  private token: { color: string; symbol: string; spawn: { oddsPerRow: number; lineCount: number; spacing: number } } | null = null;
+  private tokenRng = mulberry32(1);
+  setSeasonToken(tok: typeof this.token) { this.token = tok; }
+  private placeTokens(start: number, len: number, gap: number, lanes: number[]) {
+    const r1 = this.tokenRng(), r2 = this.tokenRng();
+    const tk = this.token;
+    if (!tk || this.tutorial || r1 >= tk.spawn.oddsPerRow) return;
+    const lane = lanes[Math.floor(r2 * lanes.length)];
+    const d0 = start + len + gap * 0.3;
+    for (let i = 0; i < tk.spawn.lineCount; i++) this.track.addPickup(`token_${tk.color}_${tk.symbol}`, lane, d0 + i * tk.spawn.spacing, 1.0);
   }
 
   /** shake the camera (boss) */

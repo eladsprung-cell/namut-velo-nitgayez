@@ -143,6 +143,17 @@
         "skin": "#d8a982",
         "kippah": "#e8c252"
       }
+    },
+    {
+      "id": "season_runner",
+      "name": { "he": "חתן העונה", "en": "Season Champion" },
+      "model": "runners/season_runner.glb",
+      "scale": 1,
+      "rotationY": 180,
+      "price": 0,
+      "exclusive": true,
+      "perk": { "type": "powerupTime", "value": 0.15 },
+      "placeholder": { "shirt": "#ffd34d", "pants": "#1b2a6b", "skin": "#e8b98f", "kippah": "#1b2a6b", "hair": "#2b1a0e" }
     }
   ],
   "chasers": [

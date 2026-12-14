@@ -1,0 +1,299 @@
+{
+  "_doc": "Season 'שנה בישיבה'. Seasons follow each other from firstStart (an Israel date), each lasting 'weeks' weeks; the list repeats. During a season, tokens appear on the track (spawn.oddsPerRow = chance after each row, lineCount tokens in a line, spacing meters apart). Tier n needs tokensFirstTier*n + tokensPerTierIncrease*(n-1)*n/2 tokens in total. Each season: name, token (name, color, symbol drawn on it, emoji for the screens) and 30 rewards: currency / keys / skateboards / headstart / scoreBooster (with amount), box / superBox, runner / board (with id: exclusive items, not sold in the shop; define them in characters.json runners / skateboards.json boards with \"exclusive\": true). milestones = tiers shown as big cards. Rewards of reached tiers are given at the end of the run.",
+  "enabled": true,
+  "firstStart": "2026-12-13",
+  "weeks": 6,
+  "tiers": 30,
+  "tokensFirstTier": 10,
+  "tokensPerTierIncrease": 2,
+  "spawn": {
+    "oddsPerRow": 0.3,
+    "lineCount": 3,
+    "spacing": 2.6
+  },
+  "milestones": [
+    10,
+    15,
+    20,
+    25,
+    30
+  ],
+  "seasons": [
+    {
+      "id": "winter",
+      "name": {
+        "he": "שנה בישיבה: זמן חורף",
+        "en": "A Year in Yeshiva: Winter Term"
+      },
+      "token": {
+        "name": {
+          "he": "נר",
+          "en": "Candle"
+        },
+        "color": "#ff9f1c",
+        "symbol": "נ",
+        "emoji": "🕯️"
+      },
+      "rewards": [
+        {
+          "type": "currency",
+          "amount": 600
+        },
+        {
+          "type": "currency",
+          "amount": 700
+        },
+        {
+          "type": "skateboards",
+          "amount": 2
+        },
+        {
+          "type": "keys",
+          "amount": 2
+        },
+        {
+          "type": "box",
+          "amount": 1
+        },
+        {
+          "type": "skateboards",
+          "amount": 2
+        },
+        {
+          "type": "headstart",
+          "amount": 1
+        },
+        {
+          "type": "keys",
+          "amount": 2
+        },
+        {
+          "type": "skateboards",
+          "amount": 2
+        },
+        {
+          "type": "superBox",
+          "amount": 1
+        },
+        {
+          "type": "scoreBooster",
+          "amount": 1
+        },
+        {
+          "type": "keys",
+          "amount": 3
+        },
+        {
+          "type": "currency",
+          "amount": 1800
+        },
+        {
+          "type": "headstart",
+          "amount": 1
+        },
+        {
+          "type": "board",
+          "id": "season_board"
+        },
+        {
+          "type": "keys",
+          "amount": 3
+        },
+        {
+          "type": "currency",
+          "amount": 2200
+        },
+        {
+          "type": "skateboards",
+          "amount": 2
+        },
+        {
+          "type": "currency",
+          "amount": 2400
+        },
+        {
+          "type": "superBox",
+          "amount": 1
+        },
+        {
+          "type": "skateboards",
+          "amount": 2
+        },
+        {
+          "type": "scoreBooster",
+          "amount": 1
+        },
+        {
+          "type": "currency",
+          "amount": 2800
+        },
+        {
+          "type": "keys",
+          "amount": 4
+        },
+        {
+          "type": "superBox",
+          "amount": 1
+        },
+        {
+          "type": "currency",
+          "amount": 3100
+        },
+        {
+          "type": "skateboards",
+          "amount": 2
+        },
+        {
+          "type": "keys",
+          "amount": 4
+        },
+        {
+          "type": "currency",
+          "amount": 3400
+        },
+        {
+          "type": "runner",
+          "id": "season_runner"
+        }
+      ]
+    },
+    {
+      "id": "summer",
+      "name": {
+        "he": "שנה בישיבה: זמן קיץ",
+        "en": "A Year in Yeshiva: Summer Term"
+      },
+      "token": {
+        "name": {
+          "he": "שמש",
+          "en": "Sun"
+        },
+        "color": "#2ec4b6",
+        "symbol": "ש",
+        "emoji": "☀️"
+      },
+      "rewards": [
+        {
+          "type": "currency",
+          "amount": 800
+        },
+        {
+          "type": "currency",
+          "amount": 900
+        },
+        {
+          "type": "skateboards",
+          "amount": 2
+        },
+        {
+          "type": "keys",
+          "amount": 2
+        },
+        {
+          "type": "box",
+          "amount": 1
+        },
+        {
+          "type": "skateboards",
+          "amount": 2
+        },
+        {
+          "type": "headstart",
+          "amount": 1
+        },
+        {
+          "type": "keys",
+          "amount": 2
+        },
+        {
+          "type": "skateboards",
+          "amount": 2
+        },
+        {
+          "type": "superBox",
+          "amount": 1
+        },
+        {
+          "type": "scoreBooster",
+          "amount": 1
+        },
+        {
+          "type": "keys",
+          "amount": 3
+        },
+        {
+          "type": "currency",
+          "amount": 2000
+        },
+        {
+          "type": "headstart",
+          "amount": 1
+        },
+        {
+          "type": "board",
+          "id": "season_board"
+        },
+        {
+          "type": "keys",
+          "amount": 3
+        },
+        {
+          "type": "currency",
+          "amount": 2400
+        },
+        {
+          "type": "skateboards",
+          "amount": 2
+        },
+        {
+          "type": "currency",
+          "amount": 2600
+        },
+        {
+          "type": "superBox",
+          "amount": 1
+        },
+        {
+          "type": "skateboards",
+          "amount": 2
+        },
+        {
+          "type": "scoreBooster",
+          "amount": 1
+        },
+        {
+          "type": "currency",
+          "amount": 3000
+        },
+        {
+          "type": "keys",
+          "amount": 4
+        },
+        {
+          "type": "superBox",
+          "amount": 1
+        },
+        {
+          "type": "currency",
+          "amount": 3300
+        },
+        {
+          "type": "skateboards",
+          "amount": 2
+        },
+        {
+          "type": "keys",
+          "amount": 4
+        },
+        {
+          "type": "currency",
+          "amount": 3600
+        },
+        {
+          "type": "runner",
+          "id": "season_runner"
+        }
+      ]
+    }
+  ]
+}

@@ -886,6 +886,26 @@ export class MeshFactory {
         }
         return g;
       }
+      if (type.startsWith('token_')) {
+        // season token: a glowing coin-like disc with the season's symbol, in its color
+        const [, col, sym] = type.split('_');
+        const tex = canvasTexture(256, 256, (ctx) => {
+          const gr = ctx.createRadialGradient(128, 110, 20, 128, 128, 128);
+          gr.addColorStop(0, new THREE.Color(col).lerp(new THREE.Color('#ffffff'), 0.5).getStyle()); gr.addColorStop(1, col);
+          ctx.fillStyle = gr; ctx.beginPath(); ctx.arc(128, 128, 124, 0, Math.PI * 2); ctx.fill();
+          ctx.lineWidth = 14; ctx.strokeStyle = '#ffffff'; ctx.beginPath(); ctx.arc(128, 128, 108, 0, Math.PI * 2); ctx.stroke();
+          hebrewText(ctx, sym || '★', 128, 140, 140, '#ffffff');
+        });
+        const face = lambert('#ffffff', { map: tex, emissive: '#ffffff', emissiveMap: tex, transparent: true, alphaTest: 0.5 });
+        (face as THREE.MeshLambertMaterial).emissiveIntensity = 0.5;
+        const edge = lambert(col, { emissive: col });
+        const disc = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.42, 0.1, 28), [edge, face, face]);
+        disc.rotation.x = Math.PI / 2;
+        item.add(disc);
+        (ring.material as THREE.MeshBasicMaterial).color.set(col).multiplyScalar(1.6);
+        ring.scale.setScalar(0.85);
+        return g;
+      }
       switch (type) {
         case 'box':
         case 'superBox': {

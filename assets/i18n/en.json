@@ -460,5 +460,13 @@
   "perk_boardTime": "Skateboard lasts {v}% longer",
   "perk_magnetRange": "Magnet reaches {v}% farther",
   "perk_boxCurrency": "{v}% more currency from boxes",
-  "perk_freeHeadstart": "Starts every run with a free headstart ({v} m)"
+  "perk_freeHeadstart": "Starts every run with a free headstart ({v} m)",
+  "tier": "Tier",
+  "seasonEndsIn": "Season ends in",
+  "seasonTokens": "{emoji} {have}/{need} {token} to the next tier",
+  "seasonComplete": "All tiers done! 🏆",
+  "seasonExclusive": "Season exclusive",
+  "seasonNone": "No season right now",
+  "seasonTierUp": "Season tier {n}!",
+  "seasonUnlocked": "Exclusive item unlocked!"
 }

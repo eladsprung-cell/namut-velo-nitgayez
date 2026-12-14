@@ -460,5 +460,13 @@
   "perk_boardTime": "הסקייטבורד נמשך {v}% יותר",
   "perk_magnetRange": "מגנט רחוק {v}% יותר",
   "perk_boxCurrency": "{v}% יותר הגעת לתפילה מקופסאות",
-  "perk_freeHeadstart": "מתחיל כל ריצה עם זינוק חינם ({v} מ')"
+  "perk_freeHeadstart": "מתחיל כל ריצה עם זינוק חינם ({v} מ')",
+  "tier": "שלב",
+  "seasonEndsIn": "העונה נגמרת בעוד",
+  "seasonTokens": "{emoji} {have}/{need} {token} לשלב הבא",
+  "seasonComplete": "סיימת את כל השלבים! 🏆",
+  "seasonExclusive": "בלעדי לעונה",
+  "seasonNone": "אין עונה פעילה כרגע",
+  "seasonTierUp": "עלית לשלב {n} בעונה!",
+  "seasonUnlocked": "פתחת פריט בלעדי!"
 }

@@ -108,6 +108,7 @@ export class ShopUI {
       case 'characters':
         for (const c of this.cfg.characters.runners) {
           const owned = d.ownedRunners.includes(c.id);
+          if (c.exclusive && !owned) continue; // season pass only
           const selected = d.selectedRunner === c.id;
           const p = this.eco.runnerPrice(c.id);
           const action = selected ? `<span class="tag">${t('selected')}</span>`
@@ -149,6 +150,7 @@ export class ShopUI {
       case 'boards':
         for (const b of this.cfg.boards.boards) {
           const owned = d.ownedBoards.includes(b.id);
+          if (b.exclusive && !owned) continue; // season pass only
           const selected = d.selectedBoard === b.id;
           const extraOn = d.boardExtras.includes(b.id);
           const action = selected ? `<span class="tag">${t('selected')}</span>`

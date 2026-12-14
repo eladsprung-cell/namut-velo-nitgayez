@@ -54,6 +54,8 @@ export interface SaveData {
   /** friend ghosts: my best scores already uploaded (today / all time), and the ghost I picked ('' = automatic, 'off') */
   ghost?: { day: string; dayScore: number; best: number; pick: string };
   /** WhatsApp challenges: ids I sent, challenges I played, reward keys already paid, rewards today */
+  /** the season pass: which season, tokens collected, tiers reached (their rewards are given) */
+  season?: { key: string; tokens: number; tier: number };
   duels?: { sent: string[]; played: { id: string; other: string; otherScore: number; score: number; at: number }[]; paid: string[]; rewardDay: string; rewardsToday: number };
   /** ms timestamp of the last change, used to decide whether local or cloud is newer */
   savedAt: number;

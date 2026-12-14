@@ -292,6 +292,8 @@ export type BoardAbility = 'none' | 'doubleJump' | 'autoRoll' | 'highJump' | 'sl
 export interface BoardDef {
   id: string; name: LocalizedName; price: number; deck: string; deck2: string; text: string; wheels: string;
   ability: BoardAbility; extraAbility: BoardAbility; extraKeyPrice: number;
+  /** only from the season pass (not sold in the shop) */
+  exclusive?: boolean;
 }
 
 export interface BoardsConfig {
@@ -312,6 +314,7 @@ export interface AllConfigs {
   words: WordsConfig;
   events: EventsConfig;
   leaderboard: LeaderboardConfig;
+  season: import('./Season').SeasonConfig;
   strings: Record<string, string>;
   stringsByLang: Record<Lang, Record<string, string>>;
 }
@@ -371,11 +374,12 @@ export async function loadConfigs(): Promise<AllConfigs> {
     fetchJson<LeaderboardConfig>('config/leaderboard.json'),
     fetchJson<ChallengesConfig>('config/challenges.json'),
   ]);
+  const season = await fetchJson<import('./Season').SeasonConfig>('config/season.json');
   words.lists = await loadWords(words.file || 'data/words.txt');
   applyPriceMultiplier(economy, boards, characters);
   CFG = {
     game, characters, maps: maps.maps, audio, strings: he, stringsByLang: { he, en }, economy, boards,
-    missions, challenges, awards: awards.awards, words, events, leaderboard,
+    missions, challenges, awards: awards.awards, words, events, leaderboard, season,
   };
   return CFG;
 }

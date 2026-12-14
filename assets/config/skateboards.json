@@ -14,6 +14,7 @@
     { "id": "egged", "name": { "he": "אגד", "en": "Egged" }, "price": 5000, "deck": "#2e8b3e", "deck2": "#f2f2ee", "text": "360", "wheels": "#202020", "ability": "speedUp", "extraAbility": "instantLane", "extraKeyPrice": 4 },
     { "id": "tallit", "name": { "he": "הטלית", "en": "The Tallit" }, "price": 6500, "deck": "#ffffff", "deck2": "#1d3f8f", "text": "טלית", "wheels": "#1d3f8f", "ability": "slowFall", "extraAbility": "autoRoll", "extraKeyPrice": 5 },
     { "id": "shtender", "name": { "he": "הסטנדר", "en": "The Shtender" }, "price": 8000, "deck": "#7a4a24", "deck2": "#4f2e14", "text": "סטנדר", "wheels": "#e8c252", "ability": "autoRoll", "extraAbility": "highJump", "extraKeyPrice": 6 },
-    { "id": "milner", "name": { "he": "הטורבו של מילנר", "en": "Milner Turbo" }, "price": 12000, "deck": "#111111", "deck2": "#d62828", "text": "60", "wheels": "#d62828", "ability": "instantLane", "extraAbility": "speedUp", "extraKeyPrice": 8 }
+    { "id": "milner", "name": { "he": "הטורבו של מילנר", "en": "Milner Turbo" }, "price": 12000, "deck": "#111111", "deck2": "#d62828", "text": "60", "wheels": "#d62828", "ability": "instantLane", "extraAbility": "speedUp", "extraKeyPrice": 8 },
+    { "id": "season_board", "name": { "he": "פרוטקציית העונה", "en": "Season Board" }, "price": 0, "exclusive": true, "deck": "#1b2a6b", "deck2": "#ffd34d", "text": "שנה בישיבה", "wheels": "#ffd34d", "ability": "doubleJump", "extraAbility": "slowFall", "extraKeyPrice": 0 }
   ]
 }

@@ -2,6 +2,8 @@ import '@fontsource-variable/rubik';
 import { Ghosts } from './core/Ghosts';
 import { Duels, type Duel } from './core/Duels';
 import { DuelsUI } from './ui/DuelsUI';
+import { Season } from './core/Season';
+import { SeasonUI } from './ui/SeasonUI';
 import { hashString } from './core/rng';
 import { Wheel } from './core/Wheel';
 import { WheelUI } from './ui/WheelUI';
@@ -66,6 +68,7 @@ async function boot() {
   const eco = new Economy(cfg, save);
   const cal = new Calendar(cfg.events);
   const progress = new Progress(cfg, save, eco, cal, t);
+  const season = new Season(cfg.season, save, cal);
 
   // word letter colors for the screens (same as on the track)
   document.documentElement.style.setProperty('--daily', cfg.game.letters.dailyColor);
@@ -99,6 +102,10 @@ async function boot() {
       }
     },
     onPhone: (off) => ui.phoneOff(off),
+    onToken: () => {
+      const tier = season.add(1);
+      if (tier) { ui.toast(`🎓 ${t('seasonTierUp').replace('{n}', String(tier))}`); audio.play('powerup'); }
+    },
     onTutorialDone: (skipped) => {
       save.data.flags.tutorialDone = true;
       delete save.data.flags.tutorialReplay;
@@ -128,6 +135,8 @@ async function boot() {
       multiplierAdd: progress.missionMultiplier() - 1 + (ev.multiplierAdd ?? 0),
       freeHeadstart: !!ev.freeHeadstart,
     });
+    const sn = season.current();
+    game.setSeasonToken(sn ? { color: sn.def.token.color, symbol: sn.def.token.symbol, spawn: cfg.season.spawn } : null);
     game.setLetter(progress.nextLetter());
     game.setWeekLetter(progress.nextWeekLetter());
   };
@@ -160,6 +169,17 @@ async function boot() {
       d.highScore = Math.max(d.highScore, r.score);
       d.currency += r.currency;
       progress.commitRun({ stats: r.stats, score: r.score, distance: r.distance });
+      // season tiers reached in this run: their rewards (exclusive items go straight to the collection)
+      for (const { tier, reward } of season.takeReached()) {
+        const title = `${season.name()} · ${t('tier')} ${tier}`;
+        if (reward.type === 'runner' && reward.id) {
+          if (!d.ownedRunners.includes(reward.id)) d.ownedRunners.push(reward.id);
+          ui.banner(`🎉 ${t('seasonUnlocked')}`, L(cfg.characters.runners.find((x) => x.id === reward.id)?.name ?? { he: '', en: '' }));
+        } else if (reward.type === 'board' && reward.id) {
+          if (!d.ownedBoards.includes(reward.id)) d.ownedBoards.push(reward.id);
+          ui.banner(`🎉 ${t('seasonUnlocked')}`, L(cfg.boards.boards.find((x) => x.id === reward.id)?.name ?? { he: '', en: '' }));
+        } else progress.grant({ type: reward.type as 'currency', amount: reward.amount ?? 1 }, title);
+      }
       d.totalRuns++;
       save.save();
       lb.report(r.score).then(() => friends.publish()).catch(() => {});
@@ -422,6 +442,15 @@ async function boot() {
   }
   const linkHandlers: { challenge?: (id: string) => void } = {};
 
+  // ---- season pass (menu → 🎓)
+  const seasonUI = new SeasonUI(ui, cfg, season, audio);
+  if (cfg.season.enabled) {
+    const side = document.querySelector('#menu .menu-side')!;
+    const b = ui.el(`<button class="btn small gray side-btn" id="mx-season">🎓</button>`);
+    side.insertBefore(b, side.firstChild);
+    b.addEventListener('click', () => seasonUI.open());
+  }
+
   // ---- WhatsApp challenges (game over → ⚔️ אתגר חבר, menu → ⚔️)
   const duels = new Duels(cfg.leaderboard.duels, cloud, save, cal, lb);
   const duelsUI = new DuelsUI(ui, cfg, duels, audio, {
@@ -494,6 +523,7 @@ async function boot() {
     else if (meta.back()) { /* handled */ }
     else if (friendsUI.back()) { /* handled */ }
     else if (duelsUI.back()) { /* handled */ }
+    else if (seasonUI.back()) { /* handled */ }
     else if (screen === 'duelResult') (document.querySelector('#dr-ok') as HTMLElement).click();
     else if (game.state === 'running' || ui.counting) pauseIfRunning();
     else if (game.state === 'paused') resumeWithCountdown();
@@ -508,7 +538,7 @@ async function boot() {
     else CapApp.exitApp();
   }).catch(() => {});
 
-  if (import.meta.env.DEV) Object.assign(window as any, { game, cloud, save, cal, progress, lb, meta, checkBlock, wheelUI, eco, duels, duelsUI });
+  if (import.meta.env.DEV) Object.assign(window as any, { game, cloud, save, cal, progress, lb, meta, checkBlock, wheelUI, eco, duels, duelsUI, season, seasonUI });
   // missions are checked twice a second during a run (toast as soon as one is done)
   let missionTimer = 0;
   const loop = () => {
