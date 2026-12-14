@@ -522,7 +522,7 @@
           "segments": 5
         }
       ],
-      "corridorHeight": 8.5,
+      "corridorHeight": 10,
       "diningHeight": 11,
       "noTunnels": true,
       "light": {

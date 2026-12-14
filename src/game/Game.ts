@@ -758,8 +758,8 @@ export class Game {
     const ceil = this.env.lowestCeiling();
     // under a ceiling the camera (which follows him up) must stay well below the beams / arches / lamps,
     // or it flies through them and the screen fills up with the ceiling
-    const cam = this.cfg.camera;
-    const camLimit = (ceil - pu.ceilingCameraGap - cam.height) / 0.85;
+    const fc = this.cfg.camera.flight;
+    const camLimit = fc ? ceil - fc.ceilingGap - fc.minAbove : ceil - pu.ceilingCameraGap - this.cfg.camera.height;
     return Math.max(this.cfg.obstacles.busHeight + 1.5, Math.min(pu.flightHeight, ceil - this.cfg.physics.standHeight - pu.ceilingMargin, camLimit));
   }
 
@@ -1402,10 +1402,11 @@ export class Game {
       this.flyCam += (want - this.flyCam) * Math.min(1, dt / Math.max(0.05, fc.blendSeconds / 3));
       const w = this.flyCam * this.flyCam * (3 - 2 * this.flyCam);
       if (w > 0.001) {
-        const top = this.env.lowestCeiling() - this.cfg.powerups.ceilingCameraGap;
-        const fy = Math.max(this.y + 1, Math.min(this.y + fc.above, top));
-        px += (this.x * 0.8 - px) * w; py += (fy - py) * w; pz += (fc.behind - pz) * w;
-        lx += (this.x * 0.8 - lx) * w; ly += (this.y - fc.lookBelow - ly) * w; lz += (-fc.lookAhead - lz) * w;
+        // straight above him, looking down at the track (only a little ahead), so the world below looks flat
+        const top = this.env.lowestCeiling() - fc.ceilingGap;
+        const fy = Math.max(this.y + 2, Math.min(this.y + fc.above, top));
+        px += (this.x * 0.6 - px) * w; py += (fy - py) * w; pz += (fc.behind - pz) * w;
+        lx += (this.x * 0.6 - lx) * w; ly += (0 - ly) * w; lz += (-fc.lookAhead - lz) * w;
       }
     }
     this.camera.position.set(px, py, pz);

@@ -108,11 +108,12 @@
     "fov": 62,
     "followSmoothing": 8,
     "flight": {
-      "_doc": "While flying (Milner / headstart) the camera rises above the runner and looks down at the ground, like a view from above of a flat world. above = meters above the runner (lower under a ceiling / in tunnels), behind = meters behind him, lookAhead = how far ahead on the ground it looks, lookBelow = how far below the runner it aims, blendSeconds = time to move into / out of this view.",
-      "above": 6,
-      "behind": 4.5,
-      "lookAhead": 12,
-      "lookBelow": 8,
+      "_doc": "While flying (Milner / headstart / pogo) the camera is high above the runner and looks almost straight down at the track, like a view from above of a flat world. above = meters above the runner (less under a low ceiling), behind = meters behind him (small = more top-down), lookAhead = meters ahead on the ground it aims at, ceilingGap = meters the camera keeps below a ceiling / tunnel roof, minAbove = the runner flies low enough that the camera has at least this many meters above him under the lowest ceiling, blendSeconds = time to move into / out of this view.",
+      "above": 8,
+      "behind": 1.2,
+      "lookAhead": 5,
+      "ceilingGap": 0.8,
+      "minAbove": 5,
       "blendSeconds": 0.8
     }
   },
