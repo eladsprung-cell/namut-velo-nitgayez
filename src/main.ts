@@ -1,4 +1,5 @@
 import '@fontsource-variable/rubik';
+import { hashString } from './core/rng';
 import { Wheel } from './core/Wheel';
 import { WheelUI } from './ui/WheelUI';
 import { MusicUI } from './ui/MusicUI';
@@ -178,6 +179,8 @@ async function boot() {
       }
       // the guided first run: a new player, or asked for again in Settings
       const fl = save.data.flags;
+      // the daily shared track: everyone runs the same track on each map today (friend ghosts can match)
+      game.runSeed = hashString(`${cal.dateKey()}|${game.mapId}`);
       game.start(!!fl.tutorialReplay || (!fl.tutorialDone && save.data.totalRuns === 0));
       ui.show('hud');
     },

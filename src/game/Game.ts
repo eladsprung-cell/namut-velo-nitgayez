@@ -17,6 +17,7 @@ import { POWERUPS, PowerType } from './powerups';
 import { Particles } from './Particles';
 import { Q } from './Quality';
 import { Tutorial, TutorialView } from './Tutorial';
+import { F_BOARD, F_FLY, F_JUMP, F_ROLL, RunRecorder } from './Recorder';
 
 const POWER_COLORS: Record<string, string> = { shakshuka: '#ff6a2a', milner: '#9fd3ff', protekzia: '#ffb703', emun: '#ffd84a', avera: '#ff4d4d', chezi: '#5cff8a', box: '#c77dff', superBox: '#ffd166' };
 
@@ -375,6 +376,7 @@ export class Game {
   setMap(map: MapDef, goToMenu = true) {
     this.env?.dispose();
     this.env = new Environment(this.cfg, map, this.scene);
+    this.mapId = map.id;
     this.meshes.style = map.style;
     this.track.mapWeights = map.patternWeights ?? {};
     this.track.stairsShare = map.stairsShare ?? 0;
@@ -510,10 +512,28 @@ export class Game {
     this.boardLean = 0;
     this.lastLane = 1;
     this.particles.clear();
+    this.track.setSeed(this.runSeed);
+    this.track.speedAt = (d) => this.plannedSpeed(d);
     this.track.reset();
-    this.env.reset();
+    this.env.reset(this.runSeed);
+    this.recorder.reset();
     this.camX = 0; this.camY = 0;
     this.events.onPowerups([]);
+  }
+
+  /** the map being played */
+  mapId = '';
+  /** this run's track seed (the same seed + map = the same track). Set before start(). */
+  runSeed = 0;
+  /** records the run's path (for friend ghosts / challenges) */
+  readonly recorder = new RunRecorder();
+
+  /** The running speed at track meter d if the player never boosts: v² = v0² + 2·a·d (a = increase per second). */
+  plannedSpeed(d: number) {
+    const c = this.cfg, df = this.mapDifficulty;
+    const v0 = c.speed.start * (df.speedMultiplier ?? 1);
+    const a = c.speed.increasePerSecond * (df.increaseMultiplier ?? 1);
+    return Math.min(c.speed.max * (df.speedMultiplier ?? 1), Math.sqrt(v0 * v0 + 2 * a * Math.max(0, d)));
   }
 
   private updateMultiplier() {
@@ -1154,6 +1174,8 @@ export class Game {
     const shak = this.timers.get('shakshuka');
     this.track.superJumpUntil = shak ? this.playerD + Math.max(0, shak.left - 0.6) * this.speed : -Infinity;
     this.track.update(dt, this.playerD, this.speed, this.playerD);
+    if (!this.tutorial) this.recorder.update(dt, this.playerD, this.x, this.y,
+      (this.rolling ? F_ROLL : 0) | (this.flight !== 'none' ? F_FLY : 0) | (this.board.visible ? F_BOARD : 0) | (!this.grounded && this.flight === 'none' ? F_JUMP : 0));
     this.env.update(this.playerD);
     for (const z of this.env.tunnels) if (!z.counted && z.d1 < this.playerD) { z.counted = true; this.stats.tunnels++; }
     this.events.onHud(Math.floor(this.score), this.currency, this.multiplier);

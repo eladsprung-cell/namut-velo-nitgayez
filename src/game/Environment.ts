@@ -6,6 +6,7 @@
 //  - bus:     the road to Jerusalem: highway, terraced hillsides, guard rails, bus stops with people,
 //             road signs, light poles; Jerusalem (stone buildings, the bridge) after N meters
 // Colors come from maps.json; the amount of detail follows the graphics quality (Quality.ts).
+import { mulberry32 } from '../core/rng';
 import * as THREE from 'three';
 import { GameConfig, L, MapDef, TunnelTheme } from '../core/config';
 import { canvasTexture, hebrewText } from './Meshes';
@@ -1957,7 +1958,11 @@ export class Environment {
     return g;
   }
 
-  reset() {
+  /** seeded tunnel placement (the same seed = tunnels in the same places) */
+  private tunnelRng: () => number = Math.random;
+
+  reset(seed?: number) {
+    this.tunnelRng = seed === undefined ? Math.random : mulberry32((seed ^ 0x5bd1e995) >>> 0);
     for (const d of this.decor) d.obj.removeFromParent();
     this.decor = [];
     this.nextDecor = 0;
@@ -1971,7 +1976,7 @@ export class Environment {
   private planTunnels(uptoSeg: number) {
     const tc = this.cfg.tunnels;
     if (!tc?.enabled || this.map.noTunnels) return;
-    const rand = (a: number, b: number) => a + Math.random() * (b - a);
+    const rand = (a: number, b: number) => a + this.tunnelRng() * (b - a);
     if (this.nextTunnelSeg < 0) this.nextTunnelSeg = Math.ceil(tc.firstAfterMeters / SEG);
     while (this.nextTunnelSeg <= uptoSeg + 1) {
       const start = this.nextTunnelSeg;

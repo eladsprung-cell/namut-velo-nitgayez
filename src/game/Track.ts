@@ -4,6 +4,7 @@
 import * as THREE from 'three';
 import { GameConfig } from '../core/config';
 import { MeshFactory } from './Meshes';
+import { mulberry32 } from '../core/rng';
 
 export type ObstacleKind = 'bus' | 'ramp' | 'low' | 'high';
 
@@ -59,6 +60,10 @@ export class Track {
   gapMultiplier = 1;
   /** per-map power-up chance multiplier (maps.json difficulty.powerupMultiplier) */
   powerupMultiplier = 1;
+  /** the planned running speed at track meter d (set by the game), so the gaps don't depend on the player */
+  speedAt: ((d: number) => number) | null = null;
+  /** called after each generated row (season tokens, holiday items...): row start, length, gap, free lanes */
+  extraRow: ((start: number, length: number, gap: number, lanes: number[]) => void) | null = null;
   /** rabbi names for the shtenders */
   names: { next(): string } | null = null;
   private cursor = 0;
@@ -186,16 +191,30 @@ export class Track {
   }
 
   // ------------------------------------------------------------------ generation
-  private rnd(a: number, b: number) { return a + Math.random() * (b - a); }
-  private pick<T>(arr: T[]): T { return arr[Math.floor(Math.random() * arr.length)]; }
-  private shuffle<T>(arr: T[]): T[] { return arr.map((v) => [Math.random(), v] as const).sort((a, b) => a[0] - b[0]).map((p) => p[1]); }
+  /** the track's seeded random numbers: the same seed (+ map) always builds the same track */
+  private r: () => number = Math.random;
+  /** a second stream for the pickups (power-ups, boxes), so they never shift the obstacles */
+  private rp: () => number = Math.random;
+  /** the seed of this run's track */
+  seed = 0;
+  setSeed(seed: number) {
+    this.seed = seed >>> 0;
+    this.r = mulberry32(this.seed);
+    this.rp = mulberry32((this.seed ^ 0x9e3779b9) >>> 0);
+  }
+  private rnd(a: number, b: number) { return a + this.r() * (b - a); }
+  private pick<T>(arr: T[]): T { return arr[Math.floor(this.r() * arr.length)]; }
+  private shuffle<T>(arr: T[]): T[] { return arr.map((v) => [this.r(), v] as const).sort((a, b) => a[0] - b[0]).map((p) => p[1]); }
 
   private generateRow(speed: number, playerD: number, travelled: number) {
+    // a seeded track depends only on the distance: the planned speed there, not the player's real speed
+    if (this.speedAt) speed = this.speedAt(this.cursor);
+    travelled = this.cursor;
     const o = this.cfg.obstacles;
     const sp = this.cfg.spawn;
     // spawn a planned moving bus once its lane has been kept clear
     if (this.pendingMoving && this.cursor >= this.pendingMoving.at) {
-      const n = 1 + Math.floor(Math.random() * 2);
+      const n = 1 + Math.floor(this.r() * 2);
       const len = n * o.busLength + (n - 1) * o.busGap;
       this.addBus(this.pendingMoving.lane, this.cursor, n, true);
       this.pendingMoving = null;
@@ -209,7 +228,7 @@ export class Track {
     if (this.pendingMoving || travelled < o.movingBusAfterMeters) weights.movingBus = 0;
     if (lanes.length < 2) { weights.buses = 0; }
     const total = Object.values(weights).reduce((a, b) => a + b, 0);
-    let r = Math.random() * total;
+    let r = this.r() * total;
     let pattern = 'lowBarriers';
     for (const [k, w] of Object.entries(weights)) { if ((r -= w) <= 0) { pattern = k; break; } }
 
@@ -225,7 +244,7 @@ export class Track {
         // stairs up to a long platform (bima / stone terrace / container): a high route with coins on top
         const L = this.pick(lanes);
         this.addStairs(L, start);
-        const units = 2 + Math.floor(Math.random() * 3);
+        const units = 2 + Math.floor(this.r() * 3);
         const pl = this.addPlatform(L, start + o.rampLength, units);
         use[L] = 'ramp';
         this.coinLine(L, start + 1, 0, Math.floor(o.rampLength / cs), true);
@@ -233,12 +252,12 @@ export class Track {
         let maxLen = o.rampLength + pl;
         for (const l of lanes) {
           if (l === L) continue;
-          const r2 = Math.random();
+          const r2 = this.r();
           if (r2 < 0.4) {
-            const len = this.addBus(l, start + this.rnd(0, o.rampLength), 1 + Math.floor(Math.random() * 2), false);
+            const len = this.addBus(l, start + this.rnd(0, o.rampLength), 1 + Math.floor(this.r() * 2), false);
             maxLen = Math.max(maxLen, len + o.rampLength); use[l] = 'bus';
           } else if (r2 < 0.75) {
-            const k = Math.random() < 0.5 ? 'low' : 'high';
+            const k = this.r() < 0.5 ? 'low' : 'high';
             this.addBarrier(k, l, start + o.rampLength + pl * 0.5); use[l] = k;
           }
         }
@@ -250,7 +269,7 @@ export class Track {
         // while the ground lane is a barrier slalom: two routes, the high one pays more
         const L = this.pick(lanes);
         this.addRampOrStairs(L, start);
-        const n = o.busConvoyMax + 1 + Math.floor(Math.random() * 2);
+        const n = o.busConvoyMax + 1 + Math.floor(this.r() * 2);
         const len = this.addBus(L, start + o.rampLength, n, false);
         use[L] = 'ramp';
         this.coinLine(L, start + 1, 0, Math.floor(o.rampLength / cs), true);
@@ -262,7 +281,7 @@ export class Track {
         if (roofLane >= 0) {
           // the neighbor roof starts later, so you hop across halfway
           const off = o.rampLength + o.busLength + o.busGap;
-          const len2 = Math.random() < 0.5 ? this.addPlatform(roofLane, start + off, 2 + Math.floor(Math.random() * 2)) : this.addBus(roofLane, start + off, 2, false);
+          const len2 = this.r() < 0.5 ? this.addPlatform(roofLane, start + off, 2 + Math.floor(this.r() * 2)) : this.addBus(roofLane, start + off, 2, false);
           use[roofLane] = 'bus';
           maxLen = Math.max(maxLen, off + len2);
           this.coinLine(roofLane, start + off + 1, o.busHeight, Math.floor((len2 - 2) / cs));
@@ -274,7 +293,7 @@ export class Track {
           const step = Math.max(o.busLength + o.busGap, speed * (o.minBarrierSpacingSeconds ?? 0.95));
           let k2 = 0;
           for (let d = start + o.rampLength + 4; d < start + maxLen - 4; d += step, k2++) {
-            const kind = (k2 + Math.floor(Math.random() * 2)) % 2 ? 'high' : 'low';
+            const kind = (k2 + Math.floor(this.r() * 2)) % 2 ? 'high' : 'low';
             this.addBarrier(kind, g, d);
             if (kind === 'low') this.coinArc(g, d, 5, cs);
           }
@@ -285,12 +304,12 @@ export class Track {
       }
       case 'slalom': {
         // the open lane moves from side to side: change lanes every few meters
-        const count = 3 + Math.floor(Math.random() * 2);
+        const count = 3 + Math.floor(this.r() * 2);
         const step = Math.max(14, speed * (o.minBarrierSpacingSeconds ?? 0.95));
         let open = this.pick(lanes);
         for (let k = 0; k < count; k++) {
           const d = start + k * step;
-          for (const l of lanes) if (l !== open) this.addBarrier(Math.random() < 0.5 ? 'low' : 'high', l, d);
+          for (const l of lanes) if (l !== open) this.addBarrier(this.r() < 0.5 ? 'low' : 'high', l, d);
           this.coinLine(open, d - step * 0.35, 0, 3);
           const next = lanes.filter((l) => Math.abs(l - open) === 1);
           open = next.length ? this.pick(next) : open;
@@ -309,7 +328,7 @@ export class Track {
       case 'lowBarriers':
       case 'highBarriers': {
         const kind = pattern === 'lowBarriers' ? 'low' : 'high';
-        const count = 1 + Math.floor(Math.random() * lanes.length);
+        const count = 1 + Math.floor(this.r() * lanes.length);
         for (const l of this.shuffle(lanes).slice(0, count)) { this.addBarrier(kind, l, start); use[l] = kind; }
         length = 1;
         break;
@@ -325,16 +344,17 @@ export class Track {
         break;
       }
       case 'buses': {
-        const k = 1 + Math.floor(Math.random() * Math.min(2, lanes.length - 1));
+        const k = 1 + Math.floor(this.r() * Math.min(2, lanes.length - 1));
         let maxLen = 0;
         let roofDone = false;
         for (const l of this.shuffle(lanes).slice(0, k)) {
-          const n = 1 + Math.floor(Math.random() * o.busConvoyMax);
+          const n = 1 + Math.floor(this.r() * o.busConvoyMax);
           const len = this.addBus(l, start, n, false);
           maxLen = Math.max(maxLen, len);
           use[l] = 'bus';
           // shakshuka: the super jump reaches the roof, so put currency up there (only if it still lasts at the bus)
-          if (!roofDone && start + 1 < this.superJumpUntil && Math.random() < rc.superJumpOdds) {
+          const superRoll = this.r(); // always drawn: the shakshuka state must not change the rest of the track
+          if (!roofDone && start + 1 < this.superJumpUntil && superRoll < rc.superJumpOdds) {
             this.coinLine(l, start + 1.5, o.busHeight, Math.floor((len - 2) / this.cfg.coins.spacing));
             roofDone = true;
           }
@@ -345,7 +365,7 @@ export class Track {
       case 'busesWithRamp': {
         const rampLane = this.pick(lanes);
         this.addRampOrStairs(rampLane, start);
-        const n = 1 + Math.floor(Math.random() * o.busConvoyMax);
+        const n = 1 + Math.floor(this.r() * o.busConvoyMax);
         let maxLen = o.rampLength + this.addBus(rampLane, start + o.rampLength, n, false);
         use[rampLane] = 'ramp';
         // coins up the ramp and along the roof
@@ -353,15 +373,15 @@ export class Track {
         this.coinLine(rampLane, start + o.rampLength + 1, o.busHeight, Math.floor((maxLen - o.rampLength - 2) / this.cfg.coins.spacing));
         const roofFrom = start + o.rampLength, roofTo = start + maxLen;
         for (const l of lanes) {
-          if (l === rampLane || Math.random() < 0.35) continue;
-          const m = 1 + Math.floor(Math.random() * o.busConvoyMax);
-          const off = Math.random() < 0.5 ? 0 : o.rampLength;
+          if (l === rampLane || this.r() < 0.35) continue;
+          const m = 1 + Math.floor(this.r() * o.busConvoyMax);
+          const off = this.r() < 0.5 ? 0 : o.rampLength;
           const len = this.addBus(l, start + off, m, false);
           maxLen = Math.max(maxLen, off + len);
           use[l] = 'bus';
           // a neighboring roof: reachable by hopping across from the ramp lane's roof while both buses are side by side
           const from = Math.max(roofFrom, start + off) + 2;
-          if (Math.abs(l - rampLane) === 1 && from + 2 < Math.min(roofTo, start + off + len) && Math.random() < rc.neighborOdds) {
+          if (Math.abs(l - rampLane) === 1 && from + 2 < Math.min(roofTo, start + off + len) && this.r() < rc.neighborOdds) {
             this.coinLine(l, from, o.busHeight, Math.floor((start + off + len - 1 - from) / this.cfg.coins.spacing));
           }
         }
@@ -371,7 +391,7 @@ export class Track {
     }
 
     // coins in a free/passable lane
-    if (!['busesWithRamp', 'stairsPlatform', 'roofRoute', 'slalom'].includes(pattern) && Math.random() < this.cfg.coins.rowOdds) {
+    if (!['busesWithRamp', 'stairsPlatform', 'roofRoute', 'slalom'].includes(pattern) && this.r() < this.cfg.coins.rowOdds) {
       const cands = lanes.filter((l) => use[l] !== 'bus');
       if (cands.length) {
         const l = this.pick(cands);
@@ -383,31 +403,39 @@ export class Track {
     }
 
     const gap = this.rnd(sp.rowGapMinSeconds, sp.rowGapMaxSeconds) * speed * this.gapMultiplier;
-    // maybe a power-up in the gap after this row (all obstacles of the row have ended there)
+    // maybe a power-up / box in the gap after this row (all obstacles of the row have ended there).
+    // The pickups use their own random stream, and the same number of draws every row, so a personal
+    // letter or a day event never changes the rest of the track.
     const pu = this.cfg.powerups;
     const pd = start + length + gap * 0.5;
     const bx = this.cfg.boxes;
-    if (this.letter && pd >= this.letterAt) {
-      // daily-word letter (always in a free gap, so it can be reached)
-      this.addPickup('letter', this.pick(lanes), pd, 1.0, this.letter);
-      this.letterAt = Infinity;
-    } else if (this.weekLetter && pd >= this.weekLetterAt) {
-      this.addPickup('wletter', this.pick(lanes), pd, 1.0, this.weekLetter);
-      this.weekLetterAt = Infinity;
-    } else if (pd - this.lastPickupD > pu.minMetersBetween / Math.max(0.5, this.powerupMultiplier) && Math.random() < pu.spawnOddsPerRow * this.odds.powerup * this.powerupMultiplier) {
-      const kind = this.weighted(pu.weights);
-      if (kind) { this.addPickup(kind, this.pick(lanes), pd); this.lastPickupD = pd; }
-    } else if (pd - this.lastBoxD > bx.minMetersBetween && Math.random() < bx.oddsPerRow * this.odds.box) {
-      this.addPickup(Math.random() < bx.superShare ? 'superBox' : 'box', this.pick(lanes), pd);
+    const R = { pu: this.rp(), kind: this.rp(), lane: this.rp(), box: this.rp(), sup: this.rp(), letterLane: this.rp() };
+    const laneOf = (v: number) => lanes[Math.floor(v * lanes.length)];
+    if (pd - this.lastPickupD > pu.minMetersBetween / Math.max(0.5, this.powerupMultiplier) && R.pu < pu.spawnOddsPerRow * this.odds.powerup * this.powerupMultiplier) {
+      const kind = this.weighted(pu.weights, R.kind);
+      if (kind) { this.addPickup(kind, laneOf(R.lane), pd); this.lastPickupD = pd; }
+    } else if (pd - this.lastBoxD > bx.minMetersBetween && R.box < bx.oddsPerRow * this.odds.box) {
+      this.addPickup(R.sup < bx.superShare ? 'superBox' : 'box', laneOf(R.lane), pd);
       this.lastBoxD = pd;
     }
+    // daily / weekly word letters (personal): a little before the power-up spot, in another lane
+    const ld = start + length + gap * 0.22;
+    const letterLane = (): number => { const l = laneOf(R.letterLane); return l; };
+    if (this.letter && ld >= this.letterAt) {
+      this.addPickup('letter', letterLane(), ld, 1.0, this.letter);
+      this.letterAt = Infinity;
+    } else if (this.weekLetter && ld >= this.weekLetterAt) {
+      this.addPickup('wletter', letterLane(), ld, 1.0, this.weekLetter);
+      this.weekLetterAt = Infinity;
+    }
+    this.extraRow?.(start, length, gap, lanes);
     this.cursor = start + length + gap;
   }
 
-  private weighted(w: Record<string, number>): string | null {
+  private weighted(w: Record<string, number>, roll?: number): string | null {
     const total = Object.values(w).reduce((a, b) => a + Math.max(0, b), 0);
     if (total <= 0) return null;
-    let r = Math.random() * total;
+    let r = (roll ?? this.r()) * total;
     for (const [k, v] of Object.entries(w)) if ((r -= Math.max(0, v)) <= 0) return k;
     return null;
   }
@@ -496,7 +524,7 @@ export class Track {
     const o = this.cfg.obstacles;
     const U = o.platformUnit ?? 10;
     const len = units * U;
-    const v = Math.floor(Math.random() * 4);
+    const v = Math.floor(this.r() * 4);
     const objs: THREE.Object3D[] = [], offsets: number[] = [];
     for (let i = 0; i < units; i++) { objs.push(this.meshes.platform(v + i)); offsets.push(i * U); }
     this.addObstacle({
@@ -507,7 +535,7 @@ export class Track {
   }
 
   private addRampOrStairs(lane: number, d: number) {
-    if (Math.random() < this.stairsShare) this.addStairs(lane, d); else this.addRamp(lane, d);
+    if (this.r() < this.stairsShare) this.addStairs(lane, d); else this.addRamp(lane, d);
   }
 
   /** Stairs: the same slope as a ramp (walk up onto a platform or a bus). */
