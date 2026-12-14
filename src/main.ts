@@ -1,4 +1,5 @@
 import '@fontsource-variable/rubik';
+import { Ghosts } from './core/Ghosts';
 import { hashString } from './core/rng';
 import { Wheel } from './core/Wheel';
 import { WheelUI } from './ui/WheelUI';
@@ -147,6 +148,7 @@ async function boot() {
       d.totalRuns++;
       save.save();
       lb.report(r.score).then(() => friends.publish()).catch(() => {});
+      ghosts.upload({ seed: game.runSeed, map: game.mapId, score: r.score, dist: r.distance, data: game.recorder.encode() }, d.selectedRunner).catch(() => {});
       ui.showGameOver(r, isNewHigh);
       // rewards earned during the run (mission sets, daily word, boxes), then maybe the notification prompt
       meta.showPending(() => {
@@ -182,6 +184,14 @@ async function boot() {
       // the daily shared track: everyone runs the same track on each map today (friend ghosts can match)
       game.runSeed = hashString(`${cal.dateKey()}|${game.mapId}`);
       game.start(!!fl.tutorialReplay || (!fl.tutorialDone && save.data.totalRuns === 0));
+      // a friend's ghost (arrives a moment after the start; the ghost's clock is the run's clock)
+      if (!game.inTutorial) {
+        const runId = ++ghostRunId;
+        ghosts.choose(game.runSeed, game.mapId).then((g) => {
+          if (!g || runId !== ghostRunId || game.state !== 'running') return;
+          game.setGhost({ name: g.name, runner: cfg.characters.runners.find((r) => r.id === g.runner) ?? cfg.characters.runners[0], data: g.run?.data, recordDist: g.recordDist });
+        }).catch(() => {});
+      }
       ui.show('hud');
     },
     pause: () => { ui.cancelCountdown(); game.pause(); ui.show('pause'); },
@@ -241,9 +251,11 @@ async function boot() {
     return first || `${t('guest')} ${uid.slice(-4).toUpperCase()}`;
   });
   const meta = new MetaUI(ui, cfg, progress, lb, cal, audio);
+  const menuHooks: (() => void)[] = [];
   ui.onShow = (name) => {
     if (name === 'menu') {
       meta.refreshMenu();
+      for (const h of menuHooks) h();
       // daily login calendar pops up by itself (not before the first run: the tutorial comes first)
       if (save.data.totalRuns > 0) setTimeout(() => meta.maybeAutoLogin(), 400);
     }
@@ -310,6 +322,35 @@ async function boot() {
       me: () => ({ uid: '', name: t('you'), best: save.data.highScore, week: lb.myWeekScore(), runner: save.data.selectedRunner, me: true }),
     };
   }
+
+  // ---- friend ghosts: the menu pill picks whose ghost runs with me (automatic / a friend / off)
+  const ghosts = new Ghosts(cloud, friends, save, cal, lb);
+  let ghostRunId = 0;
+  const ghostPill = ui.el(`<button class="pill map-pill" id="m-ghost">👻 ${t('ghost')}: <span id="m-ghost-v"></span> <span class="muted">▾</span></button>`);
+  document.querySelector('#m-mapbtn')!.after(ghostPill);
+  const paintGhostPill = async () => {
+    ghostPill.hidden = !friends.enabled || !friends.canUse();
+    if (ghostPill.hidden) return;
+    const p = ghosts.pick;
+    let name = p === 'off' ? t('ghostOff') : t('ghostAuto');
+    if (p && p !== 'off') name = (await ghosts.friendRows().catch(() => [])).find((r) => r.uid === p)?.name ?? t('ghostAuto');
+    ghostPill.querySelector('#m-ghost-v')!.textContent = name;
+  };
+  ghostPill.addEventListener('click', async () => {
+    audio.play('button');
+    const rows = await ghosts.friendRows(true).catch(() => []);
+    const list = [
+      { id: '', icon: '✨', name: t('ghostAuto'), desc: t('ghostAutoDesc') },
+      ...rows.map((r) => ({ id: r.uid, icon: '👻', name: r.name, desc: `⭐ ${Math.floor(r.best).toLocaleString()}` })),
+      { id: 'off', icon: '🚫', name: t('ghostOff'), desc: '' },
+    ];
+    if (!rows.length) list.splice(1, 0, { id: '_none', icon: '👥', name: t('noFriendsYet'), desc: '' });
+    ui.showMaps(list, ghosts.pick, (id) => {
+      if (id === '_none') { friendsUI.open(); return; }
+      ghosts.setPick(id); ui.show('menu'); paintGhostPill();
+    }, `👻 ${t('ghostChoose')}`);
+  });
+  menuHooks.push(() => { paintGhostPill(); });
 
   // ---- invite links: add the friend / join the group (signing in first if needed)
   const PENDING_KEY = 'nvln_pending_link';

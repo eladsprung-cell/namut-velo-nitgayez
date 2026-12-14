@@ -419,5 +419,12 @@
   "mu_nothing": "Nothing playing",
   "lbGlobal": "Everyone",
   "manageFriends": "Manage friends",
-  "signInToAddFriend": "Sign in to add friends 🙂"
+  "signInToAddFriend": "Sign in to add friends 🙂",
+  "ghost": "Ghost",
+  "ghostOff": "Off",
+  "ghostAuto": "Automatic",
+  "ghostAutoDesc": "The friend whose high score is just above yours",
+  "ghostChoose": "Whose ghost runs with you?",
+  "ghostRecord": "{name}'s record",
+  "ghostPassed": "You passed {name}!"
 }

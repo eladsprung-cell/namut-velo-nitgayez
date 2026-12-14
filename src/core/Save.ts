@@ -51,6 +51,8 @@ export interface SaveData {
   wheel?: { spins: number; last?: { slot: number; type: string; amount: number; id?: string; at: number } };
   /** friends: my friend code and the groups I joined (codes) */
   social?: { code: string; groups: string[] };
+  /** friend ghosts: my best scores already uploaded (today / all time), and the ghost I picked ('' = automatic, 'off') */
+  ghost?: { day: string; dayScore: number; best: number; pick: string };
   /** ms timestamp of the last change, used to decide whether local or cloud is newer */
   savedAt: number;
   /** Firebase uid this progress belongs to ('' = not synced yet) */

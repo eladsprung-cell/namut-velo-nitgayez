@@ -257,7 +257,7 @@ export class UI {
   clearOffers() { this.offerEl.innerHTML = ''; }
 
   /** Map picker: all maps are unlocked from the start. */
-  showMaps(maps: { id: string; icon: string; name: string; desc: string }[], selected: string, onPick: (id: string) => void) {
+  showMaps(maps: { id: string; icon: string; name: string; desc: string }[], selected: string, onPick: (id: string) => void, title = t('chooseMap')) {
     let s = this.screens.maps;
     if (!s) {
       s = this.add('maps', `
@@ -270,6 +270,7 @@ export class UI {
         </div>`);
       s.querySelector('#mp-back')!.addEventListener('click', () => this.show('menu'));
     }
+    s.querySelector('h2')!.textContent = title;
     const list = s.querySelector('#mp-list')!;
     list.innerHTML = '';
     for (const m of maps) {

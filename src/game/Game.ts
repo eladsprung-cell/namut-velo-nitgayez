@@ -18,6 +18,7 @@ import { Particles } from './Particles';
 import { Q } from './Quality';
 import { Tutorial, TutorialView } from './Tutorial';
 import { F_BOARD, F_FLY, F_JUMP, F_ROLL, RunRecorder } from './Recorder';
+import { GhostRunner, GhostSetup } from './Ghost';
 
 const POWER_COLORS: Record<string, string> = { shakshuka: '#ff6a2a', milner: '#9fd3ff', protekzia: '#ffb703', emun: '#ffd84a', avera: '#ff4d4d', chezi: '#5cff8a', box: '#c77dff', superBox: '#ffd166' };
 
@@ -202,6 +203,14 @@ export class Game {
     this.meshes = new MeshFactory(this.cfg);
     this.track = new Track(this.cfg, this.meshes);
     this.scene.add(this.track.group);
+    this.ghost = new GhostRunner(this.all.characters.animationClips, this.cfg.lanes.width);
+    this.scene.add(this.ghost.group);
+    this.ghost.onPass = (name) => {
+      if (this.state !== 'running') return;
+      this.events.onToast(`👻 ${t('ghostPassed').replace('{name}', name)}`);
+      this.audio.play('powerup');
+      this.particles.burst(this.x, this.y + 1.2, this.playerD, '#9fe7ff', 40, this.speed);
+    };
 
     const shadowMat = new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.3, depthWrite: false });
     this.shadow = new THREE.Mesh(new THREE.CircleGeometry(0.45, 16), shadowMat);
@@ -512,6 +521,7 @@ export class Game {
     this.boardLean = 0;
     this.lastLane = 1;
     this.particles.clear();
+    this.ghost?.clear();
     this.track.setSeed(this.runSeed);
     this.track.speedAt = (d) => this.plannedSpeed(d);
     this.track.reset();
@@ -521,6 +531,13 @@ export class Game {
     this.events.onPowerups([]);
   }
 
+  /** a friend's ghost (see Ghost.ts) */
+  ghost!: GhostRunner;
+  /** the ghost for the next run (set from the menu; it may arrive a moment after the run starts) */
+  setGhost(g: GhostSetup | null) {
+    if (!g) { this.ghost.clear(); return; }
+    this.ghost.set({ ...g });
+  }
   /** the map being played */
   mapId = '';
   /** this run's track seed (the same seed + map = the same track). Set before start(). */
@@ -939,6 +956,8 @@ export class Game {
       if (this.dog?.root.visible) { this.dog.speedFactor = this.runner.speedFactor; this.dog.update(dt); }
       if (this.policePreview) this.policePreview.update(dt);
       this.particles.update(dt, this.playerD);
+      this.ghost.group.visible = this.state === 'running';
+      if (this.state === 'running') this.ghost.update(dt, this.runTime, this.playerD, this.cfg.render.viewDistance);
       this.env.animate(dt);
     }
     this.placeActors(dt);

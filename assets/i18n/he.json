@@ -419,5 +419,12 @@
   "mu_nothing": "שום שיר לא מתנגן",
   "lbGlobal": "כולם",
   "manageFriends": "ניהול חברים",
-  "signInToAddFriend": "כדי להוסיף חברים צריך להתחבר 🙂"
+  "signInToAddFriend": "כדי להוסיף חברים צריך להתחבר 🙂",
+  "ghost": "רוח",
+  "ghostOff": "כבוי",
+  "ghostAuto": "אוטומטי",
+  "ghostAutoDesc": "החבר שהשיא שלו קצת מעל שלך",
+  "ghostChoose": "עם רוח של מי לרוץ?",
+  "ghostRecord": "השיא של {name}",
+  "ghostPassed": "עקפת את {name}!"
 }
