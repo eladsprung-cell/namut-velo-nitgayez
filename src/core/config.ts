@@ -21,6 +21,8 @@ export interface GameConfig {
     /** barriers inside one pattern (slalom, the ground route under a bus train) are at least this many seconds apart */
     minBarrierSpacingSeconds?: number;
     rampLength: number; lowBarrierHeight: number; lowBarrierDepth: number;
+    /** 'פלאפון מוחרם' table: odds per row (in a free lane), not before afterMeters, HUD gone for seconds */
+    phone?: { oddsPerRow: number; afterMeters: number; seconds: number };
     highBarrierGap: number; highBarrierTop: number; highBarrierDepth: number;
     movingBusSpeed: number; movingBusAfterMeters: number; busLines: string[]; busDestination: string;
     shtenderNamesFile: string; shtenderDefaultName: string;

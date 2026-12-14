@@ -6,7 +6,8 @@ import { GameConfig } from '../core/config';
 import { MeshFactory } from './Meshes';
 import { mulberry32 } from '../core/rng';
 
-export type ObstacleKind = 'bus' | 'ramp' | 'low' | 'high';
+/** phone = 'פלאפון מוחרם' (touching it is not a crash: the HUD is taken away for a few seconds) */
+export type ObstacleKind = 'bus' | 'ramp' | 'low' | 'high' | 'phone';
 
 export interface Obstacle {
   kind: ObstacleKind;
@@ -93,6 +94,7 @@ export class Track {
     const o = this.cfg.obstacles;
     if (kind === 'bus') return d + this.addBus(lane, d, 1, false);
     if (kind === 'ramp') { this.addRamp(lane, d); return d + o.rampLength; }
+    if (kind === 'phone') { this.addPhone(lane, d); return d + 0.4; }
     this.addBarrier(kind, lane, d);
     return d + (kind === 'low' ? o.lowBarrierDepth : o.highBarrierDepth) / 2;
   }
@@ -403,6 +405,13 @@ export class Track {
     }
 
     const gap = this.rnd(sp.rowGapMinSeconds, sp.rowGapMaxSeconds) * speed * this.gapMultiplier;
+    // "פלאפון מוחרם": a staff table in a free lane, in the gap after the row (both rolls always drawn)
+    const ph = this.cfg.obstacles.phone;
+    const phRoll = this.r(), phLane = this.r();
+    if (ph && phRoll < ph.oddsPerRow && this.cursor > ph.afterMeters) {
+      const free = lanes.filter((l) => use[l] === 'free' && l !== this.pendingMoving?.lane);
+      if (free.length) this.addPhone(free[Math.floor(phLane * free.length)], start + length + gap * 0.68);
+    }
     // maybe a power-up / box in the gap after this row (all obstacles of the row have ended there).
     // The pickups use their own random stream, and the same number of draws every row, so a personal
     // letter or a day event never changes the rest of the track.
@@ -562,6 +571,14 @@ export class Track {
       kind, lane, x: this.laneX(lane), d0: d - depth / 2, d1: d + depth / 2, halfW: this.cfg.lanes.width * 0.45,
       y0: kind === 'low' ? 0 : o.highBarrierGap, y1: kind === 'low' ? o.lowBarrierHeight : o.highBarrierTop,
       moving: false, speed: 0, objs: [kind === 'low' ? this.meshes.low() : this.meshes.high(this.names?.next())], offsets: [depth / 2],
+    });
+  }
+
+  private addPhone(lane: number, d: number) {
+    const depth = 0.8;
+    this.addObstacle({
+      kind: 'phone', lane, x: this.laneX(lane), d0: d - depth / 2, d1: d + depth / 2, halfW: 0.75,
+      y0: 0, y1: 1.15, moving: false, speed: 0, objs: [this.meshes.phone()], offsets: [depth / 2],
     });
   }
 

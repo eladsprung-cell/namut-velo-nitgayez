@@ -98,6 +98,7 @@ async function boot() {
         if (reward) progress.grant(reward, t('bossName'));
       }
     },
+    onPhone: (off) => ui.phoneOff(off),
     onTutorialDone: (skipped) => {
       save.data.flags.tutorialDone = true;
       delete save.data.flags.tutorialReplay;

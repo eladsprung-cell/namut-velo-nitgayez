@@ -41,6 +41,12 @@
     "rampLength": 7,
     "lowBarrierHeight": 1.0,
     "lowBarrierDepth": 0.4,
+    "phone": {
+      "_doc": "'פלאפון מוחרם': a staff table with a confiscated phone, in a free lane between rows. Touching it is NOT a crash or a stumble: the phone is taken for 'seconds' (score, currency and timers disappear from the screen, and the magnet 'עשית עבירה' ends). Jump over it or change lanes. oddsPerRow = chance after each row, afterMeters = not before this distance.",
+      "oddsPerRow": 0.3,
+      "afterMeters": 250,
+      "seconds": 6
+    },
     "highBarrierGap": 1.15,
     "highBarrierTop": 3.0,
     "highBarrierDepth": 0.5,

@@ -737,6 +737,42 @@ export class MeshFactory {
     return obj;
   }
 
+  /** "פלאפון מוחרם": a staff table with a labeled box and a confiscated phone on it (front faces +Z). */
+  phone() {
+    const obj = this.fromPool('phone', () => {
+      const g = new THREE.Group();
+      const wood = new THREE.MeshStandardMaterial({ color: '#7a5230', roughness: 0.75 });
+      const dark = new THREE.MeshStandardMaterial({ color: '#3b2a1a', roughness: 0.8 });
+      const card = new THREE.MeshStandardMaterial({ color: '#c9a36b', roughness: 0.9 });
+      const top = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.08, 0.8), wood); top.position.y = 0.78; g.add(top);
+      for (const [x, z] of [[-0.68, -0.33], [0.68, -0.33], [-0.68, 0.33], [0.68, 0.33]]) {
+        const leg = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.78, 0.07), dark); leg.position.set(x, 0.39, z); g.add(leg);
+      }
+      // the box with the label
+      const box = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.42, 0.5), card); box.position.set(-0.15, 1.03, 0); g.add(box);
+      const cv = document.createElement('canvas'); cv.width = 512; cv.height = 192;
+      const c = cv.getContext('2d')!;
+      c.fillStyle = '#fff6e0'; c.fillRect(0, 0, 512, 192);
+      c.strokeStyle = '#c0392b'; c.lineWidth = 14; c.strokeRect(7, 7, 498, 178);
+      c.fillStyle = '#c0392b'; c.font = '900 76px "Rubik Variable", Rubik, Arial, sans-serif';
+      c.textAlign = 'center'; c.textBaseline = 'middle'; c.direction = 'rtl';
+      c.fillText('פלאפון מוחרם', 256, 100);
+      const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace;
+      const label = new THREE.Mesh(new THREE.PlaneGeometry(0.84, 0.31), new THREE.MeshBasicMaterial({ map: tex }));
+      label.position.set(-0.15, 1.03, 0.256); g.add(label);
+      // the phone, lying on the table with a glowing screen
+      const body = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.03, 0.42), new THREE.MeshStandardMaterial({ color: '#111', metalness: 0.5, roughness: 0.3 }));
+      body.position.set(0.48, 0.84, 0.05); body.rotation.y = 0.4; body.name = 'phone'; g.add(body);
+      const screen = new THREE.Mesh(new THREE.PlaneGeometry(0.19, 0.38), new THREE.MeshBasicMaterial({ color: '#5fb6ff' }));
+      screen.rotation.x = -Math.PI / 2; screen.position.set(0, 0.017, 0); body.add(screen);
+      g.traverse((o) => { if ((o as THREE.Mesh).isMesh) (o as THREE.Mesh).castShadow = true; });
+      return g;
+    });
+    const ph = obj.getObjectByName('phone');
+    if (ph) ph.visible = true; // taken on the last use
+    return obj;
+  }
+
   private nameMats = new Map<string, THREE.MeshBasicMaterial>();
 
   /** Name plate texture (cached; old ones are freed so GPU memory stays small). Always Hebrew, right-to-left. */

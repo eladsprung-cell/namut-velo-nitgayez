@@ -230,6 +230,9 @@ export class UI {
     this.countEl.hidden = true;
   }
 
+  /** 'פלאפון מוחרם': hide the HUD numbers and timers (the pause button stays). */
+  phoneOff(off: boolean) { this.screens.hud?.classList.toggle('no-phone', off); }
+
   /** A big dramatic banner over the run (the boss alert). */
   banner(title: string, sub = '') {
     this.root.querySelector('.big-banner')?.remove();

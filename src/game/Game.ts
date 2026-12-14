@@ -31,6 +31,8 @@ export interface RunStats {
   policeGrabs?: number;
   /** boss segments survived */
   bosses?: number;
+  /** phones confiscated */
+  phones?: number;
   jumps: number; rolls: number; laneChanges: number; stumbles: number;
   powerups: number; boardsUsed: number; coins: number; busRoofMeters: number;
   boxes: number; letters: number;
@@ -69,6 +71,8 @@ export interface GameEvents {
   onTutorialDone?(skipped: boolean): void;
   /** the boss (בן שושן): warn = alert, fight, won = survived (reward), end = gone */
   onBoss?(e: 'warn' | 'fight' | 'won' | 'end', reward?: Reward): void;
+  /** 'פלאפון מוחרם': the HUD is taken away (true) / given back (false) */
+  onPhone?(off: boolean): void;
 }
 
 const newStats = (): RunStats => ({ jumps: 0, rolls: 0, laneChanges: 0, stumbles: 0, powerups: 0, boardsUsed: 0, coins: 0, busRoofMeters: 0, boxes: 0, letters: 0, busesOver: 0, roofCoins: 0, tunnels: 0 });
@@ -558,6 +562,7 @@ export class Game {
     this.particles.clear();
     this.ghost?.clear();
     this.boss?.reset(this.runSeed);
+    if (this.phoneOff > 0) { this.phoneOff = 0; this.events.onPhone?.(false); }
     this.audio.bossMusic(false);
     this.shake = { a: 0, t: 0, total: 1 };
     this.track.setSeed(this.runSeed);
@@ -1107,6 +1112,7 @@ export class Game {
       for (const o of this.track.obstacles) {
         if (o.kind === 'ramp' || o.hit) continue;
         if (!this.overlaps(o, this.x, h)) continue;
+        if (o.kind === 'phone') { o.hit = true; this.confiscate(o); continue; } // not a crash
         if (o.kind === 'bus' && this.y >= o.y1 - p.stepUp && this.vy <= 0) continue; // landing on the roof
         const headOn = this.overlaps(o, prevX, h);
         if (headOn) { o.hit = true; this.crash(o); if (this.state !== 'running') return; break; }
@@ -1234,6 +1240,7 @@ export class Game {
     this.track.update(dt, this.playerD, this.speed, this.playerD);
     if (!this.tutorial) this.recorder.update(dt, this.playerD, this.x, this.y,
       (this.rolling ? F_ROLL : 0) | (this.flight !== 'none' ? F_FLY : 0) | (this.board.visible ? F_BOARD : 0) | (!this.grounded && this.flight === 'none' ? F_JUMP : 0));
+    this.tickPhone(dt);
     this.boss?.update(dt, this.flight === 'none' && !this.pogo && !this.tutorial && this.headstartLeft <= 0);
     this.env.update(this.playerD);
     for (const z of this.env.tunnels) if (!z.counted && z.d1 < this.playerD) { z.counted = true; this.stats.tunnels++; }
@@ -1346,6 +1353,27 @@ export class Game {
       this.state = 'over';
       this.events.onCaught({ score: Math.floor(this.score), currency: this.currency, distance: Math.floor(this.playerD), stats: this.stats });
     }
+  }
+
+  /** 'פלאפון מוחרם': the phone is taken for a few seconds: no HUD, and the magnet (עשית עבירה) ends. */
+  private phoneOff = 0;
+  private confiscate(o: Obstacle) {
+    const ph = this.cfg.obstacles.phone;
+    if (!ph) return;
+    const wasOff = this.phoneOff > 0;
+    this.phoneOff = ph.seconds;
+    if (this.timers.delete('avera')) this.events.onPowerups([...this.timers.values()]);
+    this.stats.phones = (this.stats.phones ?? 0) + 1;
+    this.audio.play('whistle');
+    this.particles.burst(o.x, 1.0, (o.d0 + o.d1) / 2, '#5fb6ff', 24, this.speed);
+    const phoneMesh = o.objs[0]?.getObjectByName('phone');
+    if (phoneMesh) phoneMesh.visible = false; // the staff took it
+    if (!wasOff) { this.events.onToast(`📵 ${t('phoneTaken')}`); this.events.onPhone?.(true); }
+  }
+  private tickPhone(dt: number) {
+    if (this.phoneOff <= 0) return;
+    this.phoneOff -= dt;
+    if (this.phoneOff <= 0) { this.phoneOff = 0; this.events.onPhone?.(false); this.events.onToast(`📱 ${t('phoneBack')}`); }
   }
 
   /** shake the camera (boss) */

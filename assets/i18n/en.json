@@ -452,5 +452,7 @@
   "bossComing": "Ben Shushan is coming!",
   "bossFight": "Jump over the barrels, roll under the chairs!",
   "bossWon": "You survived Ben Shushan!",
-  "bossName": "Ben Shushan"
+  "bossName": "Ben Shushan",
+  "phoneTaken": "Phone confiscated!",
+  "phoneBack": "Phone returned!"
 }
