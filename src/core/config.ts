@@ -38,7 +38,11 @@ export interface GameConfig {
     roofCoins: { neighborOdds: number; superJumpOdds: number };
   };
   score: { pointsPerMeter: number; baseMultiplier: number };
-  camera: { height: number; distance: number; lookAhead: number; fov: number; followSmoothing: number };
+  camera: {
+    height: number; distance: number; lookAhead: number; fov: number; followSmoothing: number;
+    /** while flying: the camera goes up above the runner and looks down at the ground (see docs/CONFIG.md) */
+    flight?: { above: number; behind: number; lookAhead: number; lookBelow: number; blendSeconds: number };
+  };
   render: { maxPixelRatio: number; viewDistance: number; fogStart: number; antialias: boolean };
   input: { swipeMinDistance: number; doubleTapMs: number };
   powerups: {
@@ -97,6 +101,8 @@ export interface GameConfig {
     /** a new officer stays close behind for staySeconds and keeps lunging at the runner (dodge: change lane or jump) */
     harass?: {
       enabled: boolean; staySeconds: number; distance: number;
+      /** false = the officers stay close but never lunge / grab (no getting caught for staying in a lane) */
+      grabs?: boolean;
       grabEveryMin: number; grabEveryMax: number; firstGrabAfter: number;
       warnSeconds: number; lungeSeconds: number; backSeconds: number; reachDistance: number; hitHalfWidth: number; hitMaxHeight: number;
     };

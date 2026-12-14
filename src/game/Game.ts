@@ -142,6 +142,8 @@ export class Game {
   private particles = new Particles();
   /** what started the current flight: the Milner power-up (summoned pose) or the headstart booster */
   private flightKind: 'milner' | 'headstart' = 'milner';
+  /** 0..1: the camera's view from above while flying */
+  private flyCam = 0;
   private dustColor = '#cdb896';
   private boardLean = 0;
   private lastLane = 1;
@@ -1111,7 +1113,7 @@ export class Game {
     const hz = pol.harass, gb = this.grab;
     if (hz?.enabled) {
       if (gb.phase === 'idle') {
-        const can = this.policeShowT > 0 && this.officers.length > 0 && this.headstartLeft <= 0 && this.flight === 'none' && !this.pogo && !this.tutorial;
+        const can = hz.grabs !== false && this.policeShowT > 0 && this.officers.length > 0 && this.headstartLeft <= 0 && this.flight === 'none' && !this.pogo && !this.tutorial;
         if (can && (gb.next -= dt) <= 0 && !this.hasDodgeLane(hz.warnSeconds + hz.lungeSeconds)) gb.next = 0.2; // wait for a free lane
         else if (can && gb.next <= 0) {
           gb.phase = 'warn'; gb.t = 0; gb.x = this.track.laneX(this.lane);
@@ -1349,7 +1351,23 @@ export class Game {
     // indoors / in tunnels the camera stays under the ceiling too (it used to rise above the yeshiva roof)
     const camCeil = Math.min(this.env.ceilingAt(this.playerD - cam.distance), this.env.ceilingAt(this.playerD)) - this.cfg.powerups.ceilingCameraGap;
     const camYpos = Math.min(cam.height + this.camY + this.camPull * cs.cameraUp, camCeil);
-    this.camera.position.set(this.camX, camYpos, cam.distance + this.camPull * cs.cameraBack);
-    this.camera.lookAt(this.camX, Math.min(1.2 + this.camY, camYpos - 0.6), -cam.lookAhead);
+    let px = this.camX, py = camYpos, pz = cam.distance + this.camPull * cs.cameraBack;
+    let lx = this.camX, ly = Math.min(1.2 + this.camY, camYpos - 0.6), lz = -cam.lookAhead;
+    // flying: the camera rises above the runner and looks down at the ground (a view from above).
+    // Its height is fixed for the whole flight: under the map's lowest ceiling, so it never bumps up and down.
+    const fc = cam.flight;
+    if (fc) {
+      const want = flying && this.flight !== 'down' && !caught ? 1 : 0;
+      this.flyCam += (want - this.flyCam) * Math.min(1, dt / Math.max(0.05, fc.blendSeconds / 3));
+      const w = this.flyCam * this.flyCam * (3 - 2 * this.flyCam);
+      if (w > 0.001) {
+        const top = this.env.lowestCeiling() - this.cfg.powerups.ceilingCameraGap;
+        const fy = Math.max(this.y + 1, Math.min(this.y + fc.above, top));
+        px += (this.x * 0.8 - px) * w; py += (fy - py) * w; pz += (fc.behind - pz) * w;
+        lx += (this.x * 0.8 - lx) * w; ly += (this.y - fc.lookBelow - ly) * w; lz += (-fc.lookAhead - lz) * w;
+      }
+    }
+    this.camera.position.set(px, py, pz);
+    this.camera.lookAt(lx, ly, lz);
   }
 }
