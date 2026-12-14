@@ -8,6 +8,8 @@
   "friends": {
     "_doc": "Friends and groups (menu → 👥). Needs a Google / email account (requireAccount). codeLength: friend / group codes. maxFriends, maxGroups (groups per player), maxGroupMembers. Invite texts: {code} = the code, {name} = the group's name; the app's download link is added automatically when known.",
     "enabled": true,
+    "inviteLink": "https://eladsprung-cell.github.io/namut-velo-nitgayez-releases/join/",
+    "_inviteLinkDoc": "The web page behind invite / challenge links: it opens the game if installed (?f=friend code, ?g=group code, ?c=challenge id), or offers the download. The page itself is web/join/index.html in this repo, published to the releases repo's GitHub Pages (docs/join/).",
     "requireAccount": true,
     "codeLength": 6,
     "maxFriends": 100,
@@ -15,12 +17,12 @@
     "maxGroupMembers": 200,
     "groupNameMaxLength": 24,
     "inviteFriendText": {
-      "he": "בוא נתחרה ב'נמות ולא נתגייז'! 🏃\nקוד החבר שלי: {code}\n(במשחק: 👥 חברים ← הוסף חבר)",
-      "en": "Let's compete in 'Namut Velo Nitgayez'! 🏃\nMy friend code: {code}\n(In the game: 👥 Friends → Add friend)"
+      "he": "בוא נתחרה ב'נמות ולא נתגייז'! 🏃\nקוד החבר שלי: {code}\nלחצו על הקישור כדי להוסיף אותי:",
+      "en": "Let's compete in 'Namut Velo Nitgayez'! 🏃\nMy friend code: {code}\nTap the link to add me:"
     },
     "inviteGroupText": {
-      "he": "הצטרפו לקבוצה \"{name}\" ב'נמות ולא נתגייז'! 🏆\nקוד הקבוצה: {code}\n(במשחק: 👥 חברים ← קבוצות ← הצטרף)",
-      "en": "Join the group \"{name}\" in 'Namut Velo Nitgayez'! 🏆\nGroup code: {code}\n(In the game: 👥 Friends → Groups → Join)"
+      "he": "הצטרפו לקבוצה \"{name}\" ב'נמות ולא נתגייז'! 🏆\nקוד הקבוצה: {code}\nלחצו על הקישור כדי להצטרף:",
+      "en": "Join the group \"{name}\" in 'Namut Velo Nitgayez'! 🏆\nGroup code: {code}\nTap the link to join:"
     }
   }
 }

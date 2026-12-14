@@ -155,6 +155,8 @@ export interface LeaderboardConfig { collection: string; topCount: number; cache
 export interface FriendsConfig {
   enabled: boolean; requireAccount: boolean; codeLength: number; maxFriends: number; maxGroups: number;
   maxGroupMembers: number; groupNameMaxLength: number; inviteFriendText: LocalizedName; inviteGroupText: LocalizedName;
+  /** the web page that opens the game from an invite / challenge link (?f= friend, ?g= group, ?c= challenge) */
+  inviteLink?: string;
 }
 
 export interface LocalizedName { he: string; en: string }

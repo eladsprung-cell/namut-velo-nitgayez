@@ -37,11 +37,14 @@ export class Friends {
     return d.social;
   }
 
-  private newCode() {
+  /** a new code: friend codes are digits only (easy to type on a Hebrew keyboard), group codes letters + digits */
+  private newCode(digits = false) {
+    const abc = digits ? '0123456789' : ALPHABET;
     let s = '';
     const a = new Uint32Array(this.cfg.codeLength);
     crypto.getRandomValues(a);
-    for (const v of a) s += ALPHABET[v % ALPHABET.length];
+    for (const v of a) s += abc[v % abc.length];
+    if (digits && s[0] === '0') s = String(1 + (a[0] % 9)) + s.slice(1);
     return s;
   }
 
@@ -53,7 +56,7 @@ export class Friends {
     let code = this.social.code;
     if (!code) {
       for (let tries = 0; tries < 5 && !code; tries++) {
-        const c = this.newCode();
+        const c = this.newCode(true);
         const ref = fs.doc(db, 'codes', c);
         const ok = await fs.runTransaction(db, async (tx) => {
           if ((await tx.get(ref)).exists()) return false;
@@ -205,6 +208,7 @@ export class Friends {
   /** Share text for inviting a friend / to a group. */
   inviteText(kind: 'friend' | 'group', code: string, groupName = '', downloadUrl = ''): string {
     const tpl = L(kind === 'friend' ? this.cfg.inviteFriendText : this.cfg.inviteGroupText);
-    return tpl.replace('{code}', code).replace('{name}', groupName) + (downloadUrl ? `\n${downloadUrl}` : '');
+    const link = this.cfg.inviteLink ? `${this.cfg.inviteLink}?${kind === 'friend' ? 'f' : 'g'}=${encodeURIComponent(code)}` : downloadUrl;
+    return tpl.replace('{code}', code).replace('{name}', groupName) + (link ? `\n${link}` : '');
   }
 }

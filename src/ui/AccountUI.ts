@@ -23,6 +23,9 @@ export class AccountUI {
     this.paint();
   }
 
+  /** my friend code (set by main when friends are enabled) */
+  friendCode: (() => Promise<string>) | null = null;
+
   open(returnTo = 'settings') {
     this.returnTo = returnTo;
     this.paint();
@@ -52,6 +55,7 @@ export class AccountUI {
           <h2>${t('account')}</h2>
           <div id="ac-who" class="ac-who"></div>
           <div id="ac-sync" class="muted"></div>
+          <div id="ac-code" class="fr-code" hidden><span>${t('myFriendCode')}</span><b id="ac-code-v"></b></div>
           <div id="ac-guest" class="ac-col">
             ${p.google ? `<button class="btn ac-google" id="ac-google"><span class="g-logo">G</span> ${t('signInGoogle')}</button>` : ''}
             ${p.email ? `<button class="btn" id="ac-email">✉️ ${t('signInEmail')}</button>` : ''}
@@ -141,6 +145,12 @@ export class AccountUI {
     (this.acc.querySelector('#ac-guest') as HTMLElement).hidden = signed;
     (this.acc.querySelector('#ac-user') as HTMLElement).hidden = !signed;
     this.acc.querySelector('#ac-sync')!.textContent = t('sync_' + this.cloud.sync);
+    // my personal friend code (made on first use)
+    const codeEl = this.acc.querySelector('#ac-code') as HTMLElement;
+    codeEl.hidden = true;
+    if (signed && this.friendCode) {
+      this.friendCode().then((c) => { if (c) { codeEl.hidden = false; codeEl.querySelector('#ac-code-v')!.textContent = c; } }).catch(() => {});
+    }
     const st = document.querySelector('#st-account');
     if (st) {
       st.textContent = signed ? (info.name || info.email).split(' ')[0].slice(0, 14) : t('guest');

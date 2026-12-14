@@ -70,6 +70,23 @@ jobs:
             namut-velo-nitgayez.apk "bundle-${BUILD_NUMBER}.zip"
           echo "APK_URL=https://github.com/${RELEASES_REPO}/releases/download/${TAG}/namut-velo-nitgayez.apk" >> $GITHUB_ENV
           echo "BUNDLE_URL=https://github.com/${RELEASES_REPO}/releases/download/${TAG}/bundle-${BUILD_NUMBER}.zip" >> $GITHUB_ENV
+      - name: Invite / challenge link page (GitHub Pages)
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ secrets.RELEASES_TOKEN }}
+        run: |
+          # the page behind invite / challenge links lives at web/join/ here and is served from the releases repo
+          git clone -q "https://x-access-token:${GH_TOKEN}@github.com/${RELEASES_REPO}.git" rel
+          mkdir -p rel/docs/join && cp web/join/index.html rel/docs/join/index.html && touch rel/docs/.nojekyll
+          cd rel
+          if [ -n "$(git status --porcelain)" ]; then
+            git -c user.name="github-actions" -c user.email="github-actions@users.noreply.github.com" commit -qam "Update the link page" || true
+            git add -A && git -c user.name="github-actions" -c user.email="github-actions@users.noreply.github.com" commit -qm "Update the link page" || true
+            git push -q origin HEAD
+          fi
+          if gh api "repos/${RELEASES_REPO}/pages" >/dev/null 2>&1; then echo "✓ Link page on GitHub Pages"
+          elif gh api -X POST "repos/${RELEASES_REPO}/pages" -f 'source[branch]=main' -f 'source[path]=/docs' >/dev/null 2>&1; then echo "✓ GitHub Pages turned on for the link page"
+          else echo "::warning::Could not turn on GitHub Pages. Turn it on once: ${RELEASES_REPO} → Settings → Pages → Deploy from a branch → main, /docs"; fi
       - name: Update Firestore + send notification
         env:
           FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}

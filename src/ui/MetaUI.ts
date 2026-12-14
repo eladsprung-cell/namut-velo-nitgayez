@@ -5,6 +5,7 @@ import { AllConfigs, L, Prize, Reward, t } from '../core/config';
 import { Calendar } from '../core/Calendar';
 import { Granted, Progress } from '../core/Progress';
 import { Leaderboard } from '../core/Leaderboard';
+import type { FriendRow } from '../core/Friends';
 import { AudioManager } from '../core/Audio';
 import { UI } from './UI';
 import { BoxOpener } from './BoxOpener';
@@ -363,6 +364,10 @@ export class MetaUI {
       <div class="screen dim" id="lb">
         <div class="panel tall">
           <h2>🏆 ${t('leaderboard')}</h2>
+          <div class="tabs seg" id="lb-tabs">
+            <button class="tab" data-lbt="global">🌍 ${t('lbGlobal')}</button>
+            <button class="tab" data-lbt="friends">👥 ${t('friendsTab')}</button>
+          </div>
           <div class="muted" id="lb-reset"></div>
           <div class="lb-me">
             <span>${t('nickname')}: <b id="lb-name"></b></span>
@@ -378,6 +383,11 @@ export class MetaUI {
         </div>
       </div>`);
     s.querySelector('#lb-back')!.addEventListener('click', () => this.ui.show('menu'));
+    s.querySelectorAll<HTMLButtonElement>('[data-lbt]').forEach((b) => b.addEventListener('click', () => {
+      this.audio.play('button');
+      this.lbTab = b.dataset.lbt as 'global' | 'friends';
+      this.openLeaderboard();
+    }));
     const form = s.querySelector('#lb-form') as HTMLFormElement;
     const input = s.querySelector('#lb-input') as HTMLInputElement;
     s.querySelector('#lb-edit')!.addEventListener('click', () => {
@@ -396,12 +406,20 @@ export class MetaUI {
     });
   }
 
+  /** the leaderboard tab: everyone (this week) or my friends */
+  private lbTab: 'global' | 'friends' = 'global';
+  /** friends' scores for the Friends tab (set by main when friends are enabled) */
+  friendsSource: { board: () => Promise<FriendRow[]>; canUse: () => boolean; signIn: () => void; manage: () => void; me: () => FriendRow } | null = null;
+
   async openLeaderboard(force = false) {
     const s = this.screen('lb');
     const list = s.querySelector('#lb-list') as HTMLElement;
     const mine = s.querySelector('#lb-mine') as HTMLElement;
     s.querySelector('#lb-reset')!.textContent = `${t('resetsIn')} ${duration(this.cal.nextWeekStart() - this.cal.now())}`;
+    (s.querySelector('#lb-tabs') as HTMLElement).hidden = !this.friendsSource;
+    s.querySelectorAll<HTMLElement>('[data-lbt]').forEach((b) => b.classList.toggle('active', b.dataset.lbt === this.lbTab));
     this.ui.show('lb');
+    if (this.lbTab === 'friends' && this.friendsSource) { this.openFriendsBoard(); return; }
     if (this.lbBusy) return;
     this.lbBusy = true;
     list.innerHTML = `<div class="muted">${t('loading')}</div>`;
@@ -423,6 +441,40 @@ export class MetaUI {
       list.innerHTML = `<div class="muted">${t((e as { code?: string })?.code === 'not-signed-in' ? 'lbSignIn' : 'lbOffline')}</div>`;
     } finally {
       this.lbBusy = false;
+    }
+  }
+
+  /** Friends tab: each friend's best score, character and this week's score (guests see only themselves). */
+  private async openFriendsBoard() {
+    const fs = this.friendsSource!;
+    const s = this.screen('lb');
+    const list = s.querySelector('#lb-list') as HTMLElement;
+    const mine = s.querySelector('#lb-mine') as HTMLElement;
+    const runnerName = (id: string) => L(this.cfg.characters.runners.find((r) => r.id === id)?.name) || '';
+    const row = (r: FriendRow, i: number) => this.ui.el(`<div class="lb-row fr-row${r.me ? ' me' : ''}"><span class="rank">${r.best > 0 ? i + 1 : '-'}</span>
+      <span class="nm">${esc(r.name)}${r.me && r.name !== t('you') ? ` (${t('you')})` : ''}<small class="muted">🏃 ${esc(runnerName(r.runner))} · 📅 ${fmt(r.week)}</small></span><b>⭐ ${fmt(r.best)}</b></div>`);
+    mine.innerHTML = '';
+    if (!fs.canUse()) {
+      list.innerHTML = '';
+      list.appendChild(row(fs.me(), 0));
+      const b = this.ui.el(`<div class="fr-guest-note"><div class="muted">${t('friendsNeedAccount')}</div><button class="btn small">${t('signIn')}</button></div>`);
+      b.querySelector('button')!.addEventListener('click', () => fs.signIn());
+      list.appendChild(b);
+      return;
+    }
+    list.innerHTML = `<div class="muted">${t('loading')}</div>`;
+    try {
+      const rows = (await fs.board()).sort((a, b) => b.best - a.best || a.name.localeCompare(b.name));
+      if (this.lbTab !== 'friends') return;
+      list.innerHTML = '';
+      rows.forEach((r, i) => list.appendChild(row(r, i)));
+      if (rows.length <= 1) list.appendChild(this.ui.el(`<div class="muted fr-empty">${t('noFriendsYet')}</div>`));
+      const m = this.ui.el(`<button class="btn small gray">👥 ${t('manageFriends')}</button>`);
+      m.addEventListener('click', () => fs.manage());
+      mine.appendChild(m);
+    } catch (e) {
+      console.warn(e);
+      list.innerHTML = `<div class="muted">${t('lbOffline')}</div>`;
     }
   }
 

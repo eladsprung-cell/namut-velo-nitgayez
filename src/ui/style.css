@@ -477,3 +477,7 @@ h1, h2, .bo-amount, .score { font-weight: 800; letter-spacing: .2px; }
 .mu-song .mu-st { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .mu-song .mu-len { opacity: .6; font-size: 12px; direction: ltr; }
 .mu-song.cur { background: #f2b632; color: #1d1d1d; font-weight: 800; }
+
+/* leaderboard: friends tab */
+.fr-row .nm small { display: block; font-size: 12px; font-weight: 400; }
+.fr-guest-note { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 10px; text-align: center; }

@@ -17,7 +17,7 @@ import { UI } from './ui/UI';
 import { UpdatesUI } from './ui/UpdatesUI';
 import { ShopUI } from './ui/ShopUI';
 import { Economy } from './core/Economy';
-import { Cloud, type CloudConfig } from './core/Cloud';
+import { Cloud, CloudError, type CloudConfig } from './core/Cloud';
 import { AccountUI } from './ui/AccountUI';
 import { assetUrl } from './core/config';
 import type { RunResult } from './game/Game';
@@ -248,7 +248,7 @@ async function boot() {
       if (save.data.totalRuns > 0) setTimeout(() => meta.maybeAutoLogin(), 400);
     }
     if (name === 'pause') meta.refreshPause(game.liveRun());
-    if (name === 'friends') friendsUI.refresh();
+    if (name === 'friends') { friendsUI.refresh(); if (friends.canUse()) runPendingLink(); }
   };
   {
     // Settings: play the tutorial again (starts a run with it right away)
@@ -300,7 +300,52 @@ async function boot() {
     const b = ui.el(`<button class="btn small gray side-btn" id="mx-friends">👥</button>`);
     side.insertBefore(b, side.querySelector('#mx-login'));
     b.addEventListener('click', () => friendsUI.open());
+    account.friendCode = () => friends.myCode();
+    // the leaderboard's Friends tab
+    meta.friendsSource = {
+      board: () => friends.friendsBoard(),
+      canUse: () => friends.canUse(),
+      signIn: () => account.open('friends'),
+      manage: () => friendsUI.open(),
+      me: () => ({ uid: '', name: t('you'), best: save.data.highScore, week: lb.myWeekScore(), runner: save.data.selectedRunner, me: true }),
+    };
   }
+
+  // ---- invite links: add the friend / join the group (signing in first if needed)
+  const PENDING_KEY = 'nvln_pending_link';
+  async function runLink(f: string, g: string) {
+    try {
+      if (f) { const name = await friends.addFriend(f); ui.toast(`✅ ${t('friendAdded')}${name ? `: ${name}` : ''}`); }
+      if (g) { const gi = await friends.joinGroup(g); ui.toast(`✅ ${t('joinedGroup')}: ${gi.name}`); }
+    } catch (e) {
+      const code = e instanceof CloudError ? e.code : 'unknown';
+      if (code !== 'own-code') ui.toast(`⚠️ ${t('err_' + code)}`);
+    }
+    if (ui.current === 'friends') friendsUI.refresh(); else friendsUI.open();
+  }
+  function runPendingLink() {
+    let p: { f?: string; g?: string } | null = null;
+    try { p = JSON.parse(localStorage.getItem(PENDING_KEY) || 'null'); localStorage.removeItem(PENDING_KEY); } catch { /* ignore */ }
+    if (p && (p.f || p.g)) runLink(p.f ?? '', p.g ?? '');
+  }
+  function handleLink(url: string) {
+    let q: URLSearchParams;
+    try { q = new URL(url.replace(/^nvln:\/\//, 'https://nvln/')).searchParams; } catch { return; }
+    const f = Friends.clean(q.get('f') ?? ''), g = Friends.clean(q.get('g') ?? ''), c = (q.get('c') ?? '').replace(/[^A-Za-z0-9_-]/g, '').slice(0, 40);
+    if (c) { linkHandlers.challenge?.(c); return; }
+    if (!f && !g) return;
+    if (!friends.enabled) return;
+    if (!friends.canUse()) {
+      // sign in first; the link runs when the friends screen opens after signing in
+      try { localStorage.setItem(PENDING_KEY, JSON.stringify({ f, g })); } catch { /* ignore */ }
+      ui.toast(t('signInToAddFriend'));
+      account.open('friends');
+      return;
+    }
+    runLink(f, g);
+  }
+  /** set by later features (challenges) */
+  const linkHandlers: { challenge?: (id: string) => void } = {};
 
   const rabbis = await loadNames(cfg.game.obstacles.shtenderNamesFile);
   game.setNames(new NamePicker(rabbis, cfg.game.obstacles.shtenderDefaultName));
@@ -341,6 +386,10 @@ async function boot() {
   };
   document.addEventListener('visibilitychange', () => { if (document.hidden) pauseIfRunning(); });
   CapApp.addListener('pause', pauseIfRunning).catch(() => {});
+  // invite / challenge links (the join web page opens nvln://join?f=CODE / ?g=CODE / ?c=ID)
+  CapApp.addListener('appUrlOpen', (e) => handleLink(e.url)).catch(() => {});
+  CapApp.getLaunchUrl().then((r) => { if (r?.url) handleLink(r.url); }).catch(() => {});
+  (window as any).__openLink = handleLink; // dev: test links in the browser
   CapApp.addListener('resume', () => {
     updUI.onResume();
     if (game.state !== 'running') { updates.check(); cloud.init(); checkBlock(); }

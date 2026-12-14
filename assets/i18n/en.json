@@ -416,5 +416,8 @@
   "mu_repeat": "Repeat song",
   "mu_noSongs": "No songs yet (needs internet the first time)",
   "mu_loading": "Loading a song...",
-  "mu_nothing": "Nothing playing"
+  "mu_nothing": "Nothing playing",
+  "lbGlobal": "Everyone",
+  "manageFriends": "Manage friends",
+  "signInToAddFriend": "Sign in to add friends 🙂"
 }
