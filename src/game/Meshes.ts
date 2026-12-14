@@ -491,6 +491,9 @@ export class MeshFactory {
     return glow('#ffffff', 2.3, tex);
   }
 
+  /** a pooled object made by someone else (holiday items); returned with release() */
+  pooled(kind: string, make: () => THREE.Object3D) { return this.fromPool(kind, make); }
+
   private fromPool(kind: string, make: () => THREE.Object3D) {
     const pool = this.pools.get(kind);
     const obj = pool && pool.length ? pool.pop()! : make();
@@ -1113,6 +1116,39 @@ export class MeshFactory {
   }
 
   /** Siddur ("הגעת לתפילה") — geometry + materials for an InstancedMesh. */
+  /** Holiday currency on the track: sufganiya (Chanukah) / matza (Pesach). */
+  holidayCoinAssets(style: 'sufganiya' | 'matza'): { geo: THREE.BufferGeometry; mats: THREE.Material | THREE.Material[] } {
+    if (style === 'sufganiya') {
+      // a fried doughnut ball with powdered sugar on top and a red jam dot (one merged mesh, vertex colors)
+      const ball = new THREE.SphereGeometry(0.3, 18, 12);
+      ball.scale(1, 0.78, 1);
+      const pos = ball.attributes.position;
+      const col = new Float32Array(pos.count * 3);
+      const dough = new THREE.Color('#c97a2b'), ring = new THREE.Color('#f0d9a8'), sugar = new THREE.Color('#ffffff'), jam = new THREE.Color('#c0182a');
+      for (let i = 0; i < pos.count; i++) {
+        const x = pos.getX(i), y = pos.getY(i), z = pos.getZ(i);
+        let c = dough;
+        if (Math.abs(y) < 0.03) c = ring;
+        if (y > 0.12) c = sugar;
+        if (y > 0.2 && Math.hypot(x, z) < 0.07) c = jam;
+        col[i * 3] = c.r; col[i * 3 + 1] = c.g; col[i * 3 + 2] = c.b;
+      }
+      ball.setAttribute('color', new THREE.BufferAttribute(col, 3));
+      ball.rotateX(Math.PI / 2.6); // tilted toward the camera so the jam shows
+      return { geo: ball, mats: new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.85, vertexColors: true, emissive: '#3a2008', emissiveIntensity: 0.35 }) };
+    }
+    // matza: a square cracker with brown blisters and rows of holes
+    const tex = canvasTexture(128, 128, (ctx) => {
+      ctx.fillStyle = '#e8cf9a'; ctx.fillRect(0, 0, 128, 128);
+      for (let i = 0; i < 60; i++) { ctx.fillStyle = `rgba(${120 + Math.random() * 40},${70 + Math.random() * 30},20,${0.25 + Math.random() * 0.35})`; ctx.beginPath(); ctx.arc(Math.random() * 128, Math.random() * 128, 2 + Math.random() * 5, 0, Math.PI * 2); ctx.fill(); }
+      ctx.fillStyle = 'rgba(90,50,10,0.5)';
+      for (let r = 12; r < 128; r += 18) for (let c = 8; c < 128; c += 8) ctx.fillRect(c, r, 2, 2);
+    });
+    const face = mat({ map: tex, rough: 0.95, emissive: '#3a2a10', emissiveIntensity: 0.5 });
+    const edge = mat({ color: '#d7b77a', rough: 0.95 });
+    return { geo: new THREE.BoxGeometry(0.62, 0.62, 0.05), mats: [edge, edge, edge, edge, face, face] };
+  }
+
   coinAssets() {
     const cover = canvasTexture(128, 192, (ctx) => {
       // leather with a gold frame and a gold Star of David

@@ -80,6 +80,35 @@ export class Character {
   summoned = false;
   /** look settings for the summoned pose (from game.json → flightPose) */
   look: ModeLook = { tiltDegrees: 24, swingDegrees: 9, swingSpeed: 2.4, blendSeconds: 0.35 };
+
+  /** Attach an accessory (Purim costume) on top of the head; it moves with the body (rolls, flight). */
+  attachOnHead(make: (top: number) => THREE.Object3D) {
+    // the placeholder person: on its body (it moves with every pose), the head top is at 1.94
+    if (this.parts) { this.parts.body.add(make(1.94)); return; }
+    if (this.dog) { const o = make(0.12); o.scale.setScalar(0.7); this.dog.head.add(o); return; }
+    const was = { p: this.pivot.position.clone(), r: this.pivot.rotation.clone(), s: this.pivot.scale.clone() };
+    this.pivot.position.set(0, PIVOT_H, 0); this.pivot.rotation.set(0, 0, 0); this.pivot.scale.set(1, 1, 1);
+    this.root.updateMatrixWorld(true);
+    // the head: the highest point of the meshes in the middle of the body (not the arms, which may be raised)
+    const box = new THREE.Box3(), mb = new THREE.Box3(), mc = new THREE.Vector3(), rp = this.root.getWorldPosition(new THREE.Vector3());
+    this.pivot.traverse((o) => {
+      const m = o as THREE.Mesh;
+      if (!m.isMesh || !m.visible || o.name === 'costume') return;
+      mb.setFromObject(m).getCenter(mc);
+      if (Math.abs(mc.x - rp.x) < 0.22 * this.root.scale.x) box.union(mb);
+    });
+    let top = 1.95 - PIVOT_H, x = 0, z = 0;
+    if (!box.isEmpty()) {
+      const c = box.getCenter(new THREE.Vector3());
+      const p = this.pivot.worldToLocal(new THREE.Vector3(c.x, box.max.y, c.z));
+      top = p.y; x = p.x; z = p.z;
+    }
+    const obj = make(top);
+    obj.position.x = x; obj.position.z = z;
+    this.pivot.add(obj);
+    this.pivot.position.copy(was.p); this.pivot.rotation.copy(was.r); this.pivot.scale.copy(was.s);
+  }
+  detach(name: string) { this.root.getObjectByName(name)?.removeFromParent(); }
   private rideW = 0;
   /** 0..1: lying on the back on the skateboard (a roll while riding) */
   private lieW = 0;

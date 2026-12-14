@@ -7,7 +7,7 @@ import { MeshFactory } from './Meshes';
 import { mulberry32 } from '../core/rng';
 
 /** phone = 'פלאפון מוחרם' (touching it is not a crash: the HUD is taken away for a few seconds) */
-export type ObstacleKind = 'bus' | 'ramp' | 'low' | 'high' | 'phone';
+export type ObstacleKind = 'bus' | 'ramp' | 'low' | 'high' | 'phone' | 'chametz';
 
 export interface Obstacle {
   kind: ObstacleKind;
@@ -74,6 +74,24 @@ export class Track {
   private spin = 0;
   readonly group = new THREE.Group();
 
+  private coinStyle = 'normal';
+  /** The look of the currency on the track: normal / sufganiya (Chanukah) / matza (Pesach). */
+  setCoinStyle(style: 'normal' | 'sufganiya' | 'matza') {
+    if (style === this.coinStyle) return;
+    this.coinStyle = style;
+    const { geo, mats } = style === 'normal' ? this.meshes.coinAssets() : this.meshes.holidayCoinAssets(style);
+    this.coinMesh.geometry = geo;
+    this.coinMesh.material = mats;
+  }
+
+  /** A custom obstacle placed by the game (holiday items): kind low = jump over, chametz = a stumble when touched. */
+  addItem(kind: 'low' | 'chametz', lane: number, d: number, obj: THREE.Object3D, height: number, depth = 0.8) {
+    this.addObstacle({
+      kind, lane, x: this.laneX(lane), d0: d - depth / 2, d1: d + depth / 2, halfW: this.cfg.lanes.width * 0.38,
+      y0: 0, y1: height, moving: false, speed: 0, objs: [obj], offsets: [depth / 2],
+    });
+  }
+
   constructor(private cfg: GameConfig, private meshes: MeshFactory) {
     const { geo, mats } = meshes.coinAssets();
     this.coinMesh = new THREE.InstancedMesh(geo, mats, MAX_COINS);
@@ -95,6 +113,7 @@ export class Track {
     if (kind === 'bus') return d + this.addBus(lane, d, 1, false);
     if (kind === 'ramp') { this.addRamp(lane, d); return d + o.rampLength; }
     if (kind === 'phone') { this.addPhone(lane, d); return d + 0.4; }
+    if (kind === 'chametz') return d;
     this.addBarrier(kind, lane, d);
     return d + (kind === 'low' ? o.lowBarrierDepth : o.highBarrierDepth) / 2;
   }

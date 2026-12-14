@@ -468,5 +468,7 @@
   "seasonExclusive": "Season exclusive",
   "seasonNone": "No season right now",
   "seasonTierUp": "Season tier {n}!",
-  "seasonUnlocked": "Exclusive item unlocked!"
+  "seasonUnlocked": "Exclusive item unlocked!",
+  "holidayReward": "Play a run during the holiday and get: {r}",
+  "holidayClaimed": "You already got the holiday reward. Happy holiday!"
 }

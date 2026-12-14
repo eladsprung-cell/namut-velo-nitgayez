@@ -20,6 +20,8 @@ import { Tutorial, TutorialView } from './Tutorial';
 import { F_BOARD, F_FLY, F_JUMP, F_ROLL, RunRecorder } from './Recorder';
 import { GhostRunner, GhostSetup } from './Ghost';
 import { mulberry32 } from '../core/rng';
+import { HolidayFx } from './HolidayFx';
+import type { HolidayId, HolidaysConfig } from '../core/Holidays';
 import { Boss } from './Boss';
 import type { Reward } from '../core/config';
 
@@ -311,6 +313,7 @@ export class Game {
     const ready = (o: { c: Character; shadow: THREE.Mesh; skin: string }) => {
       if (this.officers.length >= this.officersWanted) { this.releaseOfficer(o); return; } // run ended meanwhile
       o.c.play(this.state === 'caught' ? 'caught' : 'run');
+      this.dress(o.c, this.officers.length + 3);
       this.officers.push(o);
     };
     if (pooled) { ready(pooled); return; }
@@ -462,6 +465,7 @@ export class Game {
     this.runner.root.remove(this.board);
     this.runner.dispose();
     this.runner = r;
+    this.dress(r, 1);
     this.runner.root.add(this.board);
     this.scene.add(this.runner.root);
     this.runner.play(this.state === 'menu' ? 'idle' : 'run');
@@ -572,7 +576,9 @@ export class Game {
     this.shake = { a: 0, t: 0, total: 1 };
     this.track.setSeed(this.runSeed);
     this.tokenRng = mulberry32((this.runSeed ^ 0x5ea50a) >>> 0);
-    this.track.extraRow = (start, len, gap, lanes) => this.placeTokens(start, len, gap, lanes);
+    this.holRng = mulberry32((this.runSeed ^ 0x401da7) >>> 0);
+    this.holFx?.reset();
+    this.track.extraRow = (start, len, gap, lanes) => { this.placeTokens(start, len, gap, lanes); this.placeHolidayItems(start, len, gap, lanes); };
     this.track.speedAt = (d) => this.plannedSpeed(d);
     this.track.reset();
     this.env.reset(this.runSeed);
@@ -650,6 +656,7 @@ export class Game {
     this.chaserDist = 3.2;
     this.track.update(0, 0, this.speed, 0);
     this.env.update(0);
+    this.holFx?.update(0, 0, this.cfg.render.viewDistance);
   }
 
   /** Start a run. tutorial = the guided first run. */
@@ -1131,6 +1138,14 @@ export class Game {
         if (o.kind === 'ramp' || o.hit) continue;
         if (!this.overlaps(o, this.x, h)) continue;
         if (o.kind === 'phone') { o.hit = true; this.confiscate(o); continue; } // not a crash
+        if (o.kind === 'chametz') {
+          // Pesach: touching chametz = a stumble (not a crash)
+          o.hit = true;
+          o.objs[0].visible = false;
+          this.particles.debris(o.x, 0.5, (o.d0 + o.d1) / 2, '#c08040');
+          if (this.stumbleCooldown <= 0) { this.stumble(); if (this.state !== 'running') return; }
+          continue;
+        }
         if (o.kind === 'bus' && this.y >= o.y1 - p.stepUp && this.vy <= 0) continue; // landing on the roof
         const headOn = this.overlaps(o, prevX, h);
         if (headOn) { o.hit = true; this.crash(o); if (this.state !== 'running') return; break; }
@@ -1263,6 +1278,7 @@ export class Game {
     if (!this.tutorial) this.recorder.update(dt, this.playerD, this.x, this.y,
       (this.rolling ? F_ROLL : 0) | (this.flight !== 'none' ? F_FLY : 0) | (this.board.visible ? F_BOARD : 0) | (!this.grounded && this.flight === 'none' ? F_JUMP : 0));
     this.tickPhone(dt);
+    this.tickHoliday(dt);
     this.boss?.update(dt, this.flight === 'none' && !this.pogo && !this.tutorial && this.headstartLeft <= 0);
     this.env.update(this.playerD);
     for (const z of this.env.tunnels) if (!z.counted && z.d1 < this.playerD) { z.counted = true; this.stats.tunnels++; }
@@ -1409,6 +1425,60 @@ export class Game {
     const lane = lanes[Math.floor(r2 * lanes.length)];
     const d0 = start + len + gap * 0.3;
     for (let i = 0; i < tk.spawn.lineCount; i++) this.track.addPickup(`token_${tk.color}_${tk.symbol}`, lane, d0 + i * tk.spawn.spacing, 1.0);
+  }
+
+  // ---------------------------------------------------------------- holidays
+  private holFx: HolidayFx | null = null;
+  private holRng = mulberry32(2);
+  private confettiT = 0;
+  get holiday() { return this.holFx?.holiday ?? null; }
+
+  /** Turn a holiday's look on (null = off): currency style, decorations, Purim costumes. */
+  /** Day/night + weather: re-read the time of day (feature 9). */
+  applySky() {}
+
+  setHoliday(id: HolidayId | null, cfg: HolidaysConfig) {
+    if (!this.holFx) { this.holFx = new HolidayFx(cfg, this.meshes, this.cfg.lanes.width); this.scene.add(this.holFx.group); }
+    this.holFx.set(id);
+    this.track.setCoinStyle(id === 'chanukah' ? 'sufganiya' : id === 'pesach' ? 'matza' : 'normal');
+    this.dress(this.runner, 1);
+    this.dress(this.chaser, 2);
+    this.officers.forEach((o, i) => this.dress(o.c, i + 3));
+  }
+
+  /** Purim costume accessory on a character (removed when it isn't Purim). */
+  private dress(c: Character | undefined, seed: number) {
+    if (!c) return;
+    c.detach('costume');
+    if (this.holiday !== 'purim') return;
+    c.attachOnHead((top) => HolidayFx.costume(seed * 7 + 3, top));
+  }
+
+  /** Lag BaOmer bonfires to jump over / Pesach chametz (own random stream: the rest of the track stays the same). */
+  private placeHolidayItems(start: number, len: number, gap: number, lanes: number[]) {
+    const r1 = this.holRng(), r2 = this.holRng(), r3 = this.holRng();
+    const fx = this.holFx, id = fx?.holiday;
+    if (!fx || !id || this.tutorial) return;
+    const hc = fx['cfg'];
+    const lane = lanes[Math.floor(r2 * lanes.length)];
+    const d = start + len + gap * 0.82;
+    if (id === 'lagbaomer' && r1 < hc.bonfireOddsPerRow) this.track.addItem('low', lane, d, fx.bonfire(true), 0.95, 1.2);
+    if (id === 'pesach' && r1 < hc.chametzOddsPerRow) this.track.addItem('chametz', lane, d, fx.chametz(Math.floor(r3 * 3)), 0.75, 0.9);
+  }
+
+  private tickHoliday(dt: number) {
+    const fx = this.holFx;
+    if (!fx) return;
+    fx.update(dt, this.playerD, this.cfg.render.viewDistance);
+    if (fx.holiday === 'lagbaomer') for (const o of this.track.obstacles) if (o.kind === 'low' && o.objs[0]?.userData.kind === 'hol_fire_s') fx.flickerTrackItem(o.objs[0]);
+    if (fx.holiday === 'purim' && this.state === 'running') {
+      this.confettiT += dt * fx['cfg'].confettiPerSecond;
+      const cols = ['#e63946', '#ffd60a', '#2ec4b6', '#9b5de5', '#f15bb5', '#00bbf9'];
+      while (this.confettiT >= 1) {
+        this.confettiT -= 1;
+        this.particles.burst((Math.random() * 2 - 1) * this.cfg.lanes.width * 1.6, 4 + Math.random() * 2, this.playerD + 8 + Math.random() * 20, cols[Math.floor(Math.random() * cols.length)], 10, this.speed);
+      }
+    }
   }
 
   /** shake the camera (boss) */

@@ -3,6 +3,7 @@ import { Ghosts } from './core/Ghosts';
 import { Duels, type Duel } from './core/Duels';
 import { DuelsUI } from './ui/DuelsUI';
 import { Season } from './core/Season';
+import { Holidays, HOLIDAY_IDS } from './core/Holidays';
 import { SeasonUI } from './ui/SeasonUI';
 import { hashString } from './core/rng';
 import { Wheel } from './core/Wheel';
@@ -29,7 +30,7 @@ import type { RunResult } from './game/Game';
 import { Calendar } from './core/Calendar';
 import { Progress } from './core/Progress';
 import { Leaderboard } from './core/Leaderboard';
-import { MetaUI } from './ui/MetaUI';
+import { MetaUI, prizeIcon, rewardText } from './ui/MetaUI';
 import { Friends } from './core/Friends';
 import { FriendsUI } from './ui/FriendsUI';
 import { NamePicker, loadNames } from './core/Names';
@@ -69,6 +70,7 @@ async function boot() {
   const cal = new Calendar(cfg.events);
   const progress = new Progress(cfg, save, eco, cal, t);
   const season = new Season(cfg.season, save, cal);
+  const holidays = new Holidays(cfg.holidays, cal, save);
 
   // word letter colors for the screens (same as on the track)
   document.documentElement.style.setProperty('--daily', cfg.game.letters.dailyColor);
@@ -139,6 +141,7 @@ async function boot() {
     game.setSeasonToken(sn ? { color: sn.def.token.color, symbol: sn.def.token.symbol, spawn: cfg.season.spawn } : null);
     game.setLetter(progress.nextLetter());
     game.setWeekLetter(progress.nextWeekLetter());
+    game.setHoliday(holidays.current(), cfg.holidays);
   };
 
   /** Shabbat / blocked periods: show the closed screen (never in the middle of a run). */
@@ -159,6 +162,7 @@ async function boot() {
   let duelRun: Duel | null = null;
   let lastRun: { seed: number; map: string; score: number; dist: number; data: string; runner: string } | null = null;
   let reloadWhenIdle = false;
+  const tutNow = () => game.inTutorial;
   const finishRun = () => {
     const r = pendingResult;
     if (!r) return;
@@ -179,6 +183,15 @@ async function boot() {
           if (!d.ownedBoards.includes(reward.id)) d.ownedBoards.push(reward.id);
           ui.banner(`🎉 ${t('seasonUnlocked')}`, L(cfg.boards.boards.find((x) => x.id === reward.id)?.name ?? { he: '', en: '' }));
         } else progress.grant({ type: reward.type as 'currency', amount: reward.amount ?? 1 }, title);
+      }
+      // a run during a holiday: the holiday's reward, once
+      const hol = holidays.current();
+      if (hol && !tutNow()) {
+        const rw = holidays.claim(hol);
+        if (rw.length) {
+          const title = `${holidays.def(hol).emoji} ${holidays.name(hol)}`;
+          for (const x of rw) progress.grant(x, title);
+        }
       }
       d.totalRuns++;
       save.save();
@@ -307,9 +320,28 @@ async function boot() {
   });
   const meta = new MetaUI(ui, cfg, progress, lb, cal, audio);
   const menuHooks: (() => void)[] = [];
+  // holiday banner on the main menu
+  const holEl = ui.el(`<button class="pill holiday-pill" id="m-holiday" hidden></button>`);
+  document.querySelector('#screen-menu .menu-title, .menu-title')?.appendChild(holEl);
+  const refreshHoliday = () => {
+    const id = holidays.current();
+    holEl.hidden = !id;
+    if (!id) return;
+    const d = holidays.def(id);
+    holEl.textContent = `${d.emoji} ${L(d.banner)}`;
+    holEl.classList.toggle('claimed', holidays.rewardClaimed(id));
+  };
+  holEl.addEventListener('click', () => {
+    const id = holidays.current();
+    if (!id) return;
+    const d = holidays.def(id);
+    const rw = d.reward.map((r) => `${prizeIcon(r.type)} ${rewardText(r)}`).join(' + ');
+    ui.toast(holidays.rewardClaimed(id) ? `${d.emoji} ${t('holidayClaimed')}` : `${d.emoji} ${t('holidayReward').replace('{r}', rw)}`);
+  });
   ui.onShow = (name) => {
     if (name === 'menu') {
       meta.refreshMenu();
+      refreshHoliday();
       for (const h of menuHooks) h();
       // daily login calendar pops up by itself (not before the first run: the tutorial comes first)
       if (save.data.totalRuns > 0) setTimeout(() => meta.maybeAutoLogin(), 400);
@@ -330,19 +362,47 @@ async function boot() {
     });
   }
   {
-    // hidden debug option (only for the developer): tap the version line 7 times -> faster police timer
+    // hidden debug panel (only for the developer): tap the version line 7 times
     let taps = 0, tapTimer = 0;
+    const openDebug = () => {
+      document.querySelector('#debug-panel')?.remove();
+      const dbg = save.data.debug ?? (save.data.debug = {});
+      const f = save.data.flags;
+      const sel = (key: string, label: string, opts: [string, string][], val: string) =>
+        `<label>${label}<select data-k="${key}">${opts.map(([v, n]) => `<option value="${v}"${v === val ? ' selected' : ''}>${n}</option>`).join('')}</select></label>`;
+      const p = ui.el(`<div id="debug-panel"><div class="dbg-box">
+        <h3>🛠️ Debug</h3>
+        ${sel('police', 'שוטרים מהר', [['off', 'כבוי'], ['on', `x${cfg.game.police.debugSpeedup}`]], f.debugPoliceFast ? 'on' : 'off')}
+        ${sel('holiday', 'חג', [['auto', 'אוטומטי'], ['none', 'בלי חג'], ...HOLIDAY_IDS.map((h) => [h, `${cfg.holidays.holidays[h].emoji} ${L(cfg.holidays.holidays[h].name)}`] as [string, string])], dbg.holiday ?? 'auto')}
+        ${sel('time', 'שעה ביום', [['auto', 'אוטומטי'], ['morning', 'בוקר'], ['afternoon', 'צהריים'], ['sunset', 'שקיעה'], ['night', 'לילה']], dbg.time ?? 'auto')}
+        ${sel('rain', 'גשם', [['auto', 'אוטומטי'], ['on', 'יורד'], ['off', 'בלי']], dbg.rain ?? 'auto')}
+        <button class="btn small" id="dbg-claim">איפוס פרס החג</button>
+        <button class="btn" id="dbg-close">סגור</button>
+      </div></div>`);
+      p.querySelectorAll('select').forEach((el) => el.addEventListener('change', () => {
+        const k = (el as HTMLSelectElement).dataset.k!, v = (el as HTMLSelectElement).value;
+        if (k === 'police') {
+          f.debugPoliceFast = v === 'on';
+          game.policeSpeedup = f.debugPoliceFast ? cfg.game.police.debugSpeedup : 1;
+        } else if (v === 'auto') delete (dbg as Record<string, string>)[k];
+        else (dbg as Record<string, string>)[k] = v;
+        save.save(false);
+        applyMods();
+        game.applySky();
+        refreshHoliday();
+      }));
+      p.querySelector('#dbg-claim')!.addEventListener('click', () => { save.data.holidayRewards = []; save.save(false); refreshHoliday(); ui.toast('✓'); });
+      p.querySelector('#dbg-close')!.addEventListener('click', () => p.remove());
+      document.body.appendChild(p);
+    };
     document.querySelector('#st-version')!.addEventListener('click', () => {
       clearTimeout(tapTimer);
       tapTimer = window.setTimeout(() => { taps = 0; }, 1500);
       if (++taps < 7) return;
       taps = 0;
-      const f = save.data.flags;
-      f.debugPoliceFast = !f.debugPoliceFast;
-      save.save(false);
-      game.policeSpeedup = f.debugPoliceFast ? cfg.game.police.debugSpeedup : 1;
-      ui.toast(`🛠️ Debug: police timer x${game.policeSpeedup} ${f.debugPoliceFast ? 'ON' : 'OFF'}`);
+      openDebug();
     });
+    (window as unknown as { openDebug: () => void }).openDebug = openDebug;
     game.policeSpeedup = save.data.flags.debugPoliceFast ? cfg.game.police.debugSpeedup : 1;
   }
   const account = new AccountUI(ui, cloud, cloudCfg, audio, () => updUI.openSettings());

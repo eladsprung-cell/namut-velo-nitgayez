@@ -30,6 +30,10 @@ export interface SaveData {
   settings: { sfx: boolean; music: boolean; language: 'he' | 'en' | null; graphics?: QualityLevel | null; graphicsAuto?: boolean; graphicsChecks?: number };
   /** one-time flags, e.g. notifAsked */
   flags: Record<string, boolean>;
+  /** developer-only test options (hidden debug panel) */
+  debug?: { holiday?: string; time?: string; rain?: string };
+  /** holiday rewards already given ('chanukah-2026') */
+  holidayRewards?: string[];
   /** missions: index of the current set (= sets completed), cumulative baselines, done flags */
   missions: { set: number; base: number[]; done: boolean[] };
   /** daily / weekly missions (see Challenges.ts) */

@@ -1,0 +1,94 @@
+{
+  "_doc": "Jewish holidays (found automatically by the Hebrew calendar, Israel time). chanukah = sufganiyot instead of the currency + chanukiot beside the track; purim = costume accessories on everyone + confetti + flags and balloons; lagbaomer = bonfires beside the track + small bonfires on the track to jump over; pesach = matza instead of the currency + chametz on the track (touching = a stumble). Each holiday: name, emoji, banner (the menu text) and reward (given once, after the first run during the holiday). decorEveryMeters = decorations beside the track, bonfireOddsPerRow / chametzOddsPerRow = chance after each row, confettiPerSecond = Purim confetti. Testing: Settings → tap the version 7 times → Debug → Holiday.",
+  "enabled": true,
+  "decorEveryMeters": 45,
+  "bonfireOddsPerRow": 0.7,
+  "chametzOddsPerRow": 0.8,
+  "confettiPerSecond": 3,
+  "holidays": {
+    "chanukah": {
+      "name": {
+        "he": "חנוכה",
+        "en": "Hanukkah"
+      },
+      "emoji": "🕎",
+      "banner": {
+        "he": "חנוכה שמח! במקום הגעת לתפילה יש סופגניות 🍩",
+        "en": "Happy Hanukkah! Sufganiyot instead of the currency 🍩"
+      },
+      "reward": [
+        {
+          "type": "currency",
+          "amount": 3000
+        },
+        {
+          "type": "box",
+          "amount": 1
+        }
+      ]
+    },
+    "purim": {
+      "name": {
+        "he": "פורים",
+        "en": "Purim"
+      },
+      "emoji": "🎭",
+      "banner": {
+        "he": "פורים שמח! כולם מחופשים 🎉",
+        "en": "Happy Purim! Everyone is in costume 🎉"
+      },
+      "reward": [
+        {
+          "type": "currency",
+          "amount": 2500
+        },
+        {
+          "type": "superBox",
+          "amount": 1
+        }
+      ]
+    },
+    "lagbaomer": {
+      "name": {
+        "he": "ל\"ג בעומר",
+        "en": "Lag BaOmer"
+      },
+      "emoji": "🔥",
+      "banner": {
+        "he": "ל\"ג בעומר שמח! תקפוץ מעל המדורות 🔥",
+        "en": "Happy Lag BaOmer! Jump over the bonfires 🔥"
+      },
+      "reward": [
+        {
+          "type": "keys",
+          "amount": 5
+        },
+        {
+          "type": "skateboards",
+          "amount": 3
+        }
+      ]
+    },
+    "pesach": {
+      "name": {
+        "he": "פסח",
+        "en": "Passover"
+      },
+      "emoji": "🫓",
+      "banner": {
+        "he": "חג פסח כשר ושמח! אסוף מצות ותתרחק מהחמץ 🫓",
+        "en": "Happy Passover! Collect matza and avoid the chametz 🫓"
+      },
+      "reward": [
+        {
+          "type": "currency",
+          "amount": 3000
+        },
+        {
+          "type": "keys",
+          "amount": 4
+        }
+      ]
+    }
+  }
+}

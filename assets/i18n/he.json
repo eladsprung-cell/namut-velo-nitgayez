@@ -468,5 +468,7 @@
   "seasonExclusive": "בלעדי לעונה",
   "seasonNone": "אין עונה פעילה כרגע",
   "seasonTierUp": "עלית לשלב {n} בעונה!",
-  "seasonUnlocked": "פתחת פריט בלעדי!"
+  "seasonUnlocked": "פתחת פריט בלעדי!",
+  "holidayReward": "שחק ריצה בחג וקבל: {r}",
+  "holidayClaimed": "קיבלת כבר את פרס החג. חג שמח!"
 }

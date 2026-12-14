@@ -533,3 +533,12 @@ h1, h2, .bo-amount, .score { font-weight: 800; letter-spacing: .2px; }
 .se-tx small { display: block; color: var(--gold); font-weight: 700; }
 .se-st small { opacity: 0.8; }
 #m-ghost[hidden] { display: none; }
+
+.holiday-pill { margin-top: 8px; border: none; color: #fff; font-family: var(--font); cursor: pointer; pointer-events: auto; font-size: 15px; max-width: 80vw; background: linear-gradient(90deg, #ff9f1c, #e85d75); box-shadow: 0 0 14px rgba(255, 159, 28, .55); animation: holGlow 2s ease-in-out infinite; }
+.holiday-pill.claimed { animation: none; box-shadow: none; opacity: .85; }
+@keyframes holGlow { 50% { box-shadow: 0 0 24px rgba(255, 200, 80, .9); } }
+#debug-panel { position: fixed; inset: 0; z-index: 9999; background: rgba(0,0,0,.6); display: flex; align-items: center; justify-content: center; }
+#debug-panel .dbg-box { background: #1d2333; color: #fff; border-radius: 14px; padding: 16px; display: flex; flex-direction: column; gap: 10px; min-width: 260px; font-family: var(--font); direction: rtl; }
+#debug-panel h3 { margin: 0; }
+#debug-panel label { display: flex; justify-content: space-between; gap: 12px; align-items: center; }
+#debug-panel select { font-size: 15px; padding: 4px; }

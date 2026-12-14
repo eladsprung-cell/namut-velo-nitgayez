@@ -315,6 +315,7 @@ export interface AllConfigs {
   events: EventsConfig;
   leaderboard: LeaderboardConfig;
   season: import('./Season').SeasonConfig;
+  holidays: import('./Holidays').HolidaysConfig;
   strings: Record<string, string>;
   stringsByLang: Record<Lang, Record<string, string>>;
 }
@@ -374,12 +375,15 @@ export async function loadConfigs(): Promise<AllConfigs> {
     fetchJson<LeaderboardConfig>('config/leaderboard.json'),
     fetchJson<ChallengesConfig>('config/challenges.json'),
   ]);
-  const season = await fetchJson<import('./Season').SeasonConfig>('config/season.json');
+  const [season, holidays] = await Promise.all([
+    fetchJson<import('./Season').SeasonConfig>('config/season.json'),
+    fetchJson<import('./Holidays').HolidaysConfig>('config/holidays.json'),
+  ]);
   words.lists = await loadWords(words.file || 'data/words.txt');
   applyPriceMultiplier(economy, boards, characters);
   CFG = {
     game, characters, maps: maps.maps, audio, strings: he, stringsByLang: { he, en }, economy, boards,
-    missions, challenges, awards: awards.awards, words, events, leaderboard, season,
+    missions, challenges, awards: awards.awards, words, events, leaderboard, season, holidays,
   };
   return CFG;
 }
