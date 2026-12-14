@@ -470,5 +470,9 @@
   "seasonTierUp": "Season tier {n}!",
   "seasonUnlocked": "Exclusive item unlocked!",
   "holidayReward": "Play a run during the holiday and get: {r}",
-  "holidayClaimed": "You already got the holiday reward. Happy holiday!"
+  "holidayClaimed": "You already got the holiday reward. Happy holiday!",
+  "dayNight": "Day/night",
+  "dn_auto": "Auto",
+  "dn_day": "Day",
+  "dn_night": "Night"
 }

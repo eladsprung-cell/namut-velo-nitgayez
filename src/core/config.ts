@@ -80,6 +80,7 @@ export interface GameConfig {
   /** daily / weekly word letters on the track */
   letters: { scale: number; dailyColor: string; weeklyColor: string; beamHeight: number };
   /** clouds high in the sky (seen when flying / on the pogo) */
+  dayNight: import('./DayTime').DayNightConfig;
   clouds: { enabled: boolean; count: number; spanMeters: number; height: [number, number]; sideMeters: [number, number]; size: [number, number]; color: string; opacity: number };
   tunnels: {
     enabled: boolean; firstAfterMeters: number; gapMeters: [number, number]; lengthSegments: [number, number];

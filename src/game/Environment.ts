@@ -58,6 +58,9 @@ export class Environment {
   readonly group = new THREE.Group();
   /** clouds high in the sky (seen when flying / on the pogo) */
   private clouds: { obj: THREE.Object3D; d: number }[] = [];
+  /** window panes / light beams that show the outside (day/night, Sky.ts), and the clouds' material */
+  readonly skyMats: THREE.Material[] = [];
+  cloudMat: THREE.SpriteMaterial | null = null;
   /** the yeshiva hall's ceiling height (0 = outdoors) */
   hallH = 0;
   private scrolls: Scroll[] = [];
@@ -353,7 +356,10 @@ export class Environment {
       const p = new Proto();
       const x = s * (wallX - 0.02);
       const ry = -s * Math.PI / 2;
-      const pane = glow('#fff3d6', 1.35);
+      // the panes and the light beams show the outside (day / sunset / night, see Sky.ts)
+      const pane = glow('#fff3d6', 1.35).clone();
+      pane.name = 'skyWindow';
+      this.skyMats.push(pane);
       p.plane(1.9, 2.8, pane, x, 3.6, 0, 0, ry);
       p.add(new THREE.CircleGeometry(0.95, 16, 0, Math.PI), pane, x, 5.0, 0, 0, ry);
       const frame = woodDark;
@@ -364,9 +370,12 @@ export class Environment {
       for (const y of [3.0, 4.0, 5.0]) p.box(0.06, 0.06, 1.9, frame, x - s * 0.04, y, 0);
       if (Q.detail >= 1) {
         // light beam from the window down to the floor, and a bright patch on the floor
-        const beam = p.plane(2.0, 7.5, additive('#fff0c8', beamTex(), 0.11), x - s * 3.2, 2.6, 0, 0, ry, s * 0.62);
+        const bm = additive('#fff0c8', beamTex(), 0.11).clone(); bm.name = 'skyBeam';
+        const pm = additive('#fff0c8', radialTex(), 0.22).clone(); pm.name = 'skyBeam';
+        this.skyMats.push(bm, pm);
+        const beam = p.plane(2.0, 7.5, bm, x - s * 3.2, 2.6, 0, 0, ry, s * 0.62);
         beam.renderOrder = 2;
-        p.plane(2.6, 3.4, additive('#fff0c8', radialTex(), 0.22), x - s * 5.2, 0.03, 0, -Math.PI / 2);
+        p.plane(2.6, 3.4, pm, x - s * 5.2, 0.03, 0, -Math.PI / 2);
       }
       this.protos['window' + s] = p.bake();
     }
@@ -2187,6 +2196,7 @@ export class Environment {
     // at night (the boarding school) the clouds are dim and bluish
     const night = this.map.style === 'dorm';
     const m = new THREE.SpriteMaterial({ map: tex, color: night ? '#3a4466' : c.color, transparent: true, depthWrite: false, fog: false, opacity: night ? c.opacity * 0.6 : c.opacity });
+    this.cloudMat = m;
     const rnd = (a: number, b: number) => a + Math.random() * (b - a);
     for (let i = 0; i < c.count; i++) {
       const cloud = new THREE.Group();

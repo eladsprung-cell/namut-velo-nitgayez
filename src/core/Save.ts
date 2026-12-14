@@ -27,7 +27,7 @@ export interface SaveData {
    * graphics: chosen quality (null = not decided yet); graphicsAuto = picked automatically (may still be
    * lowered by the FPS check); graphicsChecks = how many automatic FPS checks were done on this device
    */
-  settings: { sfx: boolean; music: boolean; language: 'he' | 'en' | null; graphics?: QualityLevel | null; graphicsAuto?: boolean; graphicsChecks?: number };
+  settings: { sfx: boolean; music: boolean; language: 'he' | 'en' | null; graphics?: QualityLevel | null; graphicsAuto?: boolean; graphicsChecks?: number; dayNight?: 'auto' | 'day' | 'night' };
   /** one-time flags, e.g. notifAsked */
   flags: Record<string, boolean>;
   /** developer-only test options (hidden debug panel) */

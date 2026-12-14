@@ -470,5 +470,9 @@
   "seasonTierUp": "עלית לשלב {n} בעונה!",
   "seasonUnlocked": "פתחת פריט בלעדי!",
   "holidayReward": "שחק ריצה בחג וקבל: {r}",
-  "holidayClaimed": "קיבלת כבר את פרס החג. חג שמח!"
+  "holidayClaimed": "קיבלת כבר את פרס החג. חג שמח!",
+  "dayNight": "יום/לילה",
+  "dn_auto": "אוטומטי",
+  "dn_day": "יום",
+  "dn_night": "לילה"
 }

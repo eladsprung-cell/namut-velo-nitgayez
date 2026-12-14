@@ -458,16 +458,131 @@
     "warnSeconds": 2.5,
     "durationSeconds": 9,
     "aheadMeters": 20,
-    "laneChangeSeconds": [0.9, 1.6],
-    "throwEverySeconds": [1.0, 1.5],
+    "laneChangeSeconds": [
+      0.9,
+      1.6
+    ],
+    "throwEverySeconds": [
+      1.0,
+      1.5
+    ],
     "throwSpeed": 2,
     "highShare": 0.45,
     "shake": 0.25,
     "rewards": [
-      { "reward": { "type": "currency", "amount": 2500 }, "weight": 45 },
-      { "reward": { "type": "keys", "amount": 3 }, "weight": 30 },
-      { "reward": { "type": "box", "amount": 1 }, "weight": 20 },
-      { "reward": { "type": "superBox", "amount": 1 }, "weight": 5 }
+      {
+        "reward": {
+          "type": "currency",
+          "amount": 2500
+        },
+        "weight": 45
+      },
+      {
+        "reward": {
+          "type": "keys",
+          "amount": 3
+        },
+        "weight": 30
+      },
+      {
+        "reward": {
+          "type": "box",
+          "amount": 1
+        },
+        "weight": 20
+      },
+      {
+        "reward": {
+          "type": "superBox",
+          "amount": 1
+        },
+        "weight": 5
+      }
     ]
+  },
+  "dayNight": {
+    "_doc": "Day/night by the real time in Israel (sunrise/sunset of Jerusalem) + winter rain. morning/sunset/night/rain are looks mixed over the map's own (afternoon) light: sun = sun color, sunMul = sun brightness (x), hemi + hemiMix = sky light tint, hemiMul = sky light brightness (x), envMul / exposureMul = reflections / overall brightness (x), sky + skyMix = the sky color, fog + fogMix = the fog color, glowBoost = lamps, lit windows and headlights stronger (0 = as usual), stars = stars and moon (0..1). Indoor maps change only through the windows; the boarding school stays at night. blendSeconds = how smoothly the light changes. rainCfg: months = rain months (12, 1, 2), chance = chance of rain in each 3-hour block, drops = drops by graphics level, wetRoughness = how shiny the wet floor is (lower = shinier; not on Low), thunderEvery = seconds between thunders [min, max], flash = lightning brightness, fogFar = the fog comes closer in the rain (x). Settings → Day/night: Automatic / Day / Night. Testing: Settings → tap the version 7 times → Debug → time of day / rain.",
+    "enabled": true,
+    "blendSeconds": 3,
+    "morning": {
+      "sun": "#ffd9b0",
+      "sunMul": 0.85,
+      "hemi": "#ffe6c8",
+      "hemiMix": 0.3,
+      "hemiMul": 0.95,
+      "envMul": 0.95,
+      "exposureMul": 1.0,
+      "sky": "#c4e2f7",
+      "skyMix": 0.45,
+      "fog": "#e6eef2",
+      "fogMix": 0.4,
+      "glowBoost": 0,
+      "stars": 0
+    },
+    "sunset": {
+      "sun": "#ff9348",
+      "sunMul": 0.75,
+      "hemi": "#ffb07a",
+      "hemiMix": 0.5,
+      "hemiMul": 0.75,
+      "envMul": 0.8,
+      "exposureMul": 0.95,
+      "sky": "#f39a64",
+      "skyMix": 0.8,
+      "fog": "#e9a47e",
+      "fogMix": 0.7,
+      "glowBoost": 0.6,
+      "stars": 0
+    },
+    "night": {
+      "sun": "#8ea6ff",
+      "sunMul": 0.16,
+      "hemi": "#3a4f8c",
+      "hemiMix": 0.75,
+      "hemiMul": 0.38,
+      "envMul": 0.35,
+      "exposureMul": 0.88,
+      "sky": "#0b1430",
+      "skyMix": 1,
+      "fog": "#121c38",
+      "fogMix": 0.95,
+      "glowBoost": 2.2,
+      "stars": 1
+    },
+    "rain": {
+      "sun": "#c8d2dc",
+      "sunMul": 0.45,
+      "hemi": "#9aa7b4",
+      "hemiMix": 0.5,
+      "hemiMul": 0.8,
+      "envMul": 0.8,
+      "exposureMul": 0.92,
+      "sky": "#7d8894",
+      "skyMix": 0.7,
+      "fog": "#8a939c",
+      "fogMix": 0.75,
+      "glowBoost": 0.3,
+      "stars": 0
+    },
+    "rainCfg": {
+      "months": [
+        12,
+        1,
+        2
+      ],
+      "chance": 0.3,
+      "drops": {
+        "low": 250,
+        "medium": 700,
+        "high": 1400
+      },
+      "wetRoughness": 0.22,
+      "thunderEvery": [
+        14,
+        40
+      ],
+      "flash": 1.8,
+      "fogFar": 0.7
+    }
   }
 }

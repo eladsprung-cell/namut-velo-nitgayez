@@ -54,6 +54,9 @@ export function glow(color: THREE.ColorRepresentation, intensity = 1, map: THREE
   return m;
 }
 
+/** every glow / additive material made so far (the night makes them stronger) */
+export function allGlowMaterials() { return [...glowCache.values()]; }
+
 /** Additive see-through glow (light beams, light pools on the floor, headlight cones). */
 export function additive(color: THREE.ColorRepresentation, map: THREE.Texture, opacity = 1) {
   const key = `a${new THREE.Color(color).getHexString()}|${map.uuid}|${opacity}`;

@@ -177,6 +177,8 @@ export class UpdatesUI {
           <div class="toggle-row"><span>${t('music')}</span><button class="btn small" id="st-music"></button></div>
           <div class="toggle-row"><span>${t('graphics')}</span><span class="lang-pick" id="st-gfx">${QUALITY_LEVELS.map((q) =>
             `<button class="btn small${q === this.save.data.settings.graphics ? '' : ' gray'}" data-gfx="${q}">${t('gfx_' + q)}</button>`).join('')}</span></div>
+          <div class="toggle-row"><span>${t('dayNight')}</span><span class="lang-pick" id="st-dn">${(['auto', 'day', 'night'] as const).map((v) =>
+            `<button class="btn small${v === (this.save.data.settings.dayNight ?? 'auto') ? '' : ' gray'}" data-dn="${v}">${t('dn_' + v)}</button>`).join('')}</span></div>
           <div class="toggle-row"><span>${t('notifications')}</span><button class="btn small" id="st-notif"></button></div>
           <button class="btn" id="st-updates" style="position:relative">${t('updates')}<span class="badge" id="st-badge" hidden>!</span></button>
           <div class="st-about"><b>${APP_NAME_HTML}</b><div class="muted" id="st-version"></div></div>
@@ -216,6 +218,12 @@ export class UpdatesUI {
       st.graphicsAuto = false; // the player chose: no more automatic changes
       this.save.save(false);
       location.reload(); // materials are built for the chosen level
+    }));
+    s.querySelectorAll<HTMLButtonElement>('[data-dn]').forEach((b) => b.addEventListener('click', () => {
+      this.save.data.settings.dayNight = b.dataset.dn as 'auto' | 'day' | 'night';
+      this.save.save(false);
+      s.querySelectorAll<HTMLButtonElement>('[data-dn]').forEach((x) => x.classList.toggle('gray', x !== b));
+      window.dispatchEvent(new Event('daynight'));
     }));
     s.querySelector('#st-updates')!.addEventListener('click', () => this.open('settings'));
     s.querySelector('#st-back')!.addEventListener('click', () => this.ui.show('menu'));

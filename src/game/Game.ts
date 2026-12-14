@@ -20,6 +20,8 @@ import { Tutorial, TutorialView } from './Tutorial';
 import { F_BOARD, F_FLY, F_JUMP, F_ROLL, RunRecorder } from './Recorder';
 import { GhostRunner, GhostSetup } from './Ghost';
 import { mulberry32 } from '../core/rng';
+import { SkyFx } from './Sky';
+import { SkyState } from '../core/DayTime';
 import { HolidayFx } from './HolidayFx';
 import type { HolidayId, HolidaysConfig } from '../core/Holidays';
 import { Boss } from './Boss';
@@ -451,6 +453,9 @@ export class Game {
     this.baseLight = { hemi: this.hemi.intensity, sun: l.sunIntensity, env: l.envIntensity, exposure: l.exposure, fog: new THREE.Color(map.fogColor) };
     this.tunnelLight?.color.set(this.env.tunnel.lamp);
     this.tunnelF = -1;
+    if (!this.sky) this.sky = new SkyFx(this.cfg.dayNight, this.scene, () => this.audio.play('thunder'));
+    this.sky.setMap(map, this.env, this.sun, this.hemi, this.baseLight, this.cfg.render.viewDistance);
+    this.applySky(true);
     this.dustColor = map.style === 'yeshiva' ? '#d9ccb0' : map.style === 'dungeon' ? '#6b6258' : map.ground ?? '#b8a88a';
     if (goToMenu) this.toMenu();
   }
@@ -1030,7 +1035,13 @@ export class Game {
       this.env.animate(dt);
     }
     this.placeActors(dt);
+    if (this.sky) {
+      this.skyPoll -= raw;
+      if (this.skyPoll <= 0) { this.skyPoll = 20; this.applySky(); }
+      if (this.sky.update(Math.min(raw, 0.1), this.camera, this.sun, this.hemi, this.baseLight, this.state === 'running' ? this.speed : 0, this.env.tunnelFactor(this.playerD), this.cfg.dayNight.blendSeconds)) this.tunnelF = -1;
+    }
     this.applyTunnelLight();
+    if (this.sky?.flash) this.hemi.intensity = this.baseLight.hemi * (1 + this.sky.flash * this.cfg.dayNight.rainCfg.flash * (1 - Math.max(0, this.tunnelF)));
     if (this.composer) this.composer.render(); else this.renderer.render(this.scene, this.camera);
     // automatic quality check: average FPS over a few seconds of running
     if (this.fps.active && this.state === 'running' && raw < 1) {
@@ -1434,8 +1445,12 @@ export class Game {
   get holiday() { return this.holFx?.holiday ?? null; }
 
   /** Turn a holiday's look on (null = off): currency style, decorations, Purim costumes. */
-  /** Day/night + weather: re-read the time of day (feature 9). */
-  applySky() {}
+  /** Day/night + weather: the clock (main.ts) gives the time-of-day state; re-read every 20 s. */
+  dayClock: (() => SkyState) | null = null;
+  private sky!: SkyFx;
+  private skyPoll = 0;
+  applySky(instant = false) { if (this.dayClock && this.sky) this.sky.setTarget(this.dayClock(), instant); }
+  get raining() { return this.sky?.raining ?? false; }
 
   setHoliday(id: HolidayId | null, cfg: HolidaysConfig) {
     if (!this.holFx) { this.holFx = new HolidayFx(cfg, this.meshes, this.cfg.lanes.width); this.scene.add(this.holFx.group); }

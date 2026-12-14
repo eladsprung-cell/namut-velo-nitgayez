@@ -4,6 +4,7 @@ import { Duels, type Duel } from './core/Duels';
 import { DuelsUI } from './ui/DuelsUI';
 import { Season } from './core/Season';
 import { Holidays, HOLIDAY_IDS } from './core/Holidays';
+import { DayTime } from './core/DayTime';
 import { SeasonUI } from './ui/SeasonUI';
 import { hashString } from './core/rng';
 import { Wheel } from './core/Wheel';
@@ -71,6 +72,7 @@ async function boot() {
   const progress = new Progress(cfg, save, eco, cal, t);
   const season = new Season(cfg.season, save, cal);
   const holidays = new Holidays(cfg.holidays, cal, save);
+  const dayTime = new DayTime(cfg.game.dayNight, cal, save);
 
   // word letter colors for the screens (same as on the track)
   document.documentElement.style.setProperty('--daily', cfg.game.letters.dailyColor);
@@ -115,6 +117,10 @@ async function boot() {
       if (!skipped) audio.play('powerup');
     },
   });
+  // day/night by the real time in Israel + winter rain
+  game.dayClock = () => dayTime.state();
+  game.applySky(true);
+  window.addEventListener('daynight', () => game.applySky());
   progress.onToast = (text) => ui.toast(text);
   // automatic quality: if the first runs are slow, drop one level (right away for shadows/glow/resolution)
   game.onSlow = (fps) => {

@@ -42,6 +42,11 @@ const VOICES: Record<string, Voice> = {
   // two bright blips, like picking up a coin
   coin: (c, o, t) => { tone(c, o, t, 'square', 988, 988, 0.06, 0.12); tone(c, o, t + 0.055, 'square', 1319, 1319, 0.12, 0.12); },
   jump: (c, o, t) => tone(c, o, t, 'square', 260, 720, 0.16, 0.12),
+  thunder: (c, o, t) => {
+    // a crack, then a long rolling rumble (overlapping low noise bursts)
+    noise(c, o, t, 0.35, 0.55, 'lowpass', 2400, 300);
+    for (let i = 0; i < 7; i++) noise(c, o, t + 0.15 + i * 0.32 + Math.random() * 0.1, 0.9, 0.42 - i * 0.05, 'lowpass', 260, 50);
+  },
   roll: (c, o, t) => noise(c, o, t, 0.28, 0.35, 'lowpass', 1800, 250),
   lane: (c, o, t) => noise(c, o, t, 0.12, 0.25, 'bandpass', 900, 2600),
   stumble: (c, o, t) => { tone(c, o, t, 'sine', 160, 70, 0.22, 0.5); noise(c, o, t, 0.15, 0.25, 'lowpass', 900, 200); },
