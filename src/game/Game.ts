@@ -5,7 +5,7 @@ import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
-import { AllConfigs, BoardAbility, BoardDef, CharacterDef, GameConfig, MapDef, t } from '../core/config';
+import { AllConfigs, BoardAbility, BoardDef, CharacterDef, GameConfig, MapDef, L, t } from '../core/config';
 import { InputAction } from '../core/Input';
 import { AudioManager } from '../core/Audio';
 import { SaveManager } from '../core/Save';
@@ -19,6 +19,8 @@ import { Q } from './Quality';
 import { Tutorial, TutorialView } from './Tutorial';
 import { F_BOARD, F_FLY, F_JUMP, F_ROLL, RunRecorder } from './Recorder';
 import { GhostRunner, GhostSetup } from './Ghost';
+import { Boss } from './Boss';
+import type { Reward } from '../core/config';
 
 const POWER_COLORS: Record<string, string> = { shakshuka: '#ff6a2a', milner: '#9fd3ff', protekzia: '#ffb703', emun: '#ffd84a', avera: '#ff4d4d', chezi: '#5cff8a', box: '#c77dff', superBox: '#ffd166' };
 
@@ -27,6 +29,8 @@ export type GameState = 'menu' | 'running' | 'paused' | 'caught' | 'over';
 /** Per-run counters (used by missions and awards). */
 export interface RunStats {
   policeGrabs?: number;
+  /** boss segments survived */
+  bosses?: number;
   jumps: number; rolls: number; laneChanges: number; stumbles: number;
   powerups: number; boardsUsed: number; coins: number; busRoofMeters: number;
   boxes: number; letters: number;
@@ -63,6 +67,8 @@ export interface GameEvents {
   onTutorial?(v: TutorialView | null): void;
   /** tutorial finished (or skipped) */
   onTutorialDone?(skipped: boolean): void;
+  /** the boss (בן שושן): warn = alert, fight, won = survived (reward), end = gone */
+  onBoss?(e: 'warn' | 'fight' | 'won' | 'end', reward?: Reward): void;
 }
 
 const newStats = (): RunStats => ({ jumps: 0, rolls: 0, laneChanges: 0, stumbles: 0, powerups: 0, boardsUsed: 0, coins: 0, busRoofMeters: 0, boxes: 0, letters: 0, busesOver: 0, roofCoins: 0, tunnels: 0 });
@@ -211,6 +217,35 @@ export class Game {
       this.audio.play('powerup');
       this.particles.burst(this.x, this.y + 1.2, this.playerD, '#9fe7ff', 40, this.speed);
     };
+
+    // the boss (בן שושן)
+    if (this.cfg.boss && this.all.characters.boss) {
+      this.boss = new Boss(this.cfg.boss, this.all.characters.boss, {
+        playerD: () => this.playerD,
+        speed: () => this.speed,
+        laneX: (l) => this.track.laneX(l),
+        runnerBox: () => ({ x: this.x, y: this.y, h: this.rolling ? this.cfg.physics.rollHeight : this.cfg.physics.standHeight }),
+        safe: () => this.invuln > 0 || this.flight !== 'none' || this.pogo || this.state !== 'running',
+        hit: () => {
+          this.particles.debris(this.x, this.y + 1, this.playerD, '#8b5a2b');
+          this.shakeCam(0.35, 0.35);
+          if (this.timers.has('protekzia')) this.crash(null); else this.stumble();
+        },
+        clearAhead: (d0, d1) => { this.track.clearRange(d0, d1); this.track.holdUntil(d1); },
+        shake: (a, s) => this.shakeCam(a, s),
+        event: (e, reward) => {
+          if (e === 'won') {
+            this.stats.bosses = (this.stats.bosses ?? 0) + 1;
+            this.particles.burst(this.x, this.y + 1.5, this.playerD, '#ffd34d', 60, this.speed);
+            this.audio.play('jackpot');
+          }
+          if (e === 'warn') this.audio.play('bossAlarm');
+          this.audio.bossMusic(e === 'warn' || e === 'fight');
+          this.events.onBoss?.(e, reward);
+        },
+      }, L(this.all.characters.boss.name));
+      this.scene.add(this.boss.group);
+    }
 
     const shadowMat = new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.3, depthWrite: false });
     this.shadow = new THREE.Mesh(new THREE.CircleGeometry(0.45, 16), shadowMat);
@@ -522,6 +557,9 @@ export class Game {
     this.lastLane = 1;
     this.particles.clear();
     this.ghost?.clear();
+    this.boss?.reset(this.runSeed);
+    this.audio.bossMusic(false);
+    this.shake = { a: 0, t: 0, total: 1 };
     this.track.setSeed(this.runSeed);
     this.track.speedAt = (d) => this.plannedSpeed(d);
     this.track.reset();
@@ -592,6 +630,7 @@ export class Game {
   liveRun() { return { stats: this.stats, score: Math.floor(this.score), distance: Math.floor(this.playerD) }; }
 
   toMenu() {
+    this.boss?.stop();
     this.resetRun();
     this.state = 'menu';
     this.runner.play('idle');
@@ -1195,6 +1234,7 @@ export class Game {
     this.track.update(dt, this.playerD, this.speed, this.playerD);
     if (!this.tutorial) this.recorder.update(dt, this.playerD, this.x, this.y,
       (this.rolling ? F_ROLL : 0) | (this.flight !== 'none' ? F_FLY : 0) | (this.board.visible ? F_BOARD : 0) | (!this.grounded && this.flight === 'none' ? F_JUMP : 0));
+    this.boss?.update(dt, this.flight === 'none' && !this.pogo && !this.tutorial && this.headstartLeft <= 0);
     this.env.update(this.playerD);
     for (const z of this.env.tunnels) if (!z.counted && z.d1 < this.playerD) { z.counted = true; this.stats.tunnels++; }
     this.events.onHud(Math.floor(this.score), this.currency, this.multiplier);
@@ -1264,6 +1304,7 @@ export class Game {
       return;
     }
     this.audio.play('crash');
+    this.boss?.stop();
     this.state = 'caught';
     this.caughtTimer = 0;
     this.timers.clear();
@@ -1306,6 +1347,11 @@ export class Game {
       this.events.onCaught({ score: Math.floor(this.score), currency: this.currency, distance: Math.floor(this.playerD), stats: this.stats });
     }
   }
+
+  /** shake the camera (boss) */
+  private shake = { a: 0, t: 0, total: 1 };
+  private shakeCam(a: number, seconds: number) { this.shake = { a: Math.max(a, this.shake.a), t: seconds, total: seconds }; }
+  private boss: Boss | null = null;
 
   private placeActors(dt: number) {
     const cam = this.cfg.camera;
@@ -1408,6 +1454,13 @@ export class Game {
         px += (this.x * 0.6 - px) * w; py += (fy - py) * w; pz += (fc.behind - pz) * w;
         lx += (this.x * 0.6 - lx) * w; ly += (0 - ly) * w; lz += (-fc.lookAhead - lz) * w;
       }
+    }
+    if (this.shake.t > 0) {
+      this.shake.t -= dt;
+      const k = this.shake.a * Math.max(0, this.shake.t / this.shake.total);
+      px += (Math.random() * 2 - 1) * k; py += (Math.random() * 2 - 1) * k * 0.6;
+      lx += (Math.random() * 2 - 1) * k * 0.5;
+      if (this.shake.t <= 0) this.shake.a = 0;
     }
     this.camera.position.set(px, py, pz);
     this.camera.lookAt(lx, ly, lz);

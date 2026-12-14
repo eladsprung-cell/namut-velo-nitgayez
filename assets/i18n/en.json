@@ -448,5 +448,9 @@
   "du_empty": "No challenges yet. Finish a run and tap \"Challenge a friend\".",
   "du_waiting": "Waiting for a friend...",
   "du_sent": "Sent",
-  "du_got": "Received"
+  "du_got": "Received",
+  "bossComing": "Ben Shushan is coming!",
+  "bossFight": "Jump over the barrels, roll under the chairs!",
+  "bossWon": "You survived Ben Shushan!",
+  "bossName": "Ben Shushan"
 }

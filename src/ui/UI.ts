@@ -230,6 +230,16 @@ export class UI {
     this.countEl.hidden = true;
   }
 
+  /** A big dramatic banner over the run (the boss alert). */
+  banner(title: string, sub = '') {
+    this.root.querySelector('.big-banner')?.remove();
+    const b = this.el(`<div class="big-banner"><div class="bb-t"></div><div class="bb-s"></div></div>`);
+    b.querySelector('.bb-t')!.textContent = title;
+    b.querySelector('.bb-s')!.textContent = sub;
+    this.root.appendChild(b);
+    setTimeout(() => b.remove(), 2800);
+  }
+
   toast(text: string) {
     this.toastEl.textContent = text;
     this.toastEl.style.opacity = '1';

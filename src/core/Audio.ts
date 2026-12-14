@@ -59,7 +59,26 @@ export class AudioManager {
     a.play().catch(() => {});
   }
 
+  private bossTimer = 0;
+  /** The boss's music: a driving synth loop over the paused playlist (off = the normal music again). */
+  bossMusic(on: boolean) {
+    if (on === !!this.bossTimer) return;
+    if (on) {
+      if (!this.musicOn && !this.sfxOn) return;
+      this.currentMusic?.pause();
+      this.playlist?.pause();
+      const bar = () => this.synth.play('bossBar');
+      bar();
+      this.bossTimer = window.setInterval(bar, 1600);
+    } else {
+      clearInterval(this.bossTimer);
+      this.bossTimer = 0;
+      this.playMusic('run');
+    }
+  }
+
   stopMusic() {
+    if (this.bossTimer) { clearInterval(this.bossTimer); this.bossTimer = 0; }
     this.currentMusic?.pause();
     this.playlist?.pause();
   }

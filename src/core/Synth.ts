@@ -71,6 +71,14 @@ const VOICES: Record<string, Voice> = {
   womp: (c, o, t) => [392, 370, 349, 330].forEach((f, i) => tone(c, o, t + i * 0.32, 'sawtooth', f, i === 3 ? f * 0.82 : f * 0.97, i === 3 ? 0.9 : 0.28, 0.13)),
   // a police whistle trill (an officer is about to lunge)
   whistle: (c, o, t) => { for (let i = 0; i < 5; i++) tone(c, o, t + i * 0.06, 'sine', 2900, 3400, 0.05, 0.1); tone(c, o, t + 0.32, 'sine', 3300, 3000, 0.3, 0.12); },
+  // the boss: an alarm horn, then a driving minor loop (one bar = 1.6 s)
+  bossAlarm: (c, o, t) => { for (let i = 0; i < 3; i++) { tone(c, o, t + i * 0.4, 'sawtooth', 220, 330, 0.32, 0.22); tone(c, o, t + i * 0.4, 'square', 110, 165, 0.32, 0.12); } },
+  bossBar: (c, o, t) => {
+    const bass = [55, 55, 65.4, 55, 73.4, 55, 65.4, 49];
+    bass.forEach((f, i) => tone(c, o, t + i * 0.2, 'sawtooth', f, f, 0.18, 0.2));
+    for (let i = 0; i < 8; i++) noise(c, o, t + i * 0.2, i % 2 ? 0.05 : 0.12, i % 4 === 0 ? 0.5 : 0.18, i % 2 ? 'highpass' : 'lowpass', i % 2 ? 6000 : 400, i % 2 ? 9000 : 60);
+    [440, 523, 494, 392].forEach((f, i) => tone(c, o, t + i * 0.4, 'square', f, f, 0.12, 0.05));
+  },
   // short two-tone police siren
   police: (c, o, t) => [0, 1, 2, 3].forEach((i) => tone(c, o, t + i * 0.28, 'sine', i % 2 ? 960 : 720, i % 2 ? 720 : 960, 0.28, 0.16)),
 };

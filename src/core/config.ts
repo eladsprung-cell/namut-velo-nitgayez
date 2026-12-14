@@ -71,6 +71,7 @@ export interface GameConfig {
   /** the "summoned to the rabbi" flight pose */
   flightPose: { tiltDegrees: number; swingDegrees: number; swingSpeed: number; blendSeconds: number };
   /** the police dog that comes with the first officer */
+  boss?: import('../game/Boss').BossConfig;
   dog: { sideOffset: number; aheadOffset: number; hopEverySeconds: [number, number]; hopHeight: number };
   graphics: GraphicsConfig;
   /** tunnels on every map (looks per map: MapDef.tunnel) */
@@ -181,6 +182,8 @@ export interface CharactersConfig {
   police?: CharacterDef[];
   /** the police dog (one per run, with the first officer) */
   dog?: CharacterDef & { animationClips?: Record<string, string[]> };
+  /** the boss בן שושן (clips: run, block, throw, defeated) */
+  boss?: CharacterDef & { animationClips?: Record<string, string[]> };
 }
 
 export interface TunnelTheme {

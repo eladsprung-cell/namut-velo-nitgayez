@@ -442,5 +442,26 @@
     "exitFadeMeters": 45,
     "lightIntensity": 14,
     "lightDistance": 22
+  },
+  "boss": {
+    "_doc": "Boss moment 'בן שושן': he appears ahead, blocks the track, moves between lanes and throws things for durationSeconds. low throws (a rolling barrel) = jump over, high throws (a flying chair) = roll under. A hit = the normal rules (a skateboard breaks, otherwise a stumble). Surviving = a reward picked from 'rewards' by weight. firstMeters / everyMeters (± jitterMeters) = when he comes, warnSeconds = the alert before the fight, aheadMeters = how far ahead he stands, laneChangeSeconds / throwEverySeconds = [min, max], throwSpeed = m/s the throws fly toward the runner, highShare = share of high throws, shake = camera shake strength. The track is kept free of obstacles during the segment. He waits while the runner is flying / on the pogo.",
+    "enabled": true,
+    "firstMeters": 1400,
+    "everyMeters": 2600,
+    "jitterMeters": 250,
+    "warnSeconds": 2.5,
+    "durationSeconds": 9,
+    "aheadMeters": 20,
+    "laneChangeSeconds": [0.9, 1.6],
+    "throwEverySeconds": [1.0, 1.5],
+    "throwSpeed": 2,
+    "highShare": 0.45,
+    "shake": 0.25,
+    "rewards": [
+      { "reward": { "type": "currency", "amount": 2500 }, "weight": 45 },
+      { "reward": { "type": "keys", "amount": 3 }, "weight": 30 },
+      { "reward": { "type": "box", "amount": 1 }, "weight": 20 },
+      { "reward": { "type": "superBox", "amount": 1 }, "weight": 5 }
+    ]
   }
 }

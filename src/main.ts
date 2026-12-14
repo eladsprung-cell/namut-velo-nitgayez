@@ -91,6 +91,13 @@ async function boot() {
     onLetter: () => progress.collectLetter(),
     onWeekLetter: () => progress.collectWeekLetter(),
     onTutorial: (v) => ui.tutorial(v),
+    onBoss: (e, reward) => {
+      if (e === 'warn') ui.banner(`⚠️ ${t('bossComing')}`, t('bossFight'));
+      if (e === 'won') {
+        ui.toast(`🏆 ${t('bossWon')}`);
+        if (reward) progress.grant(reward, t('bossName'));
+      }
+    },
     onTutorialDone: (skipped) => {
       save.data.flags.tutorialDone = true;
       delete save.data.flags.tutorialReplay;
