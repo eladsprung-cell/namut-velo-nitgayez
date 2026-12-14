@@ -4,7 +4,7 @@
 //
 // Besides the basic actions (run/jump/roll/...), two "modes" change how the character looks:
 //  - riding:   on the skateboard (פרוטקציה): surf stance, knees bent, arms out. Clips: ride, rideJump, rideRoll.
-//  - summoned: the "60 seconds with Rabbi Milner" flight: dragged through the air by the collar. Clip: summoned.
+//  - summoned: the "60 seconds with Rabbi Milner" flight: flying like Superman (body forward, one fist ahead). Clip: summoned.
 // Modes blend in and out smoothly.
 import * as THREE from 'three';
 import { GLTFLoader, type GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js';
@@ -50,7 +50,6 @@ const POSE_KEYS = ['legLx', 'legRx', 'legLz', 'legRz', 'kneeL', 'kneeR', 'armLx'
 const zeroPose = (): Pose => ({ legLx: 0, legRx: 0, legLz: 0, legRz: 0, kneeL: 0, kneeR: 0, armLx: 0, armRx: 0, armLz: 0, armRz: 0, bodyY: 0, bodyRx: 0, bodyRy: 0 });
 
 const PIVOT_H = 0.85; // roll/stumble pivot height (center of the body)
-const NECK_H = 1.62; // the "summoned" pose hangs from here (the collar)
 const THIGH = 0.45, SHIN = 0.43;
 /** hip height when lying on the skateboard */
 const LIE_H = 0.22;
@@ -246,19 +245,17 @@ export class Character {
     }
   }
 
-  /** Rotate the body around the neck point (as if held by the collar). */
+  /**
+   * The flying pose (like Superman): the body lies forward, almost flat, head first; it floats up and down
+   * a little and banks gently from side to side.
+   */
   private hang(w: number) {
     const L = this.look;
     const t = this.time * L.swingSpeed;
-    const swing = THREE.MathUtils.degToRad(L.swingDegrees);
-    const th = (-THREE.MathUtils.degToRad(L.tiltDegrees) + Math.sin(t) * swing) * w;
-    const side = Math.sin(t * 0.7 + 1) * swing * 1.3 * w;
-    const off = PIVOT_H - NECK_H; // pivot center relative to the neck (negative)
-    this.pivot.rotation.x += th;
-    this.pivot.rotation.z += side;
-    this.pivot.position.y = NECK_H + off * Math.cos(th) * Math.cos(side);
-    this.pivot.position.z = off * Math.sin(th);
-    this.pivot.position.x = -off * Math.sin(side);
+    const sway = THREE.MathUtils.degToRad(L.swingDegrees);
+    this.pivot.rotation.x += -THREE.MathUtils.degToRad(L.tiltDegrees) * w + Math.sin(t) * sway * 0.25 * w;
+    this.pivot.rotation.z += Math.sin(t * 0.6 + 1) * sway * w;
+    this.pivot.position.y += Math.sin(t) * 0.08 * w;
   }
 
   // ------------------------------------------------------------------ placeholder person
@@ -322,13 +319,15 @@ export class Character {
         break;
       }
       case 'summoned': {
-        // limp: arms and legs hang loosely and dangle a little behind the body's swing
-        const s = Math.sin(T * this.look.swingSpeed - 0.8);
-        p.armLx = 0.15 + s * 0.25; p.armRx = 0.1 + s * 0.3;
-        p.armLz = -0.22; p.armRz = 0.22;
-        p.legLx = 0.25 + s * 0.3; p.legRx = 0.05 - s * 0.25;
-        p.kneeL = -0.45 - s * 0.15; p.kneeR = -0.3 + s * 0.15;
-        p.bodyRx = 0.12;
+        // Superman: the right fist stretched forward, the left arm along the body, legs straight together
+        // (one knee bent a little), a slow kick of the feet
+        const s = Math.sin(T * this.look.swingSpeed);
+        p.armRx = -3.0; p.armRz = 0.12;
+        p.armLx = 0.25; p.armLz = -0.12;
+        p.legLx = -0.05 + s * 0.06; p.legRx = 0.18 - s * 0.06;
+        p.legLz = -0.04; p.legRz = 0.04;
+        p.kneeL = -0.05; p.kneeR = -0.45;
+        p.bodyRx = -0.05;
         break;
       }
       default: // idle

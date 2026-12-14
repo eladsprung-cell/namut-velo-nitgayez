@@ -315,9 +315,9 @@
     "leanDegrees": 16
   },
   "flightPose": {
-    "_doc": "'Summoned to the rabbi' flight pose (60 seconds with Rabbi Milner): body tilt, dangling swing, and the blend time in/out of the pose.",
-    "tiltDegrees": 32,
-    "swingDegrees": 11,
+    "_doc": "Flight pose (60 seconds with Rabbi Milner) — like Superman: tiltDegrees = how far the body leans forward (90 = flat, head first); swingDegrees = how much it banks from side to side; swingSpeed = speed of the floating / banking; blendSeconds = time to go into / out of the pose.",
+    "tiltDegrees": 72,
+    "swingDegrees": 6,
     "swingSpeed": 2.4,
     "blendSeconds": 0.35
   },
