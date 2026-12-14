@@ -129,7 +129,10 @@ export class Economy {
       const ok = kind === 'super' ? this.spend('keys', e.superMysteryBox.priceKeys) : this.spend('currency', e.mysteryBox.price);
       if (!ok) return null;
     }
-    const prize = this.rollPrize(kind === 'super' ? e.superMysteryBox.prizes : e.mysteryBox.prizes);
+    const prize = { ...this.rollPrize(kind === 'super' ? e.superMysteryBox.prizes : e.mysteryBox.prizes) };
+    // the selected runner's perk: more currency from boxes
+    const perk = this.cfg.characters.runners.find((r) => r.id === this.save.data.selectedRunner)?.perk;
+    if (perk?.type === 'boxCurrency' && (prize.type === 'currency' || prize.type === 'jackpot')) prize.amount = Math.round(prize.amount * (1 + perk.value));
     this.grant(prize);
     return prize;
   }

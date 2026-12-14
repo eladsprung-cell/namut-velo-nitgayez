@@ -510,3 +510,4 @@ h1, h2, .bo-amount, .score { font-weight: 800; letter-spacing: .2px; }
 /* ---- 'פלאפון מוחרם': the HUD is taken away */
 #hud.no-phone .hud-top .pill, #hud.no-phone .timers { opacity: 0; transform: scale(0.6); transition: opacity 0.25s, transform 0.25s; }
 #hud .hud-top .pill, #hud .timers { transition: opacity 0.4s, transform 0.4s; }
+.sub.perk { color: var(--gold); font-weight: 600; }

@@ -5,7 +5,7 @@ import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
-import { AllConfigs, BoardAbility, BoardDef, CharacterDef, GameConfig, MapDef, L, t } from '../core/config';
+import { AllConfigs, BoardAbility, BoardDef, CharacterDef, GameConfig, MapDef, L, Perk, t } from '../core/config';
 import { InputAction } from '../core/Input';
 import { AudioManager } from '../core/Audio';
 import { SaveManager } from '../core/Save';
@@ -647,6 +647,7 @@ export class Game {
 
   /** Start a run. tutorial = the guided first run. */
   start(tutorial = false) {
+    this.perk = this.all.characters.runners.find((r) => r.id === this.save.data.selectedRunner)?.perk;
     this.resetRun();
     if (tutorial) this.startTutorial();
     this.state = 'running';
@@ -660,6 +661,10 @@ export class Game {
     this.events.onBoards(this.save.data.inventory.skateboards);
     if (this.mods.freeHeadstart && !this.tutorial) {
       this.headstartLeft = this.cfg.boosters.headstartDistance;
+      this.startFlight(this.headstartLeft + 20, 'headstart');
+    } else if (this.perkValue('freeHeadstart') > 0 && !this.tutorial) {
+      // the runner's perk: a short free headstart every run
+      this.headstartLeft = this.perkValue('freeHeadstart');
       this.startFlight(this.headstartLeft + 20, 'headstart');
     }
   }
@@ -745,8 +750,13 @@ export class Game {
   duration(type: PowerType) {
     const d = this.cfg.powerups.durations[type];
     const level = Math.max(1, Math.min(this.cfg.powerups.maxLevel, this.save.data.upgrades[type] ?? 1));
-    return d.base + (level - 1) * d.perLevel;
+    const perk = this.perkValue(type === 'protekzia' ? 'boardTime' : 'powerupTime');
+    return (d.base + (level - 1) * d.perLevel) * (1 + perk);
   }
+
+  /** the selected runner's perk (set at the start of each run) */
+  private perk: Perk | undefined;
+  private perkValue(type: Perk['type']) { return this.perk?.type === type ? this.perk.value : 0; }
 
   /** Dev/testing helper. */
   debugActivate(type: PowerType) { if (this.state === 'running') this.activate(type); }
@@ -939,6 +949,7 @@ export class Game {
           let mult = this.timers.has('shakshuka') ? Math.sqrt(this.cfg.powerups.superJumpHeightMultiplier) : 1;
           if (this.hasAbility('highJump')) mult *= Math.sqrt(this.all.boards.abilityValues.highJump);
           this.airJumps = 0;
+          mult *= Math.sqrt(1 + this.perkValue('jump'));
           this.vy = p.jumpVelocity * mult;
           this.grounded = false;
           this.rolling = false; // jumping cancels the roll (back to full height)
@@ -1168,7 +1179,7 @@ export class Game {
     // coins (+ magnet)
     const cc = c.coins;
     const magnet = this.timers.has('avera');
-    const reach = Math.max(magnet ? pu.magnetRange : cc.collectRadius, shakAir ? sm.aheadMeters : 0);
+    const reach = Math.max(magnet ? pu.magnetRange * (1 + this.perkValue('magnetRange')) : cc.collectRadius, shakAir ? sm.aheadMeters : 0);
     const value = cc.value * (this.timers.has('emun') ? pu.currencyMultiplier : 1) * this.mods.currencyMultiplier;
     for (const coin of this.track.coins) {
       if (coin.d > this.playerD + reach) break;

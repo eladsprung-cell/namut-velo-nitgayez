@@ -175,6 +175,22 @@ export interface CharacterDef {
   price: number;
   keyPrice?: number;
   placeholder: Record<string, string>;
+  /** a small passive bonus (runners only) */
+  perk?: Perk;
+  /** only from the season pass (not sold in the shop) */
+  exclusive?: boolean;
+}
+
+/** jump = jump height +value (0.06 = 6%), powerupTime = power-ups last +value, boardTime = skateboard lasts +value,
+ *  magnetRange = magnet reach +value, boxCurrency = currency from mystery boxes +value,
+ *  freeHeadstart = every run starts with a free headstart of `value` meters */
+export interface Perk { type: 'jump' | 'powerupTime' | 'boardTime' | 'magnetRange' | 'boxCurrency' | 'freeHeadstart'; value: number }
+
+/** The perk's text for the shop: "קופץ 6% גבוה יותר". */
+export function perkText(p: Perk | undefined): string {
+  if (!p) return '';
+  const v = p.type === 'freeHeadstart' ? Math.round(p.value) : Math.round(p.value * 100);
+  return t('perk_' + p.type).replace('{v}', String(v));
 }
 
 export interface CharactersConfig {

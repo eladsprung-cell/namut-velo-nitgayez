@@ -454,5 +454,11 @@
   "bossWon": "שרדת את בן שושן!",
   "bossName": "בן שושן",
   "phoneTaken": "הפלאפון הוחרם!",
-  "phoneBack": "הפלאפון הוחזר!"
+  "phoneBack": "הפלאפון הוחזר!",
+  "perk_jump": "קופץ {v}% גבוה יותר",
+  "perk_powerupTime": "כוחות נמשכים {v}% יותר",
+  "perk_boardTime": "הסקייטבורד נמשך {v}% יותר",
+  "perk_magnetRange": "מגנט רחוק {v}% יותר",
+  "perk_boxCurrency": "{v}% יותר הגעת לתפילה מקופסאות",
+  "perk_freeHeadstart": "מתחיל כל ריצה עם זינוק חינם ({v} מ')"
 }

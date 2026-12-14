@@ -1,6 +1,6 @@
 // Shop: characters, skateboards, power-up upgrades, boosters, mystery boxes.
 // The top part of the screen stays transparent so the 3D character/board preview is visible.
-import { AllConfigs, L, Prize, t } from '../core/config';
+import { AllConfigs, L, Prize, t, perkText } from '../core/config';
 import { Economy } from '../core/Economy';
 import { SaveManager } from '../core/Save';
 import { AudioManager } from '../core/Audio';
@@ -114,7 +114,7 @@ export class ShopUI {
             : owned ? `<button class="btn small" data-a="sel">${t('select')}</button>`
             : `<button class="btn small" data-a="buy">${t('buy')} ${this.price(p.c, p.amount)}</button>`;
           const el = this.card(`<div class="swatch" style="background:${c.placeholder.shirt}">👤</div>
-            <div class="info"><b>${L(c.name)}</b></div><div class="act">${action}</div>`,
+            <div class="info"><b>${L(c.name)}</b>${c.perk ? `<div class="sub perk">✨ ${perkText(c.perk)}</div>` : ''}</div><div class="act">${action}</div>`,
             () => { this.previewRunner = c.id; this.game.setRunner(c.id); this.render(); }, this.previewRunner === c.id);
           this.btn(el, '[data-a=buy]', () => {
             if (!this.eco.buyRunner(c.id)) return false;

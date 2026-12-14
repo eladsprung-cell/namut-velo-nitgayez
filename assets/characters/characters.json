@@ -1,5 +1,5 @@
 {
-  "_doc": "Put .glb files in runners/, chasers/, police/ and dog/. 'model' is relative to assets/characters/. If the file is missing, a placeholder is used. rotationY is in degrees (most .glb files face +Z; the game needs them facing away from the camera, so 180 is the usual value). See docs/CHARACTERS.md. price = cost in הגעת לתפילה; keyPrice (optional) = cost in keys instead. police: the skins of the officers who join the chase, bought in the shop's Police tab (price 0 = free and always owned). Each officer gets a random skin from the owned ones. dog: the police dog that runs with the first officer (clips: run, jump, caught; idle optional). animationClips: the clip names the game looks for. ride/rideJump/rideRoll = on the skateboard, summoned = the Milner flight; all optional (code-driven poses are used if missing).",
+  "_doc": "perk (runners) = one small passive bonus, shown in the shop under the name: jump (value 0.06 = jumps 6% higher), powerupTime (power-ups last +value), boardTime (skateboard lasts +value), magnetRange (magnet reaches +value), boxCurrency (+value currency from mystery boxes), freeHeadstart (every run starts with a free headstart of value meters). Keep them small (fair leaderboards); pricier characters a little better. Put .glb files in runners/, chasers/, police/ and dog/. 'model' is relative to assets/characters/. If the file is missing, a placeholder is used. rotationY is in degrees (most .glb files face +Z; the game needs them facing away from the camera, so 180 is the usual value). See docs/CHARACTERS.md. price = cost in הגעת לתפילה; keyPrice (optional) = cost in keys instead. police: the skins of the officers who join the chase, bought in the shop's Police tab (price 0 = free and always owned). Each officer gets a random skin from the owned ones. dog: the police dog that runs with the first officer (clips: run, jump, caught; idle optional). animationClips: the clip names the game looks for. ride/rideJump/rideRoll = on the skateboard, summoned = the Milner flight; all optional (code-driven poses are used if missing).",
   "animationClips": {
     "run": [
       "run",
@@ -81,6 +81,7 @@
       "scale": 1,
       "rotationY": 180,
       "price": 0,
+      "perk": { "type": "magnetRange", "value": 0.1 },
       "placeholder": {
         "shirt": "#f4f4f4",
         "pants": "#2b3a55",
@@ -98,6 +99,7 @@
       "scale": 1,
       "rotationY": 180,
       "price": 1500,
+      "perk": { "type": "jump", "value": 0.06 },
       "placeholder": {
         "shirt": "#7fb3e6",
         "pants": "#3a3a3a",
@@ -115,6 +117,7 @@
       "scale": 1,
       "rotationY": 180,
       "price": 4000,
+      "perk": { "type": "powerupTime", "value": 0.1 },
       "placeholder": {
         "shirt": "#e6c35c",
         "pants": "#4b3b2a",
@@ -133,6 +136,7 @@
       "rotationY": 180,
       "price": 0,
       "keyPrice": 10,
+      "perk": { "type": "freeHeadstart", "value": 150 },
       "placeholder": {
         "shirt": "#2b2b2b",
         "pants": "#111111",
