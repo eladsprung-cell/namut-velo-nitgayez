@@ -1,5 +1,7 @@
 import '@fontsource-variable/rubik';
 import { Ghosts } from './core/Ghosts';
+import { Duels, type Duel } from './core/Duels';
+import { DuelsUI } from './ui/DuelsUI';
 import { hashString } from './core/rng';
 import { Wheel } from './core/Wheel';
 import { WheelUI } from './ui/WheelUI';
@@ -108,8 +110,9 @@ async function boot() {
   };
 
   /** Day event + mission multiplier + today's word letter, applied before every run. */
-  const applyMods = () => {
-    const ev = cal.todayEvent()?.mods ?? {};
+  const applyMods = (neutral = false) => {
+    // a challenge run uses neutral odds (the same track as the challenger, whatever today's event is)
+    const ev = neutral ? {} : cal.todayEvent()?.mods ?? {};
     game.setMods({
       currencyMultiplier: ev.currencyMultiplier ?? 1,
       powerupOdds: ev.powerupOdds ?? 1,
@@ -134,6 +137,10 @@ async function boot() {
   };
 
   let pendingResult: RunResult | null = null;
+  /** the WhatsApp challenge being played now (set when it is accepted, cleared when the run ends) */
+  let activeDuel: Duel | null = null;
+  let duelRun: Duel | null = null;
+  let lastRun: { seed: number; map: string; score: number; dist: number; data: string; runner: string } | null = null;
   let reloadWhenIdle = false;
   const finishRun = () => {
     const r = pendingResult;
@@ -148,13 +155,23 @@ async function boot() {
       d.totalRuns++;
       save.save();
       lb.report(r.score).then(() => friends.publish()).catch(() => {});
-      ghosts.upload({ seed: game.runSeed, map: game.mapId, score: r.score, dist: r.distance, data: game.recorder.encode() }, d.selectedRunner).catch(() => {});
+      const data = game.recorder.encode();
+      const tut = game.inTutorial;
+      lastRun = tut ? null : { seed: game.runSeed, map: game.mapId, score: r.score, dist: r.distance, data, runner: d.selectedRunner };
+      // a challenge run is on someone else's track: not my ghost for today
+      if (!duelRun && !tut) ghosts.upload({ seed: game.runSeed, map: game.mapId, score: r.score, dist: r.distance, data }, d.selectedRunner).catch(() => {});
       ui.showGameOver(r, isNewHigh);
+      duelsUI.refreshOver();
       // rewards earned during the run (mission sets, daily word, boxes), then maybe the notification prompt
-      meta.showPending(() => {
+      const after = () => meta.showPending(() => {
         ui.show('over');
         if (!checkBlock()) updUI.maybeAskNotifications(appCfg.askNotificationsAfterRuns, 'over');
       });
+      const duel = duelRun;
+      duelRun = null;
+      if (duel) {
+        duels.submit(duel, r.score).then(({ won, reward }) => duelsUI.showResult(duel, r.score, won, reward, after)).catch(after);
+      } else after();
     }
   };
 
@@ -175,17 +192,27 @@ async function boot() {
       // a required update blocks playing
       if (updates.status.available && updates.status.latest?.required) { updUI.open('menu'); return; }
       if (checkBlock()) return;
-      applyMods();
+      const duel = activeDuel;
+      activeDuel = null;
+      duelRun = duel;
+      // a challenge: the challenger's map and seed; otherwise back to my own map
+      const myMap = cfg.maps.find((m) => m.id === save.data.selectedMap) ?? cfg.maps[0];
+      const wantMap = duel ? cfg.maps.find((m) => m.id === duel.map) ?? myMap : myMap;
+      if (game.mapId !== wantMap.id) game.setMap(wantMap);
+      applyMods(!!duel);
       if (gs.graphicsAuto && (gs.graphicsChecks ?? 0) < cfg.game.graphics.autoCheck.runs) {
         gs.graphicsChecks = (gs.graphicsChecks ?? 0) + 1; save.save(false); game.checkFps();
       }
       // the guided first run: a new player, or asked for again in Settings
       const fl = save.data.flags;
       // the daily shared track: everyone runs the same track on each map today (friend ghosts can match)
-      game.runSeed = hashString(`${cal.dateKey()}|${game.mapId}`);
-      game.start(!!fl.tutorialReplay || (!fl.tutorialDone && save.data.totalRuns === 0));
-      // a friend's ghost (arrives a moment after the start; the ghost's clock is the run's clock)
-      if (!game.inTutorial) {
+      game.runSeed = duel ? duel.seed : hashString(`${cal.dateKey()}|${game.mapId}`);
+      game.start(!duel && (!!fl.tutorialReplay || (!fl.tutorialDone && save.data.totalRuns === 0)));
+      if (duel) {
+        // the challenger's ghost runs next to me
+        game.setGhost({ name: duel.name, runner: cfg.characters.runners.find((r) => r.id === duel.runner) ?? cfg.characters.runners[0], data: duel.data, recordDist: duel.dist });
+      } else if (!game.inTutorial) {
+        // a friend's ghost (arrives a moment after the start; the ghost's clock is the run's clock)
         const runId = ++ghostRunId;
         ghosts.choose(game.runSeed, game.mapId).then((g) => {
           if (!g || runId !== ghostRunId || game.state !== 'running') return;
@@ -385,8 +412,24 @@ async function boot() {
     }
     runLink(f, g);
   }
-  /** set by later features (challenges) */
   const linkHandlers: { challenge?: (id: string) => void } = {};
+
+  // ---- WhatsApp challenges (game over → ⚔️ אתגר חבר, menu → ⚔️)
+  const duels = new Duels(cfg.leaderboard.duels, cloud, save, cal, lb);
+  const duelsUI = new DuelsUI(ui, cfg, duels, audio, {
+    canUse: () => friends.canUse(),
+    signIn: () => account.open('friends'),
+    play: (d) => { activeDuel = d; ui.actions.play(); },
+    reward: (rewards, title, done) => { for (const r of rewards) progress.grant(r, title); save.save(); meta.showPending(done); },
+    lastRun: () => lastRun,
+  });
+  linkHandlers.challenge = (id) => { if (duels.enabled) duelsUI.openCode(Duels.clean(id)); };
+  if (duels.enabled) {
+    const side = document.querySelector('#menu .menu-side')!;
+    const b = ui.el(`<button class="btn small gray side-btn" id="mx-duels">⚔️</button>`);
+    side.insertBefore(b, side.querySelector('#mx-login'));
+    b.addEventListener('click', () => { audio.play('button'); duelsUI.open(); });
+  }
 
   const rabbis = await loadNames(cfg.game.obstacles.shtenderNamesFile);
   game.setNames(new NamePicker(rabbis, cfg.game.obstacles.shtenderDefaultName));
@@ -442,6 +485,8 @@ async function boot() {
     else if (wheelUI?.back()) { /* handled */ }
     else if (meta.back()) { /* handled */ }
     else if (friendsUI.back()) { /* handled */ }
+    else if (duelsUI.back()) { /* handled */ }
+    else if (screen === 'duelResult') (document.querySelector('#dr-ok') as HTMLElement).click();
     else if (game.state === 'running' || ui.counting) pauseIfRunning();
     else if (game.state === 'paused') resumeWithCountdown();
     else if (screen === 'shop') { shop['close'](); }
@@ -455,7 +500,7 @@ async function boot() {
     else CapApp.exitApp();
   }).catch(() => {});
 
-  if (import.meta.env.DEV) Object.assign(window as any, { game, cloud, save, cal, progress, lb, meta, checkBlock, wheelUI, eco });
+  if (import.meta.env.DEV) Object.assign(window as any, { game, cloud, save, cal, progress, lb, meta, checkBlock, wheelUI, eco, duels, duelsUI });
   // missions are checked twice a second during a run (toast as soon as one is done)
   let missionTimer = 0;
   const loop = () => {

@@ -131,6 +131,7 @@ export interface MissionsConfig {
   setReward: { box: 'normal' | 'super' };
   sets: MissionDef[][];
 }
+export interface DuelsConfig { enabled: boolean; codeLength: number; link: string; winReward: Reward; maxRewardsPerDay: number; keep: number }
 export interface Reward { type: 'currency' | 'keys' | 'skateboards' | 'headstart' | 'scoreBooster' | 'box' | 'superBox'; amount: number }
 export interface AwardDef { id: string; icon: string; stat: string; tiers: number[]; rewards: Reward[] }
 export interface WordsConfig {
@@ -150,7 +151,7 @@ export interface EventsConfig {
   shabbat: { enabled: boolean; holidays?: boolean; lat: number; lon: number; candleLightingMinutes: number; havdalahMinutes: number; extraBlocked: { from: string; to: string }[] };
   days: DayEvent[];
 }
-export interface LeaderboardConfig { collection: string; topCount: number; cacheSeconds: number; maxPlausibleScore: number; nameMaxLength: number; friends: FriendsConfig }
+export interface LeaderboardConfig { collection: string; topCount: number; cacheSeconds: number; maxPlausibleScore: number; nameMaxLength: number; friends: FriendsConfig; duels: DuelsConfig }
 
 export interface FriendsConfig {
   enabled: boolean; requireAccount: boolean; codeLength: number; maxFriends: number; maxGroups: number;

@@ -24,5 +24,14 @@
       "he": "הצטרפו לקבוצה \"{name}\" ב'נמות ולא נתגייז'! 🏆\nקוד הקבוצה: {code}\nלחצו על הקישור כדי להצטרף:",
       "en": "Join the group \"{name}\" in 'Namut Velo Nitgayez'! 🏆\nGroup code: {code}\nTap the link to join:"
     }
+  },
+  "duels": {
+    "_doc": "WhatsApp challenges (game over -> 'אתגר חבר'). A friend who opens the link (or types the code) runs exactly the same track with the challenger's ghost. codeLength = letters in a challenge code, link = the web page that opens the game (?c=CODE), winReward = what the winner gets (currency / keys / skateboards / headstart / scoreBooster / box / superBox), maxRewardsPerDay = at most this many challenge rewards a day (against farming), keep = how many challenges are kept in the list.",
+    "enabled": true,
+    "codeLength": 6,
+    "link": "https://eladsprung-cell.github.io/namut-velo-nitgayez-releases/join/",
+    "winReward": { "type": "currency", "amount": 1500 },
+    "maxRewardsPerDay": 5,
+    "keep": 30
   }
 }
