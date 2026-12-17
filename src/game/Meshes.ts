@@ -910,6 +910,52 @@ export class MeshFactory {
         return g;
       }
       switch (type) {
+        case 'item_gemara': {
+          // story mode: a big brown gemara with gold letters, standing open a little
+          const cover = mat({ color: '#5a2d14', rough: 0.55, emissive: '#2a1004', emissiveIntensity: 0.4 });
+          const pages = mat({ color: '#f1e6c8', rough: 0.9 });
+          const book = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.74, 0.2), [pages, cover, pages, pages, cover, cover]);
+          item.add(book);
+          const title = canvasTexture(96, 128, (ctx) => {
+            ctx.fillStyle = '#5a2d14'; ctx.fillRect(0, 0, 96, 128);
+            ctx.strokeStyle = '#d9b44a'; ctx.lineWidth = 4; ctx.strokeRect(6, 6, 84, 116);
+            hebrewText(ctx, 'גמרא', 48, 64, 30, '#f3d36b');
+          });
+          for (const z of [0.101, -0.101]) {
+            const f = new THREE.Mesh(new THREE.PlaneGeometry(0.54, 0.72), mat({ map: title, rough: 0.6, emissive: '#ffffff', emissiveIntensity: 0.2 }));
+            f.position.z = z; if (z < 0) f.rotation.y = Math.PI;
+            item.add(f);
+          }
+          (ring.material as THREE.MeshBasicMaterial).color.set('#ffcf6a').multiplyScalar(1.6);
+          break;
+        }
+        case 'item_bag': {
+          // story mode: a shopping bag with a challah and a bottle peeking out
+          const bag = mat({ color: '#e9dcc0', rough: 0.85 });
+          const b = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.62, 0.3), bag);
+          item.add(b);
+          const label = canvasTexture(96, 96, (ctx) => {
+            ctx.fillStyle = '#e9dcc0'; ctx.fillRect(0, 0, 96, 96);
+            ctx.fillStyle = '#2e7d32'; ctx.beginPath(); ctx.arc(48, 48, 30, 0, Math.PI * 2); ctx.fill();
+            hebrewText(ctx, 'שבת', 48, 50, 24, '#ffffff');
+          });
+          for (const z of [0.151, -0.151]) {
+            const f = new THREE.Mesh(new THREE.PlaneGeometry(0.5, 0.5), mat({ map: label, rough: 0.8, emissive: '#ffffff', emissiveIntensity: 0.15 }));
+            f.position.z = z; if (z < 0) f.rotation.y = Math.PI;
+            item.add(f);
+          }
+          const handle = new THREE.Mesh(new THREE.TorusGeometry(0.16, 0.025, 6, 16, Math.PI), mat({ color: '#a08860', rough: 0.8 }));
+          handle.position.y = 0.31;
+          item.add(handle);
+          const challah = new THREE.Mesh(new THREE.CapsuleGeometry(0.08, 0.26, 4, 8), mat({ color: '#c88a3c', rough: 0.7 }));
+          challah.rotation.z = 0.4; challah.position.set(-0.1, 0.38, 0);
+          item.add(challah);
+          const bottle = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.06, 0.34, 10), mat({ color: '#6a1030', rough: 0.3 }));
+          bottle.position.set(0.14, 0.4, 0);
+          item.add(bottle);
+          (ring.material as THREE.MeshBasicMaterial).color.set('#7ee08a').multiplyScalar(1.6);
+          break;
+        }
         case 'box':
         case 'superBox': {
           // a wrapped gift box: rounded body, satin ribbon both ways, a bow and a glowing "?"

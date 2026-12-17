@@ -61,6 +61,8 @@ export interface SaveData {
   /** the season pass: which season, tokens collected, tiers reached (their rewards are given) */
   season?: { key: string; tokens: number; tier: number };
   duels?: { sent: string[]; played: { id: string; other: string; otherScore: number; score: number; at: number }[]; paid: string[]; rewardDay: string; rewardsToday: number };
+  /** story mode: best stars per level id, chapters whose completion reward was given */
+  story?: { stars: Record<string, number>; done: string[] };
   /** ms timestamp of the last change, used to decide whether local or cloud is newer */
   savedAt: number;
   /** Firebase uid this progress belongs to ('' = not synced yet) */

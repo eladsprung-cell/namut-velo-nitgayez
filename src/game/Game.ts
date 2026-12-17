@@ -57,6 +57,33 @@ export interface RunMods {
   freeHeadstart: boolean;
 }
 
+/** Story levels and time trials: a run with an end line (see StoryMode.ts / TimeTrials.ts). */
+export interface RunGoal {
+  mode: 'story' | 'trial';
+  /** meters to the end line */
+  length: number;
+  /** seconds; over it = fail (story) */
+  timeLimit?: number;
+  /** special pickups to collect along the track (all needed to finish) */
+  items?: { kind: string; count: number };
+  bossAtStart?: boolean;
+  policeAtStart?: boolean;
+  /** time trial: a crash adds these seconds instead of ending the run; no chasers, no boss */
+  crashPenalty?: number;
+}
+export interface GoalResult {
+  finished: boolean;
+  /** why it failed: caught / time ran out / items missing at the end line */
+  reason?: 'caught' | 'time' | 'items';
+  /** seconds (run time + penalties) */
+  time: number;
+  penalty: number;
+  crashes: number;
+  items: number;
+  result: RunResult;
+}
+export interface GoalHud { left: number; time: number; limit?: number; items?: [number, number]; itemKind?: string }
+
 export interface RunResult { score: number; currency: number; distance: number; stats: RunStats }
 
 export interface ActiveTimer { type: PowerType; left: number; total: number }
@@ -84,6 +111,10 @@ export interface GameEvents {
   onToken?(): void;
   /** 'פלאפון מוחרם': the HUD is taken away (true) / given back (false) */
   onPhone?(off: boolean): void;
+  /** story level / time trial: live numbers for the top bar (~10 times a second) */
+  onGoalHud?(v: GoalHud): void;
+  /** story level / time trial ended (finished or failed) */
+  onGoalEnd?(r: GoalResult): void;
 }
 
 const newStats = (): RunStats => ({ jumps: 0, rolls: 0, laneChanges: 0, stumbles: 0, powerups: 0, boardsUsed: 0, coins: 0, busRoofMeters: 0, boxes: 0, letters: 0, busesOver: 0, roofCoins: 0, tunnels: 0 });
@@ -589,7 +620,13 @@ export class Game {
     this.tokenRng = mulberry32((this.runSeed ^ 0x5ea50a) >>> 0);
     this.holRng = mulberry32((this.runSeed ^ 0x401da7) >>> 0);
     this.holFx?.reset();
-    this.track.extraRow = (start, len, gap, lanes) => { this.placeTokens(start, len, gap, lanes); this.placeHolidayItems(start, len, gap, lanes); };
+    this.goalItems = 0; this.penalty = 0; this.crashes = 0; this.slowT = 0; this.goalHudT = 0;
+    const gi = this.goal?.items;
+    // spread from 80 m to 60 m before the end line
+    this.goalItemAt = gi ? Array.from({ length: gi.count }, (_, i) => gi.count > 1 ? 80 + (this.goal!.length - 140) * i / (gi.count - 1) : this.goal!.length / 2) : [];
+    if (this.finishLine) this.finishLine.visible = false;
+    if (this.goal && !this.finishLine) this.finishLine = this.makeFinishLine();
+    this.track.extraRow = (start, len, gap, lanes) => { this.placeTokens(start, len, gap, lanes); this.placeHolidayItems(start, len, gap, lanes); this.placeGoalItems(start, len, gap, lanes); };
     this.track.speedAt = (d) => this.plannedSpeed(d);
     this.track.reset();
     this.env.reset(this.runSeed);
@@ -609,6 +646,100 @@ export class Game {
   mapId = '';
   /** this run's track seed (the same seed + map = the same track). Set before start(). */
   runSeed = 0;
+  /** story level / time trial for the next run (null = an endless run). Set before start(). */
+  goal: RunGoal | null = null;
+  private goalItems = 0;
+  private goalItemAt: number[] = [];
+  private penalty = 0;
+  private crashes = 0;
+  private goalHudT = 0;
+  private slowT = 0;
+  private finishLine: THREE.Object3D | null = null;
+  get inGoal() { return !!this.goal; }
+
+  /** the end line: two poles, a banner and a checkered strip on the floor */
+  private makeFinishLine() {
+    const g = new THREE.Group();
+    const w = this.cfg.lanes.width * 3 + 2;
+    const pole = new THREE.MeshStandardMaterial({ color: '#dddddd', roughness: 0.5, metalness: 0.3 });
+    for (const sx of [-1, 1]) {
+      const m = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.12, 4.6, 10), pole);
+      m.position.set(sx * w / 2, 2.3, 0);
+      g.add(m);
+    }
+    const cv = document.createElement('canvas'); cv.width = 512; cv.height = 96;
+    const ctx = cv.getContext('2d')!;
+    for (let i = 0; i < 32; i++) for (let j = 0; j < 6; j++) { ctx.fillStyle = (i + j) % 2 ? '#111' : '#fff'; ctx.fillRect(i * 16, j * 16, 16, 16); }
+    ctx.fillStyle = '#e8b400'; ctx.fillRect(96, 14, 320, 68);
+    ctx.font = 'bold 54px "Rubik Variable", Arial, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillStyle = '#1a1a1a'; ctx.direction = 'rtl'; ctx.fillText('🏁 סיום 🏁', 256, 50);
+    const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace;
+    const banner = new THREE.Mesh(new THREE.PlaneGeometry(w, w * 96 / 512), new THREE.MeshBasicMaterial({ map: tex, side: THREE.DoubleSide }));
+    banner.position.y = 4.2;
+    g.add(banner);
+    const ct = document.createElement('canvas'); ct.width = 128; ct.height = 16;
+    const c2 = ct.getContext('2d')!;
+    for (let i = 0; i < 16; i++) for (let j = 0; j < 2; j++) { c2.fillStyle = (i + j) % 2 ? '#111' : '#fff'; c2.fillRect(i * 8, j * 8, 8, 8); }
+    const t2 = new THREE.CanvasTexture(ct); t2.colorSpace = THREE.SRGBColorSpace; t2.magFilter = THREE.NearestFilter;
+    const strip = new THREE.Mesh(new THREE.PlaneGeometry(w, 1), new THREE.MeshBasicMaterial({ map: t2 }));
+    strip.rotation.x = -Math.PI / 2; strip.position.y = 0.03;
+    g.add(strip);
+    g.visible = false;
+    this.scene.add(g);
+    return g;
+  }
+
+  private goalTime() { return this.runTime + this.penalty; }
+
+  private goalDone(finished: boolean, reason?: GoalResult['reason']) {
+    const goal = this.goal;
+    if (!goal) return;
+    this.boss?.stop();
+    this.state = 'over';
+    this.timers.clear();
+    this.board.visible = false;
+    this.flight = 'none';
+    this.pogo = false;
+    this.events.onPowerups([]);
+    this.audio.stopMusic();
+    if (finished) { this.audio.play('powerup'); this.runner.play('idle'); this.particles.burst(this.x, 1.5, this.playerD + 2, '#ffd34d', 40, 0); }
+    else if (reason !== 'caught') this.runner.play('caught');
+    this.events.onGoalEnd?.({
+      finished, reason, time: this.goalTime(), penalty: this.penalty, crashes: this.crashes, items: this.goalItems,
+      result: { score: Math.floor(this.score), currency: this.currency, distance: Math.floor(this.playerD), stats: this.stats },
+    });
+  }
+
+  /** the goal's rules every step: special items, slowdown after a stumble, time limit, end line */
+  private tickGoal(dt: number) {
+    const goal = this.goal!;
+    if (this.finishLine) {
+      this.finishLine.visible = goal.length - this.playerD < this.cfg.render.viewDistance;
+      this.finishLine.position.set(0, this.track.groundHeight(0, goal.length), -(goal.length - this.playerD));
+    }
+    if (this.slowT > 0) this.slowT -= dt;
+    // 'the police are here': the officer and dog stay close (and grab) for the whole level
+    if (goal.policeAtStart && this.runTime < this.cfg.story.policeCloseSeconds && this.officers.length) this.policeShowT = Math.max(this.policeShowT, 0.5);
+    this.goalHudT -= dt;
+    if (this.goalHudT <= 0) {
+      this.goalHudT = 0.1;
+      this.events.onGoalHud?.({ left: Math.max(0, goal.length - this.playerD), time: this.goalTime(), limit: goal.timeLimit,
+        items: goal.items ? [this.goalItems, goal.items.count] : undefined, itemKind: goal.items?.kind });
+    }
+    if (goal.timeLimit && this.goalTime() > goal.timeLimit) { this.goalDone(false, 'time'); return; }
+    if (this.playerD >= goal.length) this.goalDone(!goal.items || this.goalItems >= goal.items.count, goal.items && this.goalItems < goal.items.count ? 'items' : undefined);
+  }
+
+  /** special items: placed on free lanes of the generated rows, spread over the level */
+  private placeGoalItems(start: number, len: number, gap: number, lanes: number[]) {
+    const goal = this.goal;
+    if (!goal?.items || !this.goalItemAt.length || start + len < this.goalItemAt[0]) return;
+    const d = start + len + gap * 0.5;
+    if (d > goal.length - 20) return;
+    this.goalItemAt.shift();
+    const lane = lanes[Math.floor(this.tokenRng() * lanes.length)];
+    this.track.addPickup('item_' + goal.items.kind, lane, d, 1.1);
+  }
   /** records the run's path (for friend ghosts / challenges) */
   readonly recorder = new RunRecorder();
 
@@ -684,7 +815,10 @@ export class Game {
     this.setWeekLetter(this.weekLetter, this.all.words.weekly?.firstLetterAfterMeters ?? [300, 700]);
     this.events.onRunStart();
     this.events.onBoards(this.save.data.inventory.skateboards);
-    if (this.mods.freeHeadstart && !this.tutorial) {
+    if (this.goal) {
+      if (this.goal.bossAtStart) this.boss?.startAt(this.playerD + this.cfg.story.bossStartMeters);
+      if (this.goal.mode === 'trial') this.boss?.stop(true);
+    } else if (this.mods.freeHeadstart && !this.tutorial) {
       this.headstartLeft = this.cfg.boosters.headstartDistance;
       this.startFlight(this.headstartLeft + 20, 'headstart');
     } else if (this.perkValue('freeHeadstart') > 0 && !this.tutorial) {
@@ -1097,7 +1231,7 @@ export class Game {
       : Math.min(c.speed.max * (df.speedMultiplier ?? 1), c.speed.start * (df.speedMultiplier ?? 1) + c.speed.increasePerSecond * (df.increaseMultiplier ?? 1) * this.runTime);
     const av = this.all.boards.abilityValues;
     this.speed = this.headstartLeft > 0 ? baseSpeed * c.boosters.headstartSpeedMultiplier
-      : baseSpeed * (this.hasAbility('speedUp') ? av.speedUp : 1);
+      : baseSpeed * (this.hasAbility('speedUp') ? av.speedUp : 1) * (this.slowT > 0 ? this.cfg.story.stumbleSlow.factor : 1);
     const prevX = this.x;
     const moved = this.speed * dt;
     this.playerD += moved;
@@ -1230,6 +1364,10 @@ export class Game {
         this.stats.tokens = (this.stats.tokens ?? 0) + 1;
         this.audio.play('coin');
         this.events.onToken?.();
+      } else if (pk.kind.startsWith('item_')) {
+        this.goalItems++;
+        this.audio.play('powerup');
+        this.events.onToast(`${pk.kind === 'item_bag' ? '🛍️' : '📖'} ${this.goalItems}/${this.goal?.items?.count ?? 0}`);
       } else if ((POWERUPS as readonly string[]).includes(pk.kind)) this.activate(pk.kind as PowerType);
       else if (pk.kind === 'chezi') this.startPogo();
       else if (pk.kind === 'box' || pk.kind === 'superBox') {
@@ -1271,7 +1409,7 @@ export class Game {
     // police: the first officer (with the dog) from the start if firstAtStart, then one more every joinEverySeconds
     const pol = c.police;
     if (!this.tutorial) this.policeClock += dt * this.policeSpeedup;
-    const due = this.tutorial ? 0 : Math.min(pol.max, (pol.firstAtStart ? 1 : 0) + Math.floor(this.policeClock / pol.joinEverySeconds));
+    const due = this.tutorial || this.goal?.mode === 'trial' ? 0 : Math.min(pol.max, (pol.firstAtStart ? 1 : 0) + Math.floor(this.policeClock / pol.joinEverySeconds));
     if (this.officersWanted < due) this.addOfficer();
     if (this.policeShowT > 0) this.policeShowT -= dt;
     // harassment: while the police stay close, the newest officer keeps lunging at the runner's lane.
@@ -1307,7 +1445,8 @@ export class Game {
     const ch = this.chase();
     if (this.stumbleTimer > 0) this.stumbleTimer -= dt;
     let target = c.chaser.farDistance;
-    if (this.runTime < c.chaser.startStayTime && this.headstartLeft <= 0) target = c.chaser.startDistance;
+    if (this.goal?.mode === 'trial') target = c.chaser.farDistance;
+    else if (this.runTime < c.chaser.startStayTime && this.headstartLeft <= 0) target = c.chaser.startDistance;
     else if (this.stumbleTimer > 0) target = ch.stumbleDistance;
     else if (this.policeShowT > 0 && this.headstartLeft <= 0) target = hz?.enabled ? hz.distance : pol.showDistance; // the new officer stays close
     const cd = target - this.chaserDist;
@@ -1328,6 +1467,7 @@ export class Game {
     this.env.update(this.playerD);
     for (const z of this.env.tunnels) if (!z.counted && z.d1 < this.playerD) { z.counted = true; this.stats.tunnels++; }
     this.events.onHud(Math.floor(this.score), this.currency, this.multiplier);
+    if (this.goal && this.state === 'running') this.tickGoal(dt);
   }
 
   /** Darken the lights smoothly inside tunnels; the floor shade / exit glow / runner light follow. */
@@ -1368,6 +1508,7 @@ export class Game {
     this.stumbleCooldown = 0.6;
     this.stats.stumbles++;
     this.audio.play('stumble');
+    if (this.goal) this.slowT = this.cfg.story.stumbleSlow.seconds;
     if (this.stumbleTimer > 0) { this.crash(null); return; }
     this.stumbleTimer = this.chase().stumbleWindow;
     this.runner.play('stumble');
@@ -1391,6 +1532,20 @@ export class Game {
       this.stumbleTimer = 0;
       this.audio.play('crash');
       this.events.onToast(t('boardBroke'));
+      return;
+    }
+    if (this.goal?.mode === 'trial') {
+      // time trial: no catching; the crash costs time, then a short clear stretch
+      this.crashes++;
+      this.penalty += this.goal.crashPenalty ?? 3;
+      if (o) this.track.removeObstacle(o);
+      this.track.clearRange(this.playerD - 2, this.playerD + 25);
+      this.invuln = 1.2;
+      this.stumbleTimer = 0;
+      this.slowT = this.cfg.story.stumbleSlow.seconds;
+      this.audio.play('crash');
+      this.particles.debris(this.x, this.y + 0.5, this.playerD, '#ff5050');
+      this.events.onToast(`⏱️ +${this.goal.crashPenalty ?? 3}s`);
       return;
     }
     this.audio.play('crash');
@@ -1432,6 +1587,7 @@ export class Game {
     this.chaserDist = Math.max(0.9, this.chaserDist - 10 * dt);
     const g = this.track.groundHeight(this.x, this.playerD);
     if (this.y > g) { this.vy -= this.cfg.physics.gravity * dt; this.y = Math.max(g, this.y + this.vy * dt); }
+    if (this.caughtTimer >= this.cfg.chaser.caughtScreenDelay && this.goal) { this.goalDone(false, 'caught'); return; }
     if (this.caughtTimer >= this.cfg.chaser.caughtScreenDelay) {
       this.state = 'over';
       this.events.onCaught({ score: Math.floor(this.score), currency: this.currency, distance: Math.floor(this.playerD), stats: this.stats });

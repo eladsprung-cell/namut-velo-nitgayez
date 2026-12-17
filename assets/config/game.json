@@ -595,5 +595,14 @@
       "flash": 1.8,
       "fogFar": 0.7
     }
+  },
+  "story": {
+    "_doc": "Story levels and time trials (levels themselves: config/story.json and config/trials.json). stumbleSlow = after a stumble the runner is slower for a moment (factor = speed share, seconds), so stumbles cost time against the clock. bossStartMeters = in a level that starts with בן שושן, he comes this many meters after the start. policeCloseSeconds = in a level with the police from the start, they stay close (and grab) this long.",
+    "stumbleSlow": {
+      "factor": 0.55,
+      "seconds": 1.6
+    },
+    "bossStartMeters": 80,
+    "policeCloseSeconds": 600
   }
 }

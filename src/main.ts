@@ -27,7 +27,7 @@ import { Economy } from './core/Economy';
 import { Cloud, CloudError, type CloudConfig } from './core/Cloud';
 import { AccountUI } from './ui/AccountUI';
 import { assetUrl } from './core/config';
-import type { RunResult } from './game/Game';
+import type { RunResult, RunGoal, GoalResult } from './game/Game';
 import { Calendar } from './core/Calendar';
 import { Progress } from './core/Progress';
 import { Leaderboard } from './core/Leaderboard';
@@ -36,6 +36,8 @@ import { Friends } from './core/Friends';
 import { FriendsUI } from './ui/FriendsUI';
 import { NamePicker, loadNames } from './core/Names';
 import { guessQuality, lowerQuality, setQuality } from './game/Quality';
+import { Story, StoryLevel } from './core/Story';
+import { StoryUI, GoalBar } from './ui/StoryUI';
 
 async function boot() {
   const [cfg, appCfg, cloudCfg] = await Promise.all([
@@ -85,6 +87,7 @@ async function boot() {
     onToast: (text) => ui.toast(text),
     onBoards: (n) => ui.boards(n),
     onRunStart: () => {
+      if (game.inGoal) return; // story levels / time trials: no boosters
       const inv = save.data.inventory;
       ui.offerBoosters(inv.headstart, inv.scoreBooster, cfg.game.boosters.offerSeconds);
     },
@@ -106,6 +109,8 @@ async function boot() {
       }
     },
     onPhone: (off) => ui.phoneOff(off),
+    onGoalHud: (v) => goalBar.update(v),
+    onGoalEnd: (r) => goalEnded(r),
     onToken: () => {
       const tier = season.add(1);
       if (tier) { ui.toast(`🎓 ${t('seasonTierUp').replace('{n}', String(tier))}`); audio.play('powerup'); }
@@ -230,15 +235,64 @@ async function boot() {
 
   const toMenu = () => {
     ui.cancelCountdown();
+    goalBar?.show(false);
     if (reloadWhenIdle) { location.reload(); return; }
     ui.clearOffers(); game.toMenu(); ui.show('menu'); audio.playMusic('menu');
     checkBlock();
   };
+  // ---- story levels / time trials: a run with an end line (Game.goal)
+  type GoalRun = { kind: 'story'; level: StoryLevel } | { kind: 'trial'; dist: number; day: string };
+  let goalRun: GoalRun | null = null;
+  let goalBar: GoalBar = null!;
+  const playGoal = (goal: RunGoal, mapId: string, seed: number, run: GoalRun) => {
+    if (updates.status.available && updates.status.latest?.required) { updUI.open('menu'); return; }
+    if (checkBlock()) return;
+    const m = cfg.maps.find((x) => x.id === mapId) ?? cfg.maps[0];
+    if (game.mapId !== m.id) game.setMap(m);
+    applyMods(true);
+    // the same track for everyone: no personal word letters / season tokens on it
+    game.setLetter(null); game.setWeekLetter(null); game.setSeasonToken(null);
+    game.goal = goal;
+    goalRun = run;
+    game.runSeed = seed;
+    game.start(false);
+    if (run.kind === 'trial') onTrialStart(run);
+    goalBar.show(true);
+    ui.clearOffers();
+    ui.show('hud');
+  };
+  /** the level / trial ended: currency + missions as in any run, then its own result screen */
+  const goalEnded = (r: GoalResult) => {
+    const run = goalRun;
+    goalBar.show(false);
+    ui.clearOffers();
+    const d = save.data;
+    d.currency += r.result.currency;
+    progress.commitRun({ stats: r.result.stats, score: r.result.score, distance: r.result.distance });
+    save.save();
+    if (!run) return;
+    if (run.kind === 'story') {
+      const l = run.level;
+      const met = story.check(l, r);
+      const rec = story.record(l, met);
+      const texts: string[] = [];
+      for (const x of rec.rewards) { progress.grant(x, `📖 ${L(l.name)}`); texts.push(`${prizeIcon(x.type)} ${rewardText(x)}`); }
+      if (rec.chapter) for (const x of rec.chapter.completeReward) { progress.grant(x, `${rec.chapter.icon} ${L(rec.chapter.name)} · ${t('storyChapterDone')}`); texts.push(`${prizeIcon(x.type)} ${rewardText(x)}`); }
+      save.save();
+      setTimeout(() => meta.showPending(() => storyUI.showResult(l, met, r.finished, r.reason, texts)), r.finished ? 900 : 200);
+    } else onTrialEnd(run, r);
+  };
+  let onTrialStart: (run: GoalRun & { kind: 'trial' }) => void = () => {};
+  let onTrialEnd: (run: GoalRun & { kind: 'trial' }, r: GoalResult) => void = () => {};
+
   ui = new UI(save, {
     play: () => {
       // a required update blocks playing
       if (updates.status.available && updates.status.latest?.required) { updUI.open('menu'); return; }
       if (checkBlock()) return;
+      game.goal = null;
+      goalRun = null;
+      goalBar.show(false);
       const duel = activeDuel;
       activeDuel = null;
       duelRun = duel;
@@ -547,6 +601,22 @@ async function boot() {
     b.addEventListener('click', () => seasonUI.open());
   }
 
+  // ---- story mode (menu → 📖)
+  const story = new Story(cfg.story, save);
+  const storyUI = new StoryUI(ui, cfg, story, audio);
+  goalBar = new GoalBar(ui);
+  {
+    const side = document.querySelector('#menu .menu-side')!;
+    const b = ui.el(`<button class="btn small gray side-btn" id="mx-story">📖</button>`);
+    side.insertBefore(b, side.firstChild);
+    b.addEventListener('click', () => storyUI.open());
+  }
+  storyUI.onPlay = (l) => {
+    const ch = cfg.story.chapters.find((c) => c.id === l.chapter);
+    playGoal(story.goal(l), ch?.map ?? cfg.maps[0].id, l.seed, { kind: 'story', level: l });
+  };
+  storyUI.onExit = () => { game.goal = null; goalRun = null; game.toMenu(); audio.playMusic('menu'); };
+
   // ---- WhatsApp challenges (game over → ⚔️ אתגר חבר, menu → ⚔️)
   const duels = new Duels(cfg.leaderboard.duels, cloud, save, cal, lb);
   const duelsUI = new DuelsUI(ui, cfg, duels, audio, {
@@ -620,6 +690,7 @@ async function boot() {
     else if (friendsUI.back()) { /* handled */ }
     else if (duelsUI.back()) { /* handled */ }
     else if (seasonUI.back()) { /* handled */ }
+    else if (storyUI.back()) { /* handled */ }
     else if (screen === 'duelResult') (document.querySelector('#dr-ok') as HTMLElement).click();
     else if (game.state === 'running' || ui.counting) pauseIfRunning();
     else if (game.state === 'paused') resumeWithCountdown();
@@ -634,7 +705,7 @@ async function boot() {
     else CapApp.exitApp();
   }).catch(() => {});
 
-  if (import.meta.env.DEV) Object.assign(window as any, { game, cloud, save, cal, progress, lb, meta, checkBlock, wheelUI, eco, duels, duelsUI, season, seasonUI });
+  if (import.meta.env.DEV) Object.assign(window as any, { game, cloud, save, cal, progress, lb, meta, checkBlock, wheelUI, eco, duels, duelsUI, season, seasonUI, story, storyUI });
   // missions are checked twice a second during a run (toast as soon as one is done)
   let missionTimer = 0;
   const loop = () => {

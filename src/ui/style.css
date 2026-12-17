@@ -549,3 +549,37 @@ h1, h2, .bo-amount, .score { font-weight: 800; letter-spacing: .2px; }
 #game.sleepy canvas { filter: saturate(.45) blur(.7px) brightness(.95); }
 #game::after { content: ''; position: absolute; inset: 0; pointer-events: none; opacity: 0; transition: opacity .6s ease; background: radial-gradient(ellipse at center, rgba(0,0,0,0) 55%, rgba(20,20,45,.55) 100%); }
 #game.sleepy::after { opacity: 1; }
+
+/* ---- story mode / time trials */
+.goal-bar{position:absolute;top:calc(env(safe-area-inset-top,0px) + 58px);left:50%;transform:translateX(-50%);display:flex;gap:10px;
+  background:rgba(10,14,30,.72);color:#fff;border-radius:999px;padding:5px 14px;font-weight:700;font-size:15px;white-space:nowrap;pointer-events:none;z-index:3}
+.goal-bar[hidden],.goal-bar [hidden]{display:none}
+.goal-bar .warn{color:#ff6b6b;animation:gbPulse .6s infinite alternate}
+@keyframes gbPulse{to{transform:scale(1.12)}}
+.sy-list{display:flex;flex-direction:column;gap:6px}
+.sy-chapter{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:8px 4px 2px;font-size:17px}
+.sy-chapter .sub{flex-basis:100%;font-size:12px;opacity:.75}
+.sy-chapter.locked{opacity:.5}
+.sy-ch-icon{font-size:24px}
+.sy-levels{display:flex;flex-direction:column;gap:6px}
+.sy-level{display:flex;align-items:center;gap:10px;padding:9px 12px;border-radius:14px;border:0;background:rgba(255,255,255,.1);color:inherit;font:inherit;text-align:start}
+.sy-level .n{width:30px;height:30px;border-radius:50%;background:#2d6cdf;display:grid;place-items:center;font-weight:800;flex:none}
+.sy-level .nm{flex:1;font-weight:600}
+.sy-level.locked{opacity:.45}
+.sy-level.locked .n{background:#555}
+.sy-level.next{outline:2px solid #ffd34d;background:rgba(255,211,77,.15)}
+.sy-stars i,.sy-big-stars i{font-style:normal;color:rgba(255,255,255,.25)}
+.sy-stars i.on,.sy-big-stars i.on{color:#ffd34d;text-shadow:0 0 8px rgba(255,211,77,.7)}
+.sy-big-stars{font-size:54px;letter-spacing:6px;margin:4px 0}
+.sy-big-stars i.pop{animation:starPop .45s ease-out}
+@keyframes starPop{0%{transform:scale(.2)}70%{transform:scale(1.35)}100%{transform:scale(1)}}
+.sy-big-stars i{display:inline-block}
+.sy-num{opacity:.75;font-size:14px}
+.sy-goal{font-size:17px;margin:6px 0 10px}
+.sy-stars-list{display:flex;flex-direction:column;gap:6px;margin:6px 0 10px;text-align:start}
+.sy-goal-line{display:flex;align-items:center;gap:8px;background:rgba(255,255,255,.08);border-radius:10px;padding:6px 10px}
+.sy-goal-line i{font-style:normal;color:rgba(255,255,255,.3);font-size:20px}
+.sy-goal-line.on i{color:#ffd34d}
+.sy-goal-line span{flex:1}
+.sy-goal-line small{opacity:.8;font-size:12px}
+.sy-rewards{margin:4px 0 8px;font-weight:600;line-height:1.6}

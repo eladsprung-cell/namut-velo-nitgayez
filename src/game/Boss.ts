@@ -101,14 +101,18 @@ export class Boss {
     this.group.visible = false;
   }
 
-  /** The run ended / was caught during the fight: he goes away. */
-  stop() {
+  /** Story level: he comes at track meter d (instead of the usual schedule). */
+  startAt(d: number) { this.nextAt = d; }
+
+  /** The run ended / was caught during the fight: he goes away. never = not again this run (time trials). */
+  stop(never = false) {
+    if (never) { this.nextAt = Infinity; if (this.phase === 'idle') return; }
     if (this.phase === 'idle') return;
     this.phase = 'idle';
     this.clearThrows();
     this.group.visible = false;
     this.host.event('end');
-    this.schedule();
+    if (!never) this.schedule();
   }
 
   private schedule() {
