@@ -11,7 +11,7 @@ import { UI } from './UI';
 
 const ICON: Record<string, string> = {
   currency: '📖', jackpot: '💰', keys: '🔑', skateboards: '🛹', headstart: '🚀', scoreBooster: '⭐',
-  box: '🎁', superBox: '💎', runner: '🧑‍🎓', police: '👮', nothing: '😅',
+  box: '🎁', superBox: '💎', boringUp: '😴', runner: '🧑‍🎓', police: '👮', nothing: '😅',
 };
 
 const fmt = (n: number) => n.toLocaleString();

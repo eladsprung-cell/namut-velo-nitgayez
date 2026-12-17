@@ -33,6 +33,12 @@ export class AudioManager {
     a.src = assetUrl('audio/' + file);
   }
 
+  /** music speed (1 = normal): 'שיעור משעמם' plays it slower and lower */
+  setMusicRate(r: number) {
+    this.playlist?.setRate(r);
+    for (const m of this.music.values()) { try { m.playbackRate = r; (m as HTMLAudioElement & { preservesPitch?: boolean }).preservesPitch = false; } catch { /* ignore */ } }
+  }
+
   play(name: string) {
     if (!this.sfxOn) return;
     const a = this.sfx.get(name);

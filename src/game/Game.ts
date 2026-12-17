@@ -27,7 +27,7 @@ import type { HolidayId, HolidaysConfig } from '../core/Holidays';
 import { Boss } from './Boss';
 import type { Reward } from '../core/config';
 
-const POWER_COLORS: Record<string, string> = { shakshuka: '#ff6a2a', milner: '#9fd3ff', protekzia: '#ffb703', emun: '#ffd84a', avera: '#ff4d4d', chezi: '#5cff8a', box: '#c77dff', superBox: '#ffd166' };
+const POWER_COLORS: Record<string, string> = { shakshuka: '#ff6a2a', milner: '#9fd3ff', protekzia: '#ffb703', emun: '#ffd84a', avera: '#ff4d4d', boring: '#8d9bff', chezi: '#5cff8a', box: '#c77dff', superBox: '#ffd166' };
 
 export type GameState = 'menu' | 'running' | 'paused' | 'caught' | 'over';
 
@@ -40,6 +40,8 @@ export interface RunStats {
   phones?: number;
   /** season tokens */
   tokens?: number;
+  /** 'שיעור משעמם' power-ups used */
+  boring?: number;
   jumps: number; rolls: number; laneChanges: number; stumbles: number;
   powerups: number; boardsUsed: number; coins: number; busRoofMeters: number;
   boxes: number; letters: number;
@@ -122,6 +124,9 @@ export class Game {
   private tutorial: Tutorial | null = null;
   /** slow motion (tutorial) */
   private timeScale = 1;
+  /** 'שיעור משעמם': the world's speed now (1 = normal) and the player's control speed (1 / that) */
+  private slowK = 1;
+  private ctl = 1;
   private playerD = 0;
   private speed = 0;
   private runTime = 0;
@@ -553,6 +558,7 @@ export class Game {
     this.x = 0; this.y = 0; this.vy = 0;
     this.grounded = true; this.rolling = false; this.dropRoll = false; this.pogo = false;
     if (this.tutorial) { this.tutorial = null; this.events.onTutorial?.(null); }
+    this.resetBoring();
     this.timeScale = 1;
     this.playerD = 0; this.runTime = 0; this.policeClock = 0;
     this.speed = this.cfg.speed.start;
@@ -788,6 +794,7 @@ export class Game {
     this.audio.play('powerup');
     this.particles.burst(this.x, this.y + 1, this.playerD, POWER_COLORS[type] ?? '#ffffff', 30, this.speed);
     if (type === 'protekzia') this.board.visible = true;
+    if (type === 'boring') { this.audio.play('yawn'); this.stats.boring = (this.stats.boring ?? 0) + 1; }
     if (type === 'milner') this.startFlight(total * this.speed, this.headstartLeft > 0 ? 'headstart' : 'milner');
   }
 
@@ -926,16 +933,39 @@ export class Game {
       (o) => o.kind === 'bus' && !o.moving && o.d0 <= landD - 3 && o.d1 >= landD + 4);
   }
 
+  /** 'שיעור משעמם': ease the world speed toward slow / normal; the sleepy screen and the slower music follow */
+  private tickBoring(dt: number) {
+    const b = this.cfg.powerups.boring;
+    const target = this.timers.has('boring') ? b.worldSpeed : 1;
+    if (this.slowK === target) return;
+    const real = dt * this.ctl;
+    const step = (1 - b.worldSpeed) * real / Math.max(0.05, b.fadeSeconds);
+    this.slowK = target < this.slowK ? Math.max(target, this.slowK - step) : Math.min(target, this.slowK + step);
+    this.ctl = 1 / this.slowK;
+    this.setSleepy(this.slowK < 0.999);
+  }
+  private sleepyOn = false;
+  private setSleepy(on: boolean) {
+    const k = (1 - this.slowK) / Math.max(0.01, 1 - this.cfg.powerups.boring.worldSpeed);
+    this.audio.setMusicRate(1 - (1 - this.cfg.powerups.boring.musicRate) * k);
+    if (on === this.sleepyOn) return;
+    this.sleepyOn = on;
+    this.renderer.domElement.parentElement?.classList.toggle('sleepy', on);
+  }
+  private boringEnded() { this.audio.play('bell'); this.events.onToast(t('fx_boringEnd')); }
+  private resetBoring() { this.slowK = 1; this.ctl = 1; this.setSleepy(false); }
+
   private tickPowerups(dt: number) {
     let changed = false;
     for (const t of this.timers.values()) {
       if (t.type === 'milner' && this.headstartLeft > 0) continue; // paused under headstart
-      t.left -= dt;
+      t.left -= t.type === 'boring' ? dt * this.ctl : dt; // the slow-motion timer counts real seconds
       if (t.left <= 0) {
         this.timers.delete(t.type);
         changed = true;
         if (t.type === 'protekzia') this.board.visible = false;
         if (t.type === 'milner' && this.headstartLeft <= 0) this.endFlight();
+        if (t.type === 'boring') this.boringEnded();
       }
     }
     this.events.onPowerups([...this.timers.values()]);
@@ -1015,7 +1045,9 @@ export class Game {
 
   frame() {
     const raw = this.clock.getDelta();
-    const dt = Math.min(raw, 1 / 20) * (this.state === 'running' ? this.timeScale : 1);
+    // 'שיעור משעמם': the world runs slower, the player's own moves don't (see step: ctl)
+    const wk = this.state === 'running' ? this.slowK : 1;
+    const dt = Math.min(raw, 1 / 20) * (this.state === 'running' ? this.timeScale : 1) * wk;
     if (this.state === 'running') this.step(dt);
     else if (this.state === 'caught') this.stepCaught(dt);
     if (this.state !== 'paused') {
@@ -1023,7 +1055,7 @@ export class Game {
       this.chaser.speedFactor = this.runner.speedFactor;
       this.runner.riding = this.board.visible;
       this.runner.summoned = this.flight !== 'none' && this.flightKind === 'milner';
-      this.runner.update(dt);
+      this.runner.update(dt / wk);
       this.chaser.update(dt);
       // officers: animate only when on screen (they're usually far behind and hidden)
       for (const o of this.officers) if (o.c.root.visible) { o.c.speedFactor = this.runner.speedFactor; o.c.update(dt); }
@@ -1079,12 +1111,14 @@ export class Game {
     }
     this.invuln = Math.max(0, this.invuln - dt);
     this.tickPowerups(dt);
+    this.tickBoring(dt);
+    const pdt = dt * this.ctl; // the player's own time (normal speed even in slow motion)
     this.tutorial?.update(dt);
 
     // lateral
     const tx = this.track.laneX(this.lane);
     const dx = tx - this.x;
-    const maxStep = c.lanes.changeSpeed * (this.hasAbility('instantLane') ? av.instantLane : 1) * dt;
+    const maxStep = c.lanes.changeSpeed * (this.hasAbility('instantLane') ? av.instantLane : 1) * pdt;
     this.x = Math.abs(dx) <= maxStep ? tx : this.x + Math.sign(dx) * maxStep;
 
     // vertical
@@ -1104,11 +1138,11 @@ export class Game {
       }
       if (!this.grounded) {
         const slow = this.vy < 0 && this.hasAbility('slowFall') ? av.slowFall : 1;
-        this.vy -= p.gravity * (this.flight === 'down' ? 0.6 : this.pogo ? pu.pogo.gravityScale : 1) * slow * dt;
-        this.y += this.vy * dt;
+        this.vy -= p.gravity * (this.flight === 'down' ? 0.6 : this.pogo ? pu.pogo.gravityScale : 1) * slow * pdt;
+        this.y += this.vy * pdt;
         // land on the ground/roof below; the y <= 0 check is a safety net for when the runner is inside
         // an obstacle (passing through a bus while invulnerable), so he can never fall through the world
-        const landOn = this.y <= ground && ground - this.y <= p.stepUp + Math.abs(this.vy * dt) ? ground : this.y <= 0 ? 0 : null;
+        const landOn = this.y <= ground && ground - this.y <= p.stepUp + Math.abs(this.vy * pdt) ? ground : this.y <= 0 ? 0 : null;
         if (landOn !== null) {
           if (this.vy < -6) this.particles.landDust(this.x, landOn, this.playerD, Math.min(1.6, -this.vy / 14), this.dustColor);
           this.y = landOn; this.vy = 0; this.grounded = true; this.airJumps = 0;
@@ -1124,7 +1158,7 @@ export class Game {
       if (ahead) this.startRoll();
     }
     if (this.rolling) {
-      this.rollT -= dt;
+      this.rollT -= pdt;
       if (this.rollT <= 0) { this.rolling = false; this.rollT = 0; }
     }
     // ceilings (indoor halls, tunnel roofs): every jump, flight and pogo stays under them

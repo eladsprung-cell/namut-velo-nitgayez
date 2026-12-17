@@ -71,6 +71,9 @@ const VOICES: Record<string, Voice> = {
     for (let i = 0; i < 8; i++) tone(c, o, t + 0.6 + i * 0.09, 'sine', 2093 + (i % 2) * 540, 2093 + (i % 2) * 540, 0.08, 0.06);
   },
   // wheel of fortune: a short dry click for every slot that passes the pointer
+  // 'שיעור משעמם': a long yawn at the start, the school bell at the end
+  yawn: (c, o, t) => { tone(c, o, t, 'triangle', 300, 470, 0.4, 0.22); tone(c, o, t + 0.38, 'triangle', 470, 170, 1.1, 0.2); noise(c, o, t + 0.3, 1.0, 0.08, 'lowpass', 900, 200); },
+  bell: (c, o, t) => { for (let i = 0; i < 12; i++) { tone(c, o, t + i * 0.07, 'square', 1250, 1180, 0.05, 0.07); tone(c, o, t + i * 0.07, 'sine', 2500, 2400, 0.05, 0.05); } },
   wheelTick: (c, o, t) => { noise(c, o, t, 0.025, 0.35, 'highpass', 2500, 5000); tone(c, o, t, 'square', 1800, 1200, 0.02, 0.06); },
   // "womp womp womp wommmp" – the sad trombone for an empty slot
   womp: (c, o, t) => [392, 370, 349, 330].forEach((f, i) => tone(c, o, t + i * 0.32, 'sawtooth', f, i === 3 ? f * 0.82 : f * 0.97, i === 3 ? 0.9 : 0.28, 0.13)),

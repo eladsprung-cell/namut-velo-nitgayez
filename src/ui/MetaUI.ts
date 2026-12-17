@@ -18,6 +18,7 @@ export function prizeIcon(type: Prize['type'] | Reward['type']): string {
     case 'keys': return '🔑';
     case 'skateboards': return '🛹';
     case 'headstart': return '🚀';
+    case 'boringUp': return '😴';
     case 'scoreBooster': return '⭐';
     case 'box': case 'superBox': return '🎁';
     default: return '📖';

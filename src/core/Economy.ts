@@ -37,6 +37,15 @@ export class Economy {
       case 'skateboards': d.inventory.skateboards += p.amount; break;
       case 'headstart': d.inventory.headstart += p.amount; break;
       case 'scoreBooster': d.inventory.scoreBooster += p.amount; break;
+      // 'שיעור משעמם' upgrade levels (already at the top: its value in currency instead)
+      case 'boringUp': {
+        const max = this.cfg.game.powerups.maxLevel;
+        const lv = d.upgrades.boring ?? 1;
+        const up = Math.min(p.amount, max - lv);
+        d.upgrades.boring = lv + up;
+        if (up < p.amount) d.currency += (p.amount - up) * (this.cfg.economy.boringUpCurrency ?? 1500);
+        break;
+      }
     }
     this.save.save();
   }

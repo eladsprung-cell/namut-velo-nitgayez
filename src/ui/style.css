@@ -543,3 +543,9 @@ h1, h2, .bo-amount, .score { font-weight: 800; letter-spacing: .2px; }
 #debug-panel select { font-size: 15px; padding: 4px; }
 
 .holiday-pill[hidden], .event-pill[hidden] { display: none; }
+
+/* 'שיעור משעמם': a sleepy screen (less color, a little blur, dark edges) */
+#game canvas { transition: filter .6s ease; }
+#game.sleepy canvas { filter: saturate(.45) blur(.7px) brightness(.95); }
+#game::after { content: ''; position: absolute; inset: 0; pointer-events: none; opacity: 0; transition: opacity .6s ease; background: radial-gradient(ellipse at center, rgba(0,0,0,0) 55%, rgba(20,20,45,.55) 100%); }
+#game.sleepy::after { opacity: 1; }

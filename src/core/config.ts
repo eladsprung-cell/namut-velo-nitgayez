@@ -50,6 +50,7 @@ export interface GameConfig {
   powerups: {
     spawnOddsPerRow: number; minMetersBetween: number; weights: Record<string, number>;
     durations: Record<string, { base: number; perLevel: number }>; maxLevel: number;
+    boring: { worldSpeed: number; fadeSeconds: number; musicRate: number };
     superJumpHeightMultiplier: number; flightHeight: number; flightRiseSpeed: number;
     /** flight / pogo stay under ceilings: look this many meters ahead, keep the head this far below */
     ceilingLookahead: number; ceilingMargin: number;
@@ -136,7 +137,7 @@ export interface MissionsConfig {
   sets: MissionDef[][];
 }
 export interface DuelsConfig { enabled: boolean; codeLength: number; link: string; winReward: Reward; maxRewardsPerDay: number; keep: number }
-export interface Reward { type: 'currency' | 'keys' | 'skateboards' | 'headstart' | 'scoreBooster' | 'box' | 'superBox'; amount: number }
+export interface Reward { type: 'currency' | 'keys' | 'skateboards' | 'headstart' | 'scoreBooster' | 'box' | 'superBox' | 'boringUp'; amount: number }
 export interface AwardDef { id: string; icon: string; stat: string; tiers: number[]; rewards: Reward[] }
 export interface WordsConfig {
   firstLetterAfterMeters: [number, number]; letterGapMeters: [number, number];
@@ -258,7 +259,7 @@ export interface AudioConfig {
   playlist?: { baseUrl: string; maxCachedSongs: number; volume?: number };
 }
 
-export interface Prize { type: 'currency' | 'keys' | 'skateboards' | 'headstart' | 'scoreBooster' | 'jackpot'; amount: number; weight: number }
+export interface Prize { type: 'currency' | 'keys' | 'skateboards' | 'headstart' | 'scoreBooster' | 'jackpot' | 'boringUp'; amount: number; weight: number }
 
 export type WheelSlotType = Prize['type'] | 'box' | 'superBox' | 'runner' | 'police' | 'nothing';
 export interface WheelSlot { type: WheelSlotType; amount: number; weight: number; color: string; ownedCurrency?: number }
@@ -271,6 +272,8 @@ export interface WheelConfig {
 export interface EconomyConfig {
   /** every price paid in currency (shop, upgrades, characters, police, boards, boosters, boxes, wheel) is multiplied by this */
   priceMultiplier?: number;
+  /** a 'שיעור משעמם' upgrade won when it is already at the top level: this much currency instead */
+  boringUpCurrency?: number;
   /** wheel of fortune (see docs/CONFIG.md) */
   wheel?: WheelConfig;
   /** box opening: a prize whose chance in its box is below rareBelowChance shows as rare */

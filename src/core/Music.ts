@@ -28,6 +28,8 @@ export class Music {
   private blobUrl = '';
   private started = false;
   volume = 0.5;
+  /** playback speed ('שיעור משעמם' slows the music down) */
+  setRate(r: number) { try { this.el.playbackRate = r; (this.el as HTMLAudioElement & { preservesPitch?: boolean }).preservesPitch = false; } catch { /* ignore */ } }
   /** the song playing now (index in the list), the songs played before it (for "previous"), a song picked by the player */
   private cur = -1;
   private history: number[] = [];

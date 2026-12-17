@@ -25,6 +25,7 @@
     { "id": "jumps",        "stat": "jumps",       "kinds": ["daily", "weekly", "monthly"], "base": { "daily": 100, "weekly": 900 , "monthly": 3300} },
     { "id": "busesOver",    "stat": "busesOver",   "kinds": ["daily", "weekly", "monthly"], "base": { "daily": 15, "weekly": 150 , "monthly": 550} },
     { "id": "powerups",     "stat": "powerups",    "kinds": ["daily", "weekly", "monthly"], "base": { "daily": 12, "weekly": 100 , "monthly": 380} },
+    { "id": "boring",       "stat": "boring",      "kinds": ["daily", "weekly", "monthly"], "base": { "daily": 2, "weekly": 15 , "monthly": 50} },
     { "id": "roofCoins",    "stat": "roofCoins",   "kinds": ["daily", "weekly", "monthly"], "base": { "daily": 250, "weekly": 3000 , "monthly": 11000} },
     { "id": "tunnels",      "stat": "tunnels",     "kinds": ["daily", "weekly", "monthly"], "base": { "daily": 10, "weekly": 100 , "monthly": 380} },
     { "id": "laneChanges",  "stat": "laneChanges", "kinds": ["daily", "monthly"],           "base": { "daily": 400 , "monthly": 12000} },

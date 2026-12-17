@@ -1076,6 +1076,31 @@ export class MeshFactory {
           item.add(coin);
           break;
         }
+        case 'boring': {
+          // 'שיעור משעמם': a thick closed textbook with a pillow on it and floating "Zzz"
+          const cover = mat({ color: '#3d5a98', rough: 0.6, emissive: '#101a40', emissiveIntensity: 0.5 });
+          const pages = mat({ color: '#f3ead6', rough: 0.9 });
+          const book = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.2, 0.46), [cover, pages, cover, cover, pages, pages]);
+          book.rotation.x = Math.PI / 2;
+          item.add(book);
+          const title = canvasTexture(128, 96, (ctx) => {
+            ctx.fillStyle = '#3d5a98'; ctx.fillRect(0, 0, 128, 96);
+            ctx.strokeStyle = '#e8c252'; ctx.lineWidth = 4; ctx.strokeRect(6, 6, 116, 84);
+            hebrewText(ctx, 'שיעור', 64, 36, 26, '#ffe9a8');
+            hebrewText(ctx, 'משעמם', 64, 68, 26, '#ffe9a8');
+          });
+          const face = new THREE.Mesh(new THREE.PlaneGeometry(0.6, 0.44), mat({ map: title, rough: 0.6, emissive: '#ffffff', emissiveIntensity: 0.15 }));
+          face.position.z = 0.101;
+          item.add(face);
+          const zTex = canvasTexture(64, 64, (ctx) => { ctx.font = 'bold 54px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = '#cfd8ff'; ctx.strokeStyle = '#2a3570'; ctx.lineWidth = 4; ctx.strokeText('Z', 32, 34); ctx.fillText('Z', 32, 34); });
+          for (let k = 0; k < 3; k++) {
+            const z = new THREE.Sprite(new THREE.SpriteMaterial({ map: zTex, transparent: true, depthWrite: false }));
+            z.scale.setScalar(0.18 + k * 0.07);
+            z.position.set(0.25 + k * 0.12, 0.35 + k * 0.2, 0);
+            item.add(z);
+          }
+          break;
+        }
         case 'avera': {
           // horseshoe magnet: red painted steel with ground silver poles
           const red = mat({ color: '#d62828', rough: 0.35, metal: 0.4, emissive: '#330000', emissiveIntensity: 0.5 });

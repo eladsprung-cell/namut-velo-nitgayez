@@ -474,5 +474,10 @@
   "dayNight": "Day/night",
   "dn_auto": "Auto",
   "dn_day": "Day",
-  "dn_night": "Night"
+  "dn_night": "Night",
+  "pu_boring": "Boring class",
+  "fx_boring": "😴 Boring class... everything slows down",
+  "fx_boringEnd": "🔔 The bell! Class is over",
+  "rw_boringUp": "Boring class upgrade",
+  "ch_boring": "Use {n} boring classes"
 }

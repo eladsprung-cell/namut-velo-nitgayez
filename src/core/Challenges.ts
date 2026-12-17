@@ -53,6 +53,7 @@ export const RUN_STATS: Record<string, (r: LiveRun) => number> = {
   rolls: (r) => r.stats.rolls,
   distance: (r) => r.distance,
   powerups: (r) => r.stats.powerups,
+  boring: (r) => r.stats.boring ?? 0,
   boards: (r) => r.stats.boardsUsed,
   boxes: (r) => r.stats.boxes,
   stumbles: (r) => r.stats.stumbles,
