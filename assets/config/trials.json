@@ -1,0 +1,15 @@
+{
+  "_doc": "Time trials (ריצה נגד הזמן): run a fixed distance as fast as possible. No chasers or boss; a crash adds crashPenalty seconds instead of ending the run. Every day each distance gets a new track (seed from the date) on one of maps (rotating by date), the same for everyone. Leaderboards: trials/{day}_{distance}/times/{uid} (today) and trialsAll/{distance}/times/{uid} (all time); topCount rows are shown. personalBestReward = given when you beat your all-time best on a distance (at most once per distance per day). topRewards = checked the first time the game opens on the next day: your rank in yesterday's list for each distance you played; the first entry whose maxRank you fit gives its rewards (once per day per distance). Reward types as everywhere.",
+  "enabled": true,
+  "distances": [1000, 2500],
+  "crashPenalty": 3,
+  "maps": ["yeshiva", "efrat", "bus"],
+  "topCount": 50,
+  "personalBestReward": [{ "type": "currency", "amount": 150 }],
+  "topRewards": [
+    { "maxRank": 1, "rewards": [{ "type": "currency", "amount": 1500 }, { "type": "keys", "amount": 3 }] },
+    { "maxRank": 3, "rewards": [{ "type": "currency", "amount": 800 }, { "type": "keys", "amount": 2 }] },
+    { "maxRank": 10, "rewards": [{ "type": "currency", "amount": 400 }, { "type": "keys", "amount": 1 }] },
+    { "maxRank": 25, "rewards": [{ "type": "currency", "amount": 200 }] }
+  ]
+}

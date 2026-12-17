@@ -38,6 +38,8 @@ import { NamePicker, loadNames } from './core/Names';
 import { guessQuality, lowerQuality, setQuality } from './game/Quality';
 import { Story, StoryLevel } from './core/Story';
 import { StoryUI, GoalBar } from './ui/StoryUI';
+import { Trials } from './core/Trials';
+import { TrialsUI } from './ui/TrialsUI';
 
 async function boot() {
   const [cfg, appCfg, cloudCfg] = await Promise.all([
@@ -617,6 +619,43 @@ async function boot() {
   };
   storyUI.onExit = () => { game.goal = null; goalRun = null; game.toMenu(); audio.playMusic('menu'); };
 
+  // ---- time trials (menu → ⏱️)
+  const trials = new Trials(cfg.trials, cloud, save, cal, friends, (uid) => lb.name(uid));
+  const trialsUI = new TrialsUI(ui, cfg, trials);
+  if (trials.enabled) {
+    const side = document.querySelector('#menu .side-b')!;
+    const b = ui.el(`<button class="btn small gray side-btn" id="mx-trials">⏱️</button>`);
+    side.appendChild(b);
+    b.addEventListener('click', () => trialsUI.open());
+  }
+  trialsUI.onPlay = (dist) => playGoal(trials.goal(dist), trials.map(dist), trials.seed(dist), { kind: 'trial', dist, day: cal.dateKey() });
+  trialsUI.onExit = () => { game.goal = null; goalRun = null; game.toMenu(); audio.playMusic('menu'); };
+  onTrialStart = (run) => {
+    // my own best run today on this track runs next to me
+    const data = trials.ghost(run.dist);
+    const me = cfg.characters.runners.find((r) => r.id === save.data.selectedRunner) ?? cfg.characters.runners[0];
+    game.setGhost(data ? { name: t('trialsGhostMe'), runner: me, data } : null);
+  };
+  onTrialEnd = (run, r) => {
+    if (!r.finished) { trialsUI.open(); return; }
+    const ms = Math.round(r.time * 1000);
+    const rec = trials.record(run.dist, ms, game.recorder.encode(), save.data.selectedRunner);
+    const texts = rec.reward.map((x) => `${prizeIcon(x.type)} ${rewardText(x)}`);
+    for (const x of rec.reward) progress.grant(x, `⏱️ ${t('trialsNewBest')}`);
+    save.save();
+    setTimeout(() => meta.showPending(() => trialsUI.showResult(run.dist, ms, r.penalty, r.crashes, rec.newToday, rec.newBest, texts)), 900);
+  };
+  /** yesterday's time-trial ranks → top rewards (once a day, when the menu shows and the cloud is ready) */
+  let trialsChecked = false;
+  menuHooks.push(() => {
+    if (trialsChecked || !trials.enabled) return;
+    trialsChecked = true;
+    trials.checkYesterday().then((list) => {
+      for (const x of list) for (const rw of x.rewards) progress.grant(rw, `⏱️ ${t('trialsTopReward').replace('{n}', String(x.rank)).replace('{d}', `${x.dist}m`)}`);
+      if (list.length && ui.current === 'menu') meta.showPending(() => ui.show('menu'));
+    }).catch(() => { trialsChecked = false; });
+  });
+
   // ---- WhatsApp challenges (game over → ⚔️ אתגר חבר, menu → ⚔️)
   const duels = new Duels(cfg.leaderboard.duels, cloud, save, cal, lb);
   const duelsUI = new DuelsUI(ui, cfg, duels, audio, {
@@ -691,6 +730,7 @@ async function boot() {
     else if (duelsUI.back()) { /* handled */ }
     else if (seasonUI.back()) { /* handled */ }
     else if (storyUI.back()) { /* handled */ }
+    else if (trialsUI.back()) { /* handled */ }
     else if (screen === 'duelResult') (document.querySelector('#dr-ok') as HTMLElement).click();
     else if (game.state === 'running' || ui.counting) pauseIfRunning();
     else if (game.state === 'paused') resumeWithCountdown();
@@ -705,7 +745,7 @@ async function boot() {
     else CapApp.exitApp();
   }).catch(() => {});
 
-  if (import.meta.env.DEV) Object.assign(window as any, { game, cloud, save, cal, progress, lb, meta, checkBlock, wheelUI, eco, duels, duelsUI, season, seasonUI, story, storyUI });
+  if (import.meta.env.DEV) Object.assign(window as any, { game, cloud, save, cal, progress, lb, meta, checkBlock, wheelUI, eco, duels, duelsUI, season, seasonUI, story, storyUI, trials, trialsUI });
   // missions are checked twice a second during a run (toast as soon as one is done)
   let missionTimer = 0;
   const loop = () => {

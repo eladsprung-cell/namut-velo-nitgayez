@@ -583,3 +583,17 @@ h1, h2, .bo-amount, .score { font-weight: 800; letter-spacing: .2px; }
 .sy-goal-line span{flex:1}
 .sy-goal-line small{opacity:.8;font-size:12px}
 .sy-rewards{margin:4px 0 8px;font-weight:600;line-height:1.6}
+.tr-sub{text-align:center;font-size:13px}
+.tr-cards{display:flex;gap:8px;margin:8px 0 2px}
+.tr-card{flex:1;flex-direction:column;align-items:stretch;gap:4px;text-align:center}
+.tr-d{font-weight:800;font-size:18px}
+.tr-best{display:flex;flex-direction:column;font-size:12px;opacity:.9}
+.tr-best b{font-variant-numeric:tabular-nums;direction:ltr;unicode-bidi:isolate}
+.tr-card .btn{margin-top:4px;padding:8px}
+.tr-tabs,.tr-dists{padding:6px 0 2px}
+.tr-list{display:flex;flex-direction:column;gap:5px;min-height:120px}
+.tr-list b{font-variant-numeric:tabular-nums;direction:ltr;unicode-bidi:isolate}
+.tq-time{font-size:52px;font-weight:900;color:#ffd34d;font-variant-numeric:tabular-nums;direction:ltr;margin:4px 0}
+.tq-badges{display:flex;flex-direction:column;gap:6px;align-items:center;margin:10px 0}
+.tq-badge{background:rgba(255,255,255,.12);border-radius:999px;padding:5px 14px;font-weight:700}
+.tq-badge.gold{background:linear-gradient(90deg,#c89b2a,#ffd34d);color:#2a1a00}
