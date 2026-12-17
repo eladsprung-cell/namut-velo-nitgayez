@@ -297,3 +297,41 @@
 ## פאנל דיבאג (רק לך)
 - הגדרות → ללחוץ 7 פעמים מהר על שורת הגרסה.
 - שוטרים מהר (×20), חג (אוטומטי / בלי / כל חג), שעה ביום, גשם, ואיפוס פרס החג.
+
+## שיעור משעמם (`game.json` → `powerups.boring`)
+- `worldSpeed` – מהירות העולם בזמן הכוח (0.45 = 45%). השחקן עצמו נשאר במהירות רגילה.
+- `fadeSeconds` – כמה זמן לוקח להאט ולחזור למהירות רגילה. `musicRate` – מהירות המוזיקה בזמן הכוח.
+- משך הכוח: `powerups.durations.boring` (`base` + `perLevel` לכל שדרוג, 6 רמות). מחירי שדרוג: `economy.json` → `upgrades`.
+- הסיכוי להופיע במסלול: `powerups.weights.boring`. בגלגל ובתיבות: `boringUp` ב-`economy.json`.
+
+## מצב סיפור (`assets/config/story.json`)
+- `chapters` – המפות (ישיבה, אפרת, אוטובוס). `completeReward` = הפרס על השלמת כל השלבים במפה.
+- `levels` – כל שלב: `id`, `chapter`, `seed` (קובע את המסלול, תמיד אותו מסלול), `length` במטרים, `timeLimit` בשניות (לא חובה), `items` (`{kind: gemara|bag, count}` לאיסוף), `bossAtStart`, `policeAtStart`.
+- `stars` – שתי מטרות לכוכב 2 ו-3. סוגים: `currency` (לאסוף X), `noStumbles`, `time` (לסיים תוך X שניות), `noPowerups`.
+- `rewards` – שלושה פרסים, אחד לכל כוכב (ניתנים פעם אחת).
+- להוספת שלב: מוסיפים עוד אובייקט ל-`levels` עם `seed` חדש. השלבים נפתחים לפי הסדר בקובץ.
+- `game.json` → `story`: `stumbleSlow` (כמה מאט מעידה), `bossStartMeters`, `policeCloseSeconds`.
+
+## ריצה נגד הזמן (`assets/config/trials.json`)
+- `distances` – המרחקים (1000, 2500). `crashPenalty` – כמה שניות מוסיפה התנגשות.
+- `maps` – המפות שמתחלפות לפי היום. `topCount` – כמה שורות מוצגות בטבלה.
+- `personalBestReward` – פרס על שבירת שיא אישי (פעם ביום לכל מרחק).
+- `topRewards` – פרסים לפי מקום בטבלת אתמול (`maxRank` = עד איזה מקום). המשחק בודק את הדירוג של אתמול בפתיחה הראשונה למחרת.
+
+## מבצעי היום (`assets/config/deals.json`)
+- `count` – כמה מבצעים ביום. `discount` – טווח ההנחה באחוזים. `weights` – כמה כל סוג מופיע.
+- `keysPack` – חבילת המפתחות (כמות ומחיר לפני הנחה).
+- המבצעים מתחלפים בחצות (שעון ישראל) ושווים לכולם. אפשר לעקוף אותם מאפליקציית הניהול (נשמר ב-Firestore → `deals/{day}`).
+
+## תזכורות יומיות (`assets/config/reminders.json`)
+- `hour`, `minute` – שעת התזכורת (שעון ישראל). `daysAhead` – לכמה ימים מראש לתזמן.
+- `title`, `messages` – הכותרת וההודעות (עברית ואנגלית), מתחלפות כל יום.
+- התזכורת לא נשלחת ביום ששיחקת בו. אפשר לכבות בהגדרות.
+
+## הגדרות מרחוק ואפליקציית הניהול
+- כל קבצי ההגדרות (economy, game, characters, boards, missions, challenges, events, leaderboard, season, holidays, story, trials, deals, reminders) נקראים קודם מהקבצים במשחק, ואז שינויים מ-Firestore → `config/{שם הקובץ}` נכתבים מעליהם.
+- רק השינויים נשמרים ב-Firestore, לא כל הקובץ. בלי אינטרנט המשחק משתמש בשינויים האחרונים ששמר, או בקבצים המקוריים.
+- שינוי באפליקציית הניהול מגיע לשחקנים בפתיחה הבאה של המשחק, בלי עדכון.
+- מנהלים: Firestore → `admins/{email}`. המנהל הראשון נוסף מ-`admin/admins.seed.json` בהרצה הבאה של Publish update (רק אם הרשימה ריקה). אחר כך מוסיפים ומסירים מנהלים מתוך האפליקציה.
+- כל פעולה של מנהל נרשמת ב-`adminLog`.
+- התראה לכל השחקנים: האפליקציה שומרת בקשה ב-`pushRequests`, ו-GitHub (בריפו releases) שולח אותה בתוך 10 דקות.

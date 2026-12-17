@@ -14,6 +14,7 @@ service cloud.firestore {
     // Player progress (cloud save). Each player (guest or signed in) can only touch their own document.
     match /users/{uid} {
       allow read, delete: if request.auth != null && request.auth.uid == uid;
+      allow read: if isAdmin();
       allow create, update: if request.auth != null && request.auth.uid == uid
         && request.resource.data.keys().hasOnly(['v', 'savedAt', 'updatedAt', 'data'])
         && request.resource.data.v is int
@@ -39,7 +40,9 @@ service cloud.firestore {
         && request.resource.data.score > 0 && request.resource.data.score <= 50000000
         && request.resource.data.runner is string && request.resource.data.runner.size() <= 32
         && request.resource.data.updatedAt == request.time
-        && (resource == null || request.resource.data.score >= resource.data.score);
+        && (resource == null || request.resource.data.score >= resource.data.score)
+        && notBanned();
+      allow delete: if isAdmin();
     }
 
     // ---------------------------------------------------------------- friends & groups
@@ -52,6 +55,7 @@ service cloud.firestore {
     // only its owner writes it.
     match /profiles/{uid} {
       allow get: if request.auth != null;
+      allow list: if isAdmin();
       allow create, update: if member() && request.auth.uid == uid
         && request.resource.data.keys().hasOnly(['name', 'best', 'week', 'weekScore', 'runner', 'updatedAt'])
         && request.resource.data.name is string
@@ -156,13 +160,17 @@ service cloud.firestore {
       allow read: if request.auth != null;
       allow create, update: if request.auth != null && request.auth.uid == uid
         && okTrial() && isRecentDay(tid.split('_')[0])
-        && (resource == null || request.resource.data.ms <= resource.data.ms);
+        && (resource == null || request.resource.data.ms <= resource.data.ms)
+        && notBanned();
+      allow delete: if isAdmin();
     }
     match /trialsAll/{dist}/times/{uid} {
       allow read: if request.auth != null;
       allow create, update: if request.auth != null && request.auth.uid == uid
         && okTrial()
-        && (resource == null || request.resource.data.ms <= resource.data.ms);
+        && (resource == null || request.resource.data.ms <= resource.data.ms)
+        && notBanned();
+      allow delete: if isAdmin();
     }
     function okTrial() {
       return request.resource.data.keys().hasOnly(['name', 'ms', 'runner', 'updatedAt'])
@@ -178,6 +186,50 @@ service cloud.firestore {
       return day.size() == 10
         && request.time > start - duration.value(4, 'h')
         && request.time < start + duration.value(1, 'd') + duration.value(4, 'h');
+    }
+
+    // ---------------------------------------------------------------- admin app
+    // Remote config: config/{file} { json, updatedAt, by }: overrides of the game's config files.
+    match /config/{file} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+    // The admin list (lower-case emails). Admins add / remove admins in the app.
+    match /admins/{email} {
+      allow read, write: if isAdmin();
+    }
+    // Every admin action, written by the admin app; nobody edits or deletes it.
+    match /adminLog/{id} {
+      allow read: if isAdmin();
+      allow create: if isAdmin() && request.resource.data.email == request.auth.token.email.lower()
+        && request.resource.data.at == request.time;
+    }
+    // A player's email for the admin search (written by the game for signed-in players).
+    match /accounts/{uid} {
+      allow read: if isAdmin();
+      allow create, update: if member() && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(['email', 'name', 'updatedAt'])
+        && request.resource.data.email is string && request.resource.data.email.size() <= 120
+        && request.resource.data.name is string && request.resource.data.name.size() <= 40
+        && request.resource.data.updatedAt == request.time;
+    }
+    // Rewards / items / resets from an admin; the game applies them once and deletes them.
+    match /grants/{uid}/items/{id} {
+      allow read, delete: if (request.auth != null && request.auth.uid == uid) || isAdmin();
+      allow create: if isAdmin();
+    }
+    // Banned players can't write to the leaderboards.
+    match /bans/{uid} {
+      allow get: if (request.auth != null && request.auth.uid == uid) || isAdmin();
+      allow list, write: if isAdmin();
+    }
+    // Push notifications to all players: the admin app asks, a GitHub job sends them (every ~10 minutes).
+    match /pushRequests/{id} {
+      allow read: if isAdmin();
+      allow create: if isAdmin() && request.resource.data.status == 'pending';
+    }
+    function notBanned() {
+      return !exists(/databases/$(database)/documents/bans/$(request.auth.uid));
     }
 
     // Admins: admins/{email} documents (lower-case email), managed from the admin app.

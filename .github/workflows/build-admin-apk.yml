@@ -1,0 +1,43 @@
+name: Build admin APK
+
+# The admin app ("נמות ולא נתגייז – ניהול") is a separate Android app on the same Firebase project.
+# Run it from the Actions tab (Build admin APK → Run workflow), or it runs by itself when admin/ changes.
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['admin/**', '.github/workflows/build-admin-apk.yml']
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - run: npm ci
+      - run: npm run admin:build
+      - name: Sync Capacitor
+        working-directory: admin
+        run: npx cap sync android
+      - name: Gradle build
+        working-directory: admin/android
+        run: chmod +x gradlew && ./gradlew assembleDebug --no-daemon
+      - name: Rename APK
+        run: cp admin/android/app/build/outputs/apk/debug/app-debug.apk namut-admin-${{ github.run_number }}.apk
+      - name: Publish as a release (easy download from the phone)
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: admin-build-${{ github.run_number }}
+          name: Admin build ${{ github.run_number }}
+          body: "Admin app APK from commit ${{ github.sha }}"
+          files: namut-admin-*.apk

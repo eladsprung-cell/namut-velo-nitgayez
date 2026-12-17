@@ -10,7 +10,9 @@
     "android:sync": "npm run build && npx cap sync android",
     "android:apk": "npm run android:sync && cd android && ./gradlew assembleDebug",
     "publish-update": "node scripts/publish-update.mjs",
-    "emulators": "firebase emulators:start --only auth,firestore --project namut-velo-nitgayez"
+    "emulators": "firebase emulators:start --only auth,firestore --project namut-velo-nitgayez",
+    "admin:dev": "vite --config admin/vite.config.ts",
+    "admin:build": "vite build --config admin/vite.config.ts"
   },
   "dependencies": {
     "@capacitor-firebase/authentication": "^7.5.0",

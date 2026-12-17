@@ -87,6 +87,24 @@ jobs:
           if gh api "repos/${RELEASES_REPO}/pages" >/dev/null 2>&1; then echo "✓ Link page on GitHub Pages"
           elif gh api -X POST "repos/${RELEASES_REPO}/pages" -f 'source[branch]=main' -f 'source[path]=/docs' >/dev/null 2>&1; then echo "✓ GitHub Pages turned on for the link page"
           else echo "::warning::Could not turn on GitHub Pages. Turn it on once: ${RELEASES_REPO} → Settings → Pages → Deploy from a branch → main, /docs"; fi
+      - name: Admin push job (in the public releases repo)
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ secrets.RELEASES_TOKEN }}
+        run: |
+          # the admin app's "send a notification to everyone" is sent by a job every ~10 minutes; it runs in the
+          # public releases repo because public repos have free GitHub Actions minutes
+          [ -d rel ] || git clone -q "https://x-access-token:${GH_TOKEN}@github.com/${RELEASES_REPO}.git" rel
+          mkdir -p rel/admin-job rel/.github/workflows
+          cp scripts/admin-push.mjs rel/admin-job/admin-push.mjs
+          node -p "require('./assets/config/app.json').updatesTopic" > rel/admin-job/topic.txt
+          cp admin/releases-job/admin-push.yml rel/.github/workflows/admin-push.yml
+          cd rel
+          git add -A
+          if ! git diff --cached --quiet; then
+            git -c user.name="github-actions" -c user.email="github-actions@users.noreply.github.com" commit -qm "Admin push job"
+            git push -q origin HEAD && echo "✓ Admin push job installed" || echo "::warning::Could not push the admin push job (the RELEASES_TOKEN needs the Workflows permission)"
+          else echo "✓ Admin push job up to date"; fi
       - name: Update Firestore + send notification
         env:
           FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}

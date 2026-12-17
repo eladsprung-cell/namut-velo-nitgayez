@@ -523,5 +523,7 @@
   "dealsNone": "You already own everything in today's deals. New ones tomorrow!",
   "dealBought": "Bought",
   "dealKeys": "Key pack",
-  "reminders": "Daily reminders"
+  "reminders": "Daily reminders",
+  "adminGift": "A gift from the team",
+  "adminReset": "Your high score was reset by the team"
 }

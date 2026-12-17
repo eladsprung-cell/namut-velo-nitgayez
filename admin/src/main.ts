@@ -1,0 +1,657 @@
+// "נמות ולא נתגייז – ניהול": the admin app. A separate Android app on the same Firebase project as the game.
+// Only emails on the Firestore admin list (admins/{email}) get in, and firestore.rules enforce it for every
+// read / write, not only this screen. Every change is written to adminLog (who, what, when).
+import './style.css';
+import { initializeApp } from 'firebase/app';
+import * as A from 'firebase/auth';
+import * as F from 'firebase/firestore';
+import { Capacitor } from '@capacitor/core';
+import { mergeOverride, diffOverride } from '../../src/core/RemoteConfig';
+import { Calendar } from '../../src/core/Calendar';
+import { Deals, DealItem, DealKind } from '../../src/core/Deals';
+import cloudCfg from '../../assets/config/cloud.json';
+import economy from '../../assets/config/economy.json';
+import game from '../../assets/config/game.json';
+import characters from '../../assets/characters/characters.json';
+import boards from '../../assets/config/skateboards.json';
+import events from '../../assets/config/events.json';
+import season from '../../assets/config/season.json';
+import holidays from '../../assets/config/holidays.json';
+import trials from '../../assets/config/trials.json';
+import deals from '../../assets/config/deals.json';
+import reminders from '../../assets/config/reminders.json';
+import challenges from '../../assets/config/challenges.json';
+import story from '../../assets/config/story.json';
+import leaderboard from '../../assets/config/leaderboard.json';
+import missions from '../../assets/config/missions.json';
+
+// ------------------------------------------------------------------ setup
+type Json = any; // config files are free-form JSON
+const FILES: Record<string, { label: string; base: Json }> = {
+  economy: { label: '💰 כלכלה (מחירים, תיבות, גלגל)', base: economy },
+  game: { label: '🎮 משחק (מהירות, שוטרים, בוס, כוחות)', base: game },
+  characters: { label: '🧑‍🎓 דמויות ושוטרים', base: characters },
+  boards: { label: '🛹 סקייטבורדים', base: boards },
+  events: { label: '📅 אירועי ימי השבוע / שבת', base: events },
+  holidays: { label: '🕎 חגים', base: holidays },
+  season: { label: '🎓 עונה', base: season },
+  trials: { label: '⏱️ ריצה נגד הזמן', base: trials },
+  deals: { label: '🔥 מבצעי היום', base: deals },
+  reminders: { label: '🔔 תזכורות', base: reminders },
+  challenges: { label: '🎯 משימות', base: challenges },
+  missions: { label: '📋 סטים של משימות', base: missions },
+  story: { label: '📖 מצב סיפור', base: story },
+  leaderboard: { label: '🏆 טבלאות וחברים', base: leaderboard },
+};
+const clone = <T>(x: T): T => JSON.parse(JSON.stringify(x));
+const esc = (s: unknown) => String(s ?? '').replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+const $ = <T extends HTMLElement = HTMLElement>(sel: string, root: ParentNode = document) => root.querySelector(sel) as T;
+const html = (s: string) => { const d = document.createElement('div'); d.innerHTML = s.trim(); return d.firstElementChild as HTMLElement; };
+
+const fbApp = initializeApp(cloudCfg.firebase);
+const auth = A.getAuth(fbApp);
+const db = F.getFirestore(fbApp);
+if (import.meta.env.DEV && new URLSearchParams(location.search).has('emu')) {
+  A.connectAuthEmulator(auth, 'http://127.0.0.1:9099', { disableWarnings: true });
+  F.connectFirestoreEmulator(db, '127.0.0.1', 8080);
+}
+const cal = new Calendar(events as Json);
+const GOOGLE = Capacitor.isNativePlatform() ? import.meta.env.VITE_ADMIN_GOOGLE === '1' : true;
+
+let me = { email: '', uid: '' };
+/** working copies: base + remote override, edited in the app */
+const work: Record<string, Json> = {};
+const remote: Record<string, Json> = {};
+const dirty = new Set<string>();
+
+async function log(action: string, details: Record<string, unknown> = {}) {
+  await F.addDoc(F.collection(db, 'adminLog'), { email: me.email, action, details: JSON.parse(JSON.stringify(details)), at: F.serverTimestamp() });
+}
+function toast(text: string, bad = false) {
+  const t = html(`<div class="toast${bad ? ' bad' : ''}">${esc(text)}</div>`);
+  document.body.appendChild(t);
+  setTimeout(() => t.classList.add('show'), 10);
+  setTimeout(() => { t.classList.remove('show'); setTimeout(() => t.remove(), 300); }, 2600);
+}
+async function busy<T>(btn: HTMLElement | null, fn: () => Promise<T>): Promise<T | undefined> {
+  btn?.setAttribute('disabled', '');
+  try { return await fn(); }
+  catch (e) { console.error(e); toast(`שגיאה: ${(e as Error).message ?? e}`, true); return undefined; }
+  finally { btn?.removeAttribute('disabled'); }
+}
+
+// ------------------------------------------------------------------ sign-in
+const app = $('#app');
+function loginScreen(msg = '') {
+  app.innerHTML = `
+    <div class="login">
+      <div class="logo">🛡️</div>
+      <h1>נמות ולא נתגייז</h1>
+      <div class="muted">אפליקציית ניהול</div>
+      ${msg ? `<div class="msg">${msg}</div>` : ''}
+      ${GOOGLE ? `<button class="btn big" id="g">התחברות עם Google</button><div class="or">או</div>` : ''}
+      <input id="em" type="email" placeholder="אימייל" autocomplete="username" dir="ltr">
+      <input id="pw" type="password" placeholder="סיסמה" autocomplete="current-password" dir="ltr">
+      <button class="btn" id="in">התחברות</button>
+      <div class="row"><button class="link" id="new">יצירת חשבון</button><button class="link" id="forgot">שכחתי סיסמה</button></div>
+    </div>`;
+  const em = () => $<HTMLInputElement>('#em').value.trim(), pw = () => $<HTMLInputElement>('#pw').value;
+  $('#g')?.addEventListener('click', () => busy($('#g'), googleSignIn));
+  $('#in').addEventListener('click', () => busy($('#in'), () => A.signInWithEmailAndPassword(auth, em(), pw())));
+  $('#new').addEventListener('click', () => busy($('#new'), async () => {
+    const c = await A.createUserWithEmailAndPassword(auth, em(), pw());
+    await A.sendEmailVerification(c.user);
+    toast('נשלח מייל אימות. אחרי האימות צריך להתחבר מחדש');
+  }));
+  $('#forgot').addEventListener('click', () => busy($('#forgot'), async () => { await A.sendPasswordResetEmail(auth, em()); toast('נשלח מייל לאיפוס סיסמה'); }));
+}
+
+async function googleSignIn() {
+  if (!Capacitor.isNativePlatform()) { await A.signInWithPopup(auth, new A.GoogleAuthProvider()); return; }
+  const { FirebaseAuthentication } = await import('@capacitor-firebase/authentication');
+  const r = await FirebaseAuthentication.signInWithGoogle({ skipNativeAuth: true } as Json);
+  const idToken = r.credential?.idToken;
+  if (!idToken) throw new Error('Google sign-in cancelled');
+  await A.signInWithCredential(auth, A.GoogleAuthProvider.credential(idToken));
+}
+
+function noAccess(u: A.User) {
+  app.innerHTML = `
+    <div class="login">
+      <div class="logo">⛔</div>
+      <h1>אין גישה</h1>
+      <div class="muted" dir="ltr">${esc(u.email)}</div>
+      <div class="msg">${u.emailVerified ? 'החשבון הזה לא ברשימת המנהלים. מנהל קיים יכול להוסיף אותו במסך "מנהלים".'
+        : 'צריך לאמת את כתובת המייל (נשלח מייל עם קישור), ואז להתחבר מחדש.'}</div>
+      ${u.emailVerified ? '' : '<button class="btn" id="ver">שליחת מייל אימות שוב</button>'}
+      <button class="btn gray" id="out">התנתקות</button>
+    </div>`;
+  $('#ver')?.addEventListener('click', () => busy($('#ver'), async () => { await A.sendEmailVerification(u); toast('נשלח'); }));
+  $('#out').addEventListener('click', () => A.signOut(auth));
+}
+
+A.onAuthStateChanged(auth, async (u) => {
+  if (!u || u.isAnonymous) { loginScreen(); return; }
+  app.innerHTML = '<div class="login"><div class="logo">⏳</div></div>';
+  me = { email: (u.email ?? '').toLowerCase(), uid: u.uid };
+  try {
+    await u.getIdToken(true); // fresh token (email_verified)
+    const a = await F.getDoc(F.doc(db, 'admins', me.email)); // the rules allow this only for admins
+    if (!a.exists()) throw new Error('not admin');
+  } catch { noAccess(u); return; }
+  await loadRemote();
+  shell();
+});
+
+// ------------------------------------------------------------------ remote config
+async function loadRemote() {
+  const snap = await F.getDocs(F.collection(db, 'config'));
+  for (const k of Object.keys(remote)) delete remote[k];
+  snap.forEach((d) => { try { remote[d.id] = JSON.parse(String(d.data().json ?? 'null')); } catch { /* bad doc */ } });
+  for (const [k, f] of Object.entries(FILES)) work[k] = mergeOverride(clone(f.base), remote[k] ? clone(remote[k]) : undefined);
+  dirty.clear();
+}
+async function saveFiles(files = [...dirty]) {
+  for (const k of files) {
+    const ov = diffOverride(FILES[k].base, work[k]);
+    const ref = F.doc(db, 'config', k);
+    if (ov === undefined) await F.deleteDoc(ref);
+    else await F.setDoc(ref, { json: JSON.stringify(ov), updatedAt: F.serverTimestamp(), by: me.email });
+    await log('config', { file: k, override: ov ?? null });
+    remote[k] = ov;
+    dirty.delete(k);
+  }
+  paintSaveBar();
+  toast('נשמר. השחקנים יקבלו את השינוי בפתיחה הבאה של המשחק');
+}
+
+/** get / set a value by path ['wheel','slots',3,'weight'] */
+const getAt = (o: Json, p: (string | number)[]) => p.reduce((x, k) => (x == null ? x : x[k]), o);
+function setAt(o: Json, p: (string | number)[], v: unknown) {
+  const last = p[p.length - 1];
+  getAt(o, p.slice(0, -1))[last] = v;
+}
+const changed = (file: string, p: (string | number)[]) => JSON.stringify(getAt(FILES[file].base, p)) !== JSON.stringify(getAt(work[file], p));
+
+/** an input bound to work[file] at path */
+function field(file: string, p: (string | number)[], label: string, opts: { suffix?: string; onInput?: () => void } = {}) {
+  const v = getAt(work[file], p);
+  const def = getAt(FILES[file].base, p);
+  const row = html(`<label class="field"><span class="lbl">${esc(label)}</span></label>`);
+  let input: HTMLInputElement;
+  if (typeof v === 'boolean') {
+    input = html(`<input type="checkbox" ${v ? 'checked' : ''}>`) as HTMLInputElement;
+    input.addEventListener('change', () => { setAt(work[file], p, input.checked); mark(); });
+  } else if (typeof v === 'number') {
+    input = html(`<input type="number" inputmode="decimal" step="any" value="${v}" dir="ltr">`) as HTMLInputElement;
+    input.addEventListener('input', () => { const n = Number(input.value); if (input.value !== '' && Number.isFinite(n)) { setAt(work[file], p, n); mark(); } });
+  } else if (Array.isArray(v) && v.every((x) => typeof x === 'number' || typeof x === 'string')) {
+    input = html(`<input type="text" value="${esc(v.join(', '))}" dir="ltr">`) as HTMLInputElement;
+    input.addEventListener('input', () => {
+      const parts = input.value.split(',').map((x) => x.trim()).filter((x) => x !== '');
+      setAt(work[file], p, parts.map((x) => (typeof v[0] === 'number' || /^-?\d+(\.\d+)?$/.test(x) ? Number(x) : x)));
+      mark();
+    });
+  } else {
+    input = html(`<input type="text" value="${esc(v)}">`) as HTMLInputElement;
+    input.addEventListener('input', () => { setAt(work[file], p, input.value); mark(); });
+  }
+  row.appendChild(input);
+  if (opts.suffix) row.appendChild(html(`<span class="suf">${esc(opts.suffix)}</span>`));
+  const reset = html(`<button class="reset" title="ברירת מחדל: ${esc(JSON.stringify(def))}">↺</button>`);
+  reset.addEventListener('click', (e) => { e.preventDefault(); setAt(work[file], p, clone(def)); mark(); rerender(); });
+  row.appendChild(reset);
+  const paint = () => row.classList.toggle('changed', changed(file, p));
+  function mark() { dirty.add(file); paint(); paintSaveBar(); opts.onInput?.(); }
+  paint();
+  return row;
+}
+
+function paintSaveBar() {
+  const bar = $('#savebar');
+  if (!bar) return;
+  bar.hidden = dirty.size === 0;
+  $('#savebar-n').textContent = String(dirty.size);
+}
+
+// ------------------------------------------------------------------ shell / navigation
+type Page = 'prices' | 'odds' | 'gameplay' | 'deals' | 'players' | 'push' | 'versions' | 'admins' | 'log';
+const PAGES: [Page, string][] = [
+  ['prices', '💰 מחירים'], ['odds', '🎲 סיכויים'], ['gameplay', '🎉 אירועים והגדרות'], ['deals', '🔥 מבצעים'],
+  ['players', '👤 שחקנים'], ['push', '📣 התראות'], ['versions', '📦 גרסאות'], ['admins', '🛡️ מנהלים'], ['log', '📜 יומן'],
+];
+let page: Page = 'prices';
+let rerender: () => void = () => {};
+
+function shell() {
+  app.innerHTML = `
+    <header><b>🛡️ ניהול</b><span class="muted" dir="ltr">${esc(me.email)}</span><button class="link" id="out">התנתקות</button></header>
+    <nav id="nav">${PAGES.map(([p, l]) => `<button data-p="${p}">${l}</button>`).join('')}</nav>
+    <main id="main"></main>
+    <div id="savebar" hidden><span><b id="savebar-n"></b> קבצים עם שינויים שלא נשמרו</span>
+      <button class="btn gray small" id="discard">ביטול</button><button class="btn small" id="save">שמירה</button></div>`;
+  $('#out').addEventListener('click', () => { if (!dirty.size || confirm('יש שינויים שלא נשמרו. להתנתק?')) A.signOut(auth); });
+  document.querySelectorAll<HTMLButtonElement>('#nav button').forEach((b) => b.addEventListener('click', () => go(b.dataset.p as Page)));
+  $('#save').addEventListener('click', () => busy($('#save'), () => saveFiles()));
+  $('#discard').addEventListener('click', () => busy($('#discard'), async () => { await loadRemote(); paintSaveBar(); rerender(); }));
+  go(page);
+}
+
+function go(p: Page) {
+  page = p;
+  document.querySelectorAll<HTMLButtonElement>('#nav button').forEach((b) => b.classList.toggle('on', b.dataset.p === p));
+  $(`#nav [data-p="${p}"]`)?.scrollIntoView({ inline: 'center', block: 'nearest' });
+  const main = $('#main');
+  rerender = () => { main.innerHTML = ''; PAGE_FN[p](main); };
+  rerender();
+  paintSaveBar();
+}
+
+const section = (main: HTMLElement, title: string, note = '') => {
+  const s = html(`<section><h2>${title}</h2>${note ? `<div class="note">${note}</div>` : ''}</section>`);
+  main.appendChild(s);
+  return s;
+};
+const nameOf = (x: Json) => x?.name?.he ?? x?.id ?? '';
+/** the price the player sees (economy.priceMultiplier, rounded to 50, like the game) */
+const mult = (v: number) => { const k = work.economy?.priceMultiplier ?? 1; return k === 1 || !v ? v : Math.max(50, Math.round((v * k) / 50) * 50); };
+
+// ------------------------------------------------------------------ pages: prices / odds / gameplay
+function pagePrices(main: HTMLElement) {
+  const ec = work.economy;
+  let s = section(main, 'כללי', `מכפיל לכל המחירים בהגעת לתפילה (מעוגל ל-50). 1 = המחירים כמו שהם. <b>כל המחירים בעמוד הזה הם לפני המכפיל</b>: מחיר 500 עם מכפיל ${ec.priceMultiplier ?? 1} = ${mult(500)} במשחק. מחירים במפתחות לא מוכפלים.`);
+  s.appendChild(field('economy', ['priceMultiplier'], 'מכפיל מחירים'));
+  s = section(main, '⚡ שדרוגי כוחות', 'מחיר כל רמה (רמה 2 עד 6)');
+  ec.upgradePrices.forEach((_: number, i: number) => s.appendChild(field('economy', ['upgradePrices', i], `רמה ${i + 1}`, { suffix: '📖' })));
+  s = section(main, '🚀 בוסטרים ותיבות');
+  s.appendChild(field('economy', ['boosters', 'skateboards', 'price'], 'סקייטבורד אחד', { suffix: '📖' }));
+  s.appendChild(field('economy', ['boosters', 'skateboards', 'packPrice'], 'חבילת סקייטבורדים', { suffix: '📖' }));
+  s.appendChild(field('economy', ['boosters', 'skateboards', 'packAmount'], 'כמה בחבילה'));
+  s.appendChild(field('economy', ['boosters', 'headstart', 'price'], 'זינוק', { suffix: '📖' }));
+  s.appendChild(field('economy', ['boosters', 'scoreBooster', 'price'], 'מכפיל ניקוד', { suffix: '📖' }));
+  s.appendChild(field('economy', ['mysteryBox', 'price'], 'תיבת הפתעה', { suffix: '📖' }));
+  s.appendChild(field('economy', ['superMysteryBox', 'priceKeys'], 'תיבת הפתעה סופר', { suffix: '🔑' }));
+  s.appendChild(field('economy', ['revive', 'baseKeys'], 'המשך אחרי פסילה (ראשון)', { suffix: '🔑' }));
+  s.appendChild(field('economy', ['revive', 'multiplierPerRevive'], 'מכפיל לכל המשך נוסף'));
+  s = section(main, '🎡 גלגל המזל');
+  s.appendChild(field('economy', ['wheel', 'priceCurrency'], 'סיבוב', { suffix: '📖' }));
+  s.appendChild(field('economy', ['wheel', 'priceKeys'], 'סיבוב', { suffix: '🔑' }));
+  s = section(main, '🧑‍🎓 דמויות', 'מחיר במפתחות (keyPrice) במקום הגעת לתפילה, אם יש');
+  work.characters.runners.forEach((r: Json, i: number) => {
+    if (r.exclusive) return;
+    s.appendChild(field('characters', ['runners', i, r.keyPrice ? 'keyPrice' : 'price'], nameOf(r), { suffix: r.keyPrice ? '🔑' : '📖' }));
+  });
+  s = section(main, '👮 סקינים של שוטרים');
+  (work.characters.police ?? []).forEach((r: Json, i: number) => s.appendChild(field('characters', ['police', i, 'price'], nameOf(r), { suffix: '📖' })));
+  s = section(main, '🛹 סקייטבורדים', 'מחיר + מחיר היכולת הנוספת במפתחות');
+  work.boards.boards.forEach((b: Json, i: number) => {
+    if (b.exclusive) return;
+    s.appendChild(field('boards', ['boards', i, 'price'], nameOf(b), { suffix: '📖' }));
+    s.appendChild(field('boards', ['boards', i, 'extraKeyPrice'], `${nameOf(b)} – יכולת נוספת`, { suffix: '🔑' }));
+  });
+}
+
+const PRIZE_HE: Record<string, string> = {
+  currency: 'הגעת לתפילה', jackpot: 'ג׳קפוט', keys: 'מפתחות', skateboards: 'סקייטבורדים', headstart: 'זינוק', scoreBooster: 'מכפיל ניקוד',
+  box: 'תיבה', superBox: 'תיבת סופר', runner: 'דמות', police: 'סקין שוטר', nothing: 'כלום', boringUp: 'שדרוג שיעור משעמם',
+};
+function oddsTable(main: HTMLElement, title: string, path: (string | number)[]) {
+  const list: Json[] = getAt(work.economy, path);
+  const s = section(main, title, 'משקל = סיכוי יחסי. האחוז מחושב מסכום כל המשקלים.');
+  const pct: HTMLElement[] = [];
+  const paint = () => {
+    const total = list.reduce((a, x) => a + (Number(x.weight) || 0), 0);
+    list.forEach((x, i) => { pct[i].textContent = total ? `${((Number(x.weight) || 0) / total * 100).toFixed(1)}%` : '—'; });
+  };
+  list.forEach((x, i) => {
+    const label = `${PRIZE_HE[x.type] ?? x.type}${x.amount ? ` ×${x.amount}` : ''}`;
+    const row = field('economy', [...path, i, 'weight'], label, { onInput: paint });
+    const p = html('<span class="pct"></span>');
+    pct.push(p);
+    row.insertBefore(p, row.querySelector('.reset'));
+    s.appendChild(row);
+    if (x.amount !== undefined && !['nothing', 'runner', 'police'].includes(x.type)) s.appendChild(field('economy', [...path, i, 'amount'], `${PRIZE_HE[x.type] ?? x.type} – כמות`));
+  });
+  paint();
+}
+function pageOdds(main: HTMLElement) {
+  oddsTable(main, '🎡 גלגל המזל', ['wheel', 'slots']);
+  oddsTable(main, '🎁 תיבת הפתעה', ['mysteryBox', 'prizes']);
+  oddsTable(main, '💎 תיבת הפתעה סופר', ['superMysteryBox', 'prizes']);
+}
+
+function pageGameplay(main: HTMLElement) {
+  let s = section(main, '⚡ הגדרות מהירות', 'הדברים שמשנים הכי הרבה. כל השאר בעורך המלא למטה.');
+  s.appendChild(field('game', ['police', 'joinEverySeconds'], 'שוטר חדש מצטרף כל', { suffix: 'שניות' }));
+  s.appendChild(field('game', ['police', 'max'], 'מקסימום שוטרים'));
+  s.appendChild(field('game', ['police', 'firstAtStart'], 'שוטר + כלב מההתחלה'));
+  s.appendChild(field('game', ['boss', 'enabled'], 'בן שושן פעיל'));
+  s.appendChild(field('game', ['boss', 'firstMeters'], 'בן שושן – פעם ראשונה אחרי', { suffix: 'מ׳' }));
+  s.appendChild(field('game', ['boss', 'everyMeters'], 'בן שושן – כל', { suffix: 'מ׳' }));
+  s.appendChild(field('game', ['speed', 'start'], 'מהירות התחלה', { suffix: 'מ׳/ש' }));
+  s.appendChild(field('game', ['speed', 'max'], 'מהירות מקסימלית', { suffix: 'מ׳/ש' }));
+  s.appendChild(field('game', ['speed', 'increasePerSecond'], 'האצה כל שנייה'));
+  s.appendChild(field('season', ['enabled'], 'עונה פעילה'));
+  s.appendChild(field('trials', ['enabled'], 'ריצה נגד הזמן פעילה'));
+  s.appendChild(field('deals', ['enabled'], 'מבצעי היום פעילים'));
+  s.appendChild(field('reminders', ['enabled'], 'תזכורות יומיות'));
+  s.appendChild(field('reminders', ['hour'], 'שעת התזכורת'));
+
+  s = section(main, '📅 אירועי ימי השבוע', 'אירוע לכל יום (מכפילים, סיכויים). enabled = פעיל.');
+  const days = work.events.days;
+  if (days && typeof days === 'object') tree(s, 'events', ['days'], days);
+
+  s = section(main, '🛠️ עורך מלא', 'כל ערך מכל קובץ הגדרות. ערך ששונה מסומן בצהוב; ↺ מחזיר לברירת המחדל. השורות האפורות הן הסברים.');
+  const pick = html(`<select>${Object.entries(FILES).map(([k, f]) => `<option value="${k}">${f.label}</option>`).join('')}</select>`) as HTMLSelectElement;
+  const holder = html('<div></div>');
+  const resetAll = html('<button class="btn gray small">החזרת כל הקובץ לברירת המחדל</button>');
+  s.append(pick, resetAll, holder);
+  const show = () => { holder.innerHTML = ''; tree(holder, pick.value, [], work[pick.value]); };
+  pick.addEventListener('change', show);
+  resetAll.addEventListener('click', () => { if (!confirm('להחזיר את כל הערכים בקובץ הזה לברירת המחדל?')) return; work[pick.value] = clone(FILES[pick.value].base); dirty.add(pick.value); paintSaveBar(); show(); });
+  show();
+}
+
+/** the full editor: every value of a config object (docs as grey notes) */
+function tree(parent: HTMLElement, file: string, p: (string | number)[], v: Json, depth = 0) {
+  if (v && typeof v === 'object' && !Array.isArray(v)) {
+    for (const [k, x] of Object.entries(v)) {
+      if (k.startsWith('_')) { if (typeof x === 'string' && depth < 3) parent.appendChild(html(`<div class="doc">${esc(x)}</div>`)); continue; }
+      if (x && typeof x === 'object' && !(Array.isArray(x) && x.every((y) => typeof y !== 'object'))) {
+        const d = html(`<details><summary>${esc(k)}</summary></details>`) as HTMLDetailsElement;
+        parent.appendChild(d);
+        d.addEventListener('toggle', () => { if (d.open && d.children.length === 1) tree(d, file, [...p, k], x, depth + 1); }, { once: false });
+      } else parent.appendChild(field(file, [...p, k], k));
+    }
+  } else if (Array.isArray(v)) {
+    v.forEach((x, i) => {
+      if (x && typeof x === 'object') {
+        const label = x.id ?? x.type ?? x.name?.he ?? `#${i + 1}`;
+        const d = html(`<details><summary>${esc(label)}${x.weight !== undefined ? ` <small>(${x.weight})</small>` : ''}</summary></details>`) as HTMLDetailsElement;
+        parent.appendChild(d);
+        d.addEventListener('toggle', () => { if (d.open && d.children.length === 1) tree(d, file, [...p, i], x, depth + 1); });
+      } else parent.appendChild(field(file, [...p, i], `#${i + 1}`));
+    });
+  }
+}
+
+const PAGE_FN: Record<Page, (main: HTMLElement) => void> = {
+  prices: pagePrices, odds: pageOdds, gameplay: pageGameplay,
+  deals: (m) => pageDeals(m), players: (m) => pagePlayers(m), push: (m) => pagePush(m),
+  versions: (m) => pageVersions(m), admins: (m) => pageAdmins(m), log: (m) => pageLog(m),
+};
+
+// ------------------------------------------------------------------ daily deals
+const KIND_HE: Record<DealKind, string> = { runner: 'דמות', police: 'סקין שוטר', board: 'סקייטבורד', booster: 'בוסטר', box: 'תיבה', keys: 'חבילת מפתחות' };
+function dealIds(kind: DealKind): [string, string][] {
+  switch (kind) {
+    case 'runner': return work.characters.runners.filter((r: Json) => !r.exclusive).map((r: Json) => [r.id, nameOf(r)]);
+    case 'police': return (work.characters.police ?? []).filter((r: Json) => r.price > 0).map((r: Json) => [r.id, nameOf(r)]);
+    case 'board': return work.boards.boards.filter((b: Json) => !b.exclusive).map((b: Json) => [b.id, nameOf(b)]);
+    case 'booster': return [['skateboardsPack', 'חבילת סקייטבורדים'], ['headstart', 'זינוק'], ['scoreBooster', 'מכפיל ניקוד']];
+    case 'box': return [['normal', 'תיבת הפתעה'], ['super', 'תיבת סופר']];
+    case 'keys': return [['pack', `${work.deals.keysPack.amount} מפתחות`]];
+  }
+}
+function pageDeals(main: HTMLElement) {
+  const gen = new Deals(work.deals, { characters: work.characters, boards: work.boards, economy: work.economy } as Json, null as Json, null as Json, cal, null as Json);
+  const today = cal.dateKey();
+  section(main, '🔥 מבצעי היום', `כל יום בחצות (שעון ישראל) רשימה חדשה, זהה לכל השחקנים. מוצגים ${work.deals.count} הראשונים שהשחקן עוד לא קנה בעבר. אפשר לקבוע רשימה ידנית ליום מסוים.`);
+  for (const [day, title] of [[today, 'היום'], [Calendar.addDays(today, 1), 'מחר']] as const) {
+    const s = section(main, `${title} · ${day.split('-').reverse().join('.')}`);
+    const body = html('<div class="muted">טוען...</div>');
+    s.appendChild(body);
+    F.getDoc(F.doc(db, 'deals', day)).then((snap) => {
+      const manual = snap.exists() ? (snap.data().items as DealItem[]) : null;
+      body.innerHTML = '';
+      body.appendChild(html(`<div class="tag ${manual ? 'gold' : ''}">${manual ? `✋ נקבע ידנית (${esc(snap.data()!.by ?? '')})` : '🤖 אוטומטי'}</div>`));
+      const rows: DealItem[] = clone(manual ?? gen.generate(day));
+      const list = html('<div class="deal-rows"></div>');
+      body.appendChild(list);
+      const paint = () => {
+        list.innerHTML = '';
+        rows.forEach((it, i) => {
+          const b = gen.base(it);
+          const r = html(`<div class="deal-row">
+            <select class="k">${(Object.keys(KIND_HE) as DealKind[]).map((k) => `<option value="${k}" ${k === it.kind ? 'selected' : ''}>${KIND_HE[k]}</option>`).join('')}</select>
+            <select class="i">${dealIds(it.kind).map(([id, n]) => `<option value="${esc(id)}" ${id === it.id ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select>
+            <input class="o" type="number" value="${it.off}" dir="ltr"><span>%</span>
+            <span class="muted">${b ? (() => { const full = b.currency === 'keys' || it.kind === 'keys' ? b.full : mult(b.full); return `${full}→${Math.max(1, Math.round(full * (100 - it.off) / 100))} ${b.currency === 'keys' ? '🔑' : '📖'}`; })() : ''}</span>
+            <button class="reset x">✕</button></div>`);
+          $('.k', r).addEventListener('change', (e) => { it.kind = (e.target as HTMLSelectElement).value as DealKind; it.id = dealIds(it.kind)[0]?.[0]; paint(); });
+          $('.i', r).addEventListener('change', (e) => { it.id = (e.target as HTMLSelectElement).value; paint(); });
+          $('.o', r).addEventListener('change', (e) => { it.off = Math.max(0, Math.min(95, Number((e.target as HTMLInputElement).value) || 0)); paint(); });
+          $('.x', r).addEventListener('click', () => { rows.splice(i, 1); paint(); });
+          if (i >= work.deals.count) r.classList.add('extra');
+          list.appendChild(r);
+        });
+      };
+      paint();
+      const add = html('<button class="btn gray small">+ מבצע</button>');
+      add.addEventListener('click', () => { rows.push({ kind: 'box', id: 'normal', off: 30 }); paint(); });
+      const save = html('<button class="btn small">שמירה כרשימה ידנית</button>');
+      save.addEventListener('click', () => busy(save, async () => {
+        const items = rows.map((r) => ({ kind: r.kind, id: r.id ?? '', off: r.off }));
+        await F.setDoc(F.doc(db, 'deals', day), { items, by: me.email, updatedAt: F.serverTimestamp() });
+        await log('deals', { day, items });
+        toast('נשמר'); rerender();
+      }));
+      body.append(add, save);
+      if (manual) {
+        const auto = html('<button class="btn gray small">חזרה לאוטומטי</button>');
+        auto.addEventListener('click', () => busy(auto, async () => { await F.deleteDoc(F.doc(db, 'deals', day)); await log('dealsAuto', { day }); toast('חזר לאוטומטי'); rerender(); }));
+        body.appendChild(auto);
+      }
+    }).catch((e) => { body.textContent = `שגיאה: ${e.message}`; });
+  }
+}
+
+// ------------------------------------------------------------------ players
+const GRANT_TYPES: [string, string][] = [
+  ['currency', '📖 הגעת לתפילה'], ['keys', '🔑 מפתחות'], ['skateboards', '🛹 סקייטבורדים'], ['headstart', '🚀 זינוק'],
+  ['scoreBooster', '⭐ מכפיל ניקוד'], ['box', '🎁 תיבת הפתעה'], ['superBox', '💎 תיבת סופר'], ['boringUp', '😴 שדרוג שיעור משעמם'],
+  ['runner', '🧑‍🎓 דמות'], ['board', '🛹 סקייטבורד (פריט)'], ['police', '👮 סקין שוטר'],
+];
+async function findPlayer(q: string): Promise<string[]> {
+  q = q.trim();
+  if (!q) return [];
+  if (q.includes('@')) {
+    const s = await F.getDocs(F.query(F.collection(db, 'accounts'), F.where('email', '==', q.toLowerCase()), F.limit(10)));
+    return s.docs.map((d) => d.id);
+  }
+  const ids = new Set<string>();
+  if (/^[A-Za-z0-9]{4,12}$/.test(q)) {
+    const c = await F.getDoc(F.doc(db, 'codes', q.toUpperCase())).catch(() => null);
+    if (c?.exists()) ids.add(String(c.data().uid));
+  }
+  if (q.length >= 20) {
+    const u = await F.getDoc(F.doc(db, 'users', q)).catch(() => null);
+    if (u?.exists()) ids.add(q);
+  }
+  const byName = await F.getDocs(F.query(F.collection(db, 'profiles'), F.where('name', '==', q), F.limit(10))).catch(() => null);
+  byName?.docs.forEach((d) => ids.add(d.id));
+  const byAcc = await F.getDocs(F.query(F.collection(db, 'accounts'), F.where('name', '==', q), F.limit(10))).catch(() => null);
+  byAcc?.docs.forEach((d) => ids.add(d.id));
+  // this week's leaderboard names (guests too)
+  const wk = await F.getDocs(F.query(F.collection(db, 'leaderboards', cal.weekId(), 'scores'), F.where('name', '==', q), F.limit(10))).catch(() => null);
+  wk?.docs.forEach((d) => ids.add(d.id));
+  return [...ids];
+}
+
+function pagePlayers(main: HTMLElement) {
+  const s = section(main, '🔎 חיפוש שחקן', 'לפי שם (בדיוק כמו בטבלה), אימייל (שחקנים מחוברים), קוד חבר, או מזהה (uid).');
+  const row = html('<div class="search"><input type="search" placeholder="שם / אימייל / קוד / uid"><button class="btn small">חיפוש</button></div>');
+  const out = html('<div></div>');
+  s.append(row, out);
+  const input = $<HTMLInputElement>('input', row);
+  const run = () => busy($('button', row), async () => {
+    out.innerHTML = '<div class="muted">מחפש...</div>';
+    const ids = await findPlayer(input.value);
+    out.innerHTML = ids.length ? '' : '<div class="muted">לא נמצא</div>';
+    for (const id of ids) out.appendChild(await playerCard(id));
+  });
+  $('button', row).addEventListener('click', run);
+  input.addEventListener('keydown', (e) => { if (e.key === 'Enter') run(); });
+}
+
+async function playerCard(uid: string): Promise<HTMLElement> {
+  const [u, p, a, b, w] = await Promise.all([
+    F.getDoc(F.doc(db, 'users', uid)).catch(() => null),
+    F.getDoc(F.doc(db, 'profiles', uid)).catch(() => null),
+    F.getDoc(F.doc(db, 'accounts', uid)).catch(() => null),
+    F.getDoc(F.doc(db, 'bans', uid)).catch(() => null),
+    F.getDoc(F.doc(db, 'leaderboards', cal.weekId(), 'scores', uid)).catch(() => null),
+  ]);
+  const d: Json = u?.exists() ? u.data().data ?? {} : {};
+  const name = p?.data()?.name ?? w?.data()?.name ?? d.nickname ?? '—';
+  const banned = !!b?.exists();
+  const lt = d.lifetime ?? {};
+  const card = html(`<div class="player${banned ? ' banned' : ''}">
+    <div class="ph"><b>${esc(name)}</b>${banned ? '<span class="tag red">חסום</span>' : ''}</div>
+    <div class="muted small" dir="ltr">${esc(uid)}${a?.exists() ? ` · ${esc(a.data().email)}` : ''}</div>
+    <div class="stats">
+      <span>📖 <b>${(d.currency ?? 0).toLocaleString()}</b></span><span>🔑 <b>${d.keys ?? 0}</b></span>
+      <span>🏆 שיא <b>${(d.highScore ?? 0).toLocaleString()}</b></span><span>📅 השבוע <b>${(w?.data()?.score ?? 0).toLocaleString()}</b></span>
+      <span>🏃 ריצות <b>${d.totalRuns ?? 0}</b></span><span>🧑‍🎓 דמויות <b>${(d.ownedRunners ?? []).length}</b></span>
+      <span>🛹 <b>${d.inventory?.skateboards ?? 0}</b> 🚀 <b>${d.inventory?.headstart ?? 0}</b> ⭐ <b>${d.inventory?.scoreBooster ?? 0}</b></span>
+      <span>📏 מטרים <b>${Math.round(lt.distance ?? 0).toLocaleString()}</b></span>
+    </div>
+    <div class="muted small">${u?.exists() ? `שמירה אחרונה: ${new Date(u.data().savedAt ?? 0).toLocaleString('he-IL')}` : 'אין שמירה בענן'}</div>
+    <div class="give"><select class="gt">${GRANT_TYPES.map(([k, l]) => `<option value="${k}">${l}</option>`).join('')}</select>
+      <select class="gi" hidden></select><input class="ga" type="number" value="100" dir="ltr"><input class="gn" type="text" placeholder="הודעה לשחקן (לא חובה)">
+      <button class="btn small gb">🎁 שליחה</button></div>
+    <div class="acts"><button class="btn gray small rh">איפוס שיא</button>
+      <button class="btn small ${banned ? 'gray' : 'red'} bn">${banned ? 'ביטול חסימה' : '⛔ חסימה מהטבלאות'}</button></div>
+  </div>`);
+  const gt = $<HTMLSelectElement>('.gt', card), gi = $<HTMLSelectElement>('.gi', card), ga = $<HTMLInputElement>('.ga', card);
+  const items = () => {
+    const k = gt.value;
+    const list: [string, string][] = k === 'runner' ? work.characters.runners.map((r: Json) => [r.id, nameOf(r)])
+      : k === 'board' ? work.boards.boards.map((r: Json) => [r.id, nameOf(r)]) : k === 'police' ? (work.characters.police ?? []).map((r: Json) => [r.id, nameOf(r)]) : [];
+    gi.hidden = !list.length; ga.hidden = !!list.length;
+    gi.innerHTML = list.map(([id, n]) => `<option value="${esc(id)}">${esc(n)}</option>`).join('');
+  };
+  gt.addEventListener('change', items);
+  items();
+  $('.gb', card).addEventListener('click', () => busy($('.gb', card), async () => {
+    const type = gt.value;
+    const g: Json = { type, note: $<HTMLInputElement>('.gn', card).value.trim().slice(0, 60), by: me.email, at: F.serverTimestamp() };
+    if (gi.hidden) { g.amount = Math.max(1, Math.min(1000000, Math.round(Number(ga.value) || 0))); } else g.id = gi.value;
+    await F.addDoc(F.collection(db, 'grants', uid, 'items'), g);
+    await log('grant', { uid, type, amount: g.amount ?? null, id: g.id ?? null, note: g.note });
+    toast('נשלח. השחקן יקבל את זה כשיפתח את המשחק');
+  }));
+  $('.rh', card).addEventListener('click', () => busy($('.rh', card), async () => {
+    if (!confirm(`לאפס את השיא של ${name}?`)) return;
+    await F.addDoc(F.collection(db, 'grants', uid, 'items'), { type: 'resetHigh', by: me.email, at: F.serverTimestamp() });
+    await F.deleteDoc(F.doc(db, 'leaderboards', cal.weekId(), 'scores', uid)).catch(() => {});
+    await log('resetHighScore', { uid, name });
+    toast('השיא יאופס (והשורה שלו בטבלת השבוע נמחקה)');
+  }));
+  $('.bn', card).addEventListener('click', () => busy($('.bn', card), async () => {
+    if (banned) {
+      await F.deleteDoc(F.doc(db, 'bans', uid));
+      await log('unban', { uid, name });
+      toast('החסימה בוטלה');
+    } else {
+      const reason = prompt(`סיבת החסימה של ${name}:`, 'רמאות');
+      if (reason === null) return;
+      await F.setDoc(F.doc(db, 'bans', uid), { reason: reason.slice(0, 200), by: me.email, at: F.serverTimestamp() });
+      // remove from the boards now
+      const dels = [F.deleteDoc(F.doc(db, 'leaderboards', cal.weekId(), 'scores', uid))];
+      for (const dist of work.trials.distances) {
+        dels.push(F.deleteDoc(F.doc(db, 'trialsAll', String(dist), 'times', uid)));
+        dels.push(F.deleteDoc(F.doc(db, 'trials', `${cal.dateKey()}_${dist}`, 'times', uid)));
+      }
+      await Promise.all(dels.map((x) => x.catch(() => {})));
+      await log('ban', { uid, name, reason });
+      toast('נחסם והוסר מהטבלאות');
+    }
+    card.replaceWith(await playerCard(uid));
+  }));
+  return card;
+}
+
+// ------------------------------------------------------------------ push / versions / admins / log
+function when(ts: Json) { const d = ts?.toDate?.(); return d ? d.toLocaleString('he-IL') : ''; }
+
+function pagePush(main: HTMLElement) {
+  const s = section(main, '📣 התראה לכל השחקנים', 'נשלחת תוך כ-10 דקות (משימה אוטומטית ב-GitHub). שחקנים באנגלית מקבלים את הטקסט באנגלית, ואם הוא ריק – את העברי.');
+  const f = html(`<div class="form">
+    <input id="th" placeholder="כותרת (עברית)"><textarea id="bh" placeholder="הודעה (עברית)"></textarea>
+    <input id="te" placeholder="Title (English, optional)" dir="ltr"><textarea id="be" placeholder="Message (English, optional)" dir="ltr"></textarea>
+    <button class="btn" id="send">שליחה לכולם</button></div>`);
+  s.appendChild(f);
+  const v = (id: string) => $<HTMLInputElement>(`#${id}`, f).value.trim();
+  $('#send', f).addEventListener('click', () => busy($('#send', f), async () => {
+    if (!v('th') && !v('bh')) { toast('צריך כותרת או הודעה', true); return; }
+    if (!confirm('לשלוח את ההתראה לכל השחקנים?')) return;
+    const r = { titleHe: v('th').slice(0, 80), bodyHe: v('bh').slice(0, 300), titleEn: v('te').slice(0, 80), bodyEn: v('be').slice(0, 300) };
+    await F.addDoc(F.collection(db, 'pushRequests'), { ...r, status: 'pending', by: me.email, at: F.serverTimestamp() });
+    await log('push', r);
+    toast('בתור לשליחה'); rerender();
+  }));
+  const h = section(main, 'נשלחו לאחרונה');
+  F.getDocs(F.query(F.collection(db, 'pushRequests'), F.orderBy('at', 'desc'), F.limit(20))).then((snap) => {
+    if (snap.empty) h.appendChild(html('<div class="muted">אין עדיין</div>'));
+    snap.forEach((d) => {
+      const x = d.data();
+      const st = x.status === 'sent' ? '<span class="tag green">נשלח</span>' : x.status === 'failed' ? `<span class="tag red">נכשל</span>` : '<span class="tag">ממתין</span>';
+      h.appendChild(html(`<div class="item"><div>${st} <b>${esc(x.titleHe)}</b> ${esc(x.bodyHe)}</div><div class="muted small">${when(x.at)} · ${esc(x.by)}${x.error ? ` · ${esc(x.error)}` : ''}</div></div>`));
+    });
+  });
+}
+
+function pageVersions(main: HTMLElement) {
+  const s = section(main, '📦 גרסאות שפורסמו', 'מתוך מערכת העדכונים (Publish update).');
+  F.getDocs(F.query(F.collection(db, 'versions'), F.orderBy('build', 'desc'), F.limit(40))).then((snap) => {
+    snap.forEach((d) => {
+      const x = d.data();
+      s.appendChild(html(`<div class="item"><div><b dir="ltr">${esc(x.versionName)}</b> <span class="muted">(${x.build})</span>
+        ${x.required ? '<span class="tag red">חובה</span>' : ''} <span class="tag">${x.nativeVersion ? `native ${x.nativeVersion}` : ''}</span></div>
+        <div class="small">${esc(x.notesHe)}</div><div class="muted small">${when(x.publishedAt)}${x.apkUrl ? ` · <a href="${esc(x.apkUrl)}" target="_blank">APK</a>` : ''}</div></div>`));
+    });
+    if (snap.empty) s.appendChild(html('<div class="muted">אין עדיין</div>'));
+  }).catch((e) => s.appendChild(html(`<div class="muted">שגיאה: ${esc(e.message)}</div>`)));
+}
+
+function pageAdmins(main: HTMLElement) {
+  const s = section(main, '🛡️ מנהלים', 'רק כתובות ברשימה (עם מייל מאומת) נכנסות לאפליקציה. חוקי האבטחה של Firestore אוכפים את זה.');
+  const add = html('<div class="search"><input type="email" placeholder="אימייל של מנהל חדש" dir="ltr"><button class="btn small">הוספה</button></div>');
+  const list = html('<div></div>');
+  s.append(add, list);
+  $('button', add).addEventListener('click', () => busy($('button', add), async () => {
+    const email = $<HTMLInputElement>('input', add).value.trim().toLowerCase();
+    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) { toast('אימייל לא תקין', true); return; }
+    await F.setDoc(F.doc(db, 'admins', email), { addedBy: me.email, at: F.serverTimestamp() });
+    await log('addAdmin', { admin: email });
+    toast('נוסף'); rerender();
+  }));
+  F.getDocs(F.collection(db, 'admins')).then((snap) => snap.forEach((d) => {
+    const r = html(`<div class="item row"><b dir="ltr">${esc(d.id)}</b><span class="muted small">${esc(d.data().addedBy ?? '')}</span>
+      ${d.id === me.email ? '<span class="tag">אתה</span>' : '<button class="btn gray small">הסרה</button>'}</div>`);
+    r.querySelector('button')?.addEventListener('click', () => busy(r.querySelector('button'), async () => {
+      if (!confirm(`להסיר את ${d.id} מהמנהלים?`)) return;
+      await F.deleteDoc(F.doc(db, 'admins', d.id));
+      await log('removeAdmin', { admin: d.id });
+      rerender();
+    }));
+    list.appendChild(r);
+  }));
+}
+
+const ACTION_HE: Record<string, string> = {
+  config: 'שינוי הגדרות', deals: 'מבצעים ידניים', dealsAuto: 'מבצעים לאוטומטי', grant: 'מתנה לשחקן', resetHighScore: 'איפוס שיא',
+  ban: 'חסימה', unban: 'ביטול חסימה', push: 'התראה לכולם', addAdmin: 'הוספת מנהל', removeAdmin: 'הסרת מנהל', seedAdmins: 'מנהל ראשון',
+};
+function pageLog(main: HTMLElement) {
+  const s = section(main, '📜 יומן פעולות', '100 הפעולות האחרונות של כל המנהלים.');
+  F.getDocs(F.query(F.collection(db, 'adminLog'), F.orderBy('at', 'desc'), F.limit(100))).then((snap) => {
+    snap.forEach((d) => {
+      const x = d.data();
+      s.appendChild(html(`<div class="item"><div><b>${esc(ACTION_HE[x.action] ?? x.action)}</b> <span class="muted small" dir="ltr">${esc(x.email)}</span></div>
+        <div class="muted small">${when(x.at)}</div><pre dir="ltr">${esc(JSON.stringify(x.details ?? {}, null, 1)).slice(0, 600)}</pre></div>`));
+    });
+    if (snap.empty) s.appendChild(html('<div class="muted">אין עדיין</div>'));
+  });
+}

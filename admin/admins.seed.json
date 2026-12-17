@@ -1,0 +1,4 @@
+{
+  "_doc": "The first admins of the admin app. The Publish update workflow adds these emails to Firestore admins/ only while that list is EMPTY. After that, admins are added / removed inside the admin app.",
+  "emails": ["matanbaruchsmith@gmail.com"]
+}

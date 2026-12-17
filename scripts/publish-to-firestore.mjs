@@ -39,6 +39,17 @@ try {
   console.warn('! Could not deploy Firestore rules automatically:', e.message);
 }
 
+// 1b) the first admin of the admin app (only while the admin list is empty)
+try {
+  const admins = await db.collection('admins').limit(1).get();
+  if (admins.empty) {
+    const seed = JSON.parse(readFileSync(new URL('../admin/admins.seed.json', import.meta.url), 'utf8'));
+    for (const email of seed.emails) await db.collection('admins').doc(String(email).toLowerCase()).set({ addedBy: 'seed', at: FieldValue.serverTimestamp() });
+    await db.collection('adminLog').add({ email: 'github-actions', action: 'seedAdmins', details: { count: seed.emails.length }, at: FieldValue.serverTimestamp() });
+    console.log(`✓ Admin list created (${seed.emails.length})`);
+  } else console.log('✓ Admin list exists');
+} catch (e) { console.warn('! Could not check the admin list:', e.message); }
+
 // 2) version info
 const [col, docId] = app.versionDocPath.split('/');
 await db.collection(col).doc(docId).set(info);

@@ -3,9 +3,9 @@
 // deals/{date} { items: DealItem[] } replaces it. Owned items are skipped; each deal is bought once a day.
 import type { AllConfigs } from './config';
 import { Calendar } from './Calendar';
-import { Cloud } from './Cloud';
-import { Economy, Currency } from './Economy';
-import { SaveManager } from './Save';
+import type { Cloud } from './Cloud';
+import type { Economy, Currency } from './Economy';
+import type { SaveManager } from './Save';
 import { hashString, mulberry32 } from './rng';
 
 export interface DealsConfig {

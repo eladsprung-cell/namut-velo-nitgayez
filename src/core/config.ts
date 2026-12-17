@@ -1,3 +1,4 @@
+import { loadOverrides, mergeOverride } from './RemoteConfig';
 import type { ChallengesConfig } from './Challenges';
 // Loads the JSON config files from the "assets" folder at runtime.
 // Every tunable number lives in those files, not in code.
@@ -367,6 +368,9 @@ function applyPriceMultiplier(economy: EconomyConfig, boards: BoardsConfig, char
   for (const p of characters.police ?? []) p.price = m(p.price);
 }
 
+/** config files that have admin overrides (for the debug panel / support) */
+export let REMOTE_FILES: string[] = [];
+
 export async function loadConfigs(): Promise<AllConfigs> {
   const [game, characters, maps, audio, he, en, economy, boards, missions, awards, words, events, leaderboard, challenges] = await Promise.all([
     fetchJson<GameConfig>('config/game.json'),
@@ -393,6 +397,14 @@ export async function loadConfigs(): Promise<AllConfigs> {
     fetchJson<import('./Reminders').RemindersConfig>('config/reminders.json'),
   ]);
   words.lists = await loadWords(words.file || 'data/words.txt');
+  // values changed in the admin app (Firestore config/{file}), before the price multiplier
+  try {
+    const cloud = await fetchJson<{ firebase: { projectId: string; apiKey: string } }>('config/cloud.json');
+    const ov = await loadOverrides(cloud.firebase.projectId, cloud.firebase.apiKey);
+    const files: Record<string, unknown> = { economy, game, characters, boards, missions, challenges, events, leaderboard, season, holidays, story, trials, deals, reminders };
+    for (const [k, v] of Object.entries(ov)) if (files[k]) mergeOverride(files[k], v);
+    REMOTE_FILES = Object.keys(ov);
+  } catch (e) { console.warn('remote config', e); }
   applyPriceMultiplier(economy, boards, characters);
   CFG = {
     game, characters, maps: maps.maps, audio, strings: he, stringsByLang: { he, en }, economy, boards,

@@ -42,6 +42,7 @@ import { Trials } from './core/Trials';
 import { TrialsUI } from './ui/TrialsUI';
 import { Deals } from './core/Deals';
 import { Reminders } from './core/Reminders';
+import { AdminInbox } from './core/AdminInbox';
 
 async function boot() {
   const [cfg, appCfg, cloudCfg] = await Promise.all([
@@ -708,7 +709,23 @@ async function boot() {
   // The game booted fine: confirm this (live-updated) bundle so it isn't rolled back.
   await updates.markAppReady();
   push.init();
-  cloud.init().then(() => lb.flush());
+  // rewards / items / high-score resets sent from the admin app
+  const inbox = new AdminInbox(cloud, save, (g) => {
+    const d = save.data;
+    const title = `🎁 ${g.note || t('adminGift')}`;
+    if (g.type === 'resetHigh') {
+      d.highScore = 0; d.weekBest.score = 0; d.weekBest.sent = true;
+      if (d.ghost) { d.ghost.best = 0; d.ghost.dayScore = 0; }
+      friends.publish(true).catch(() => {});
+      ui.toast(`ℹ️ ${t('adminReset')}`);
+    } else if (g.type === 'runner' && g.id) { if (!d.ownedRunners.includes(g.id)) d.ownedRunners.push(g.id); ui.banner(title, L(cfg.characters.runners.find((x) => x.id === g.id)?.name)); }
+    else if (g.type === 'board' && g.id) { if (!d.ownedBoards.includes(g.id)) d.ownedBoards.push(g.id); ui.banner(title, L(cfg.boards.boards.find((x) => x.id === g.id)?.name)); }
+    else if (g.type === 'police' && g.id) { if (!d.ownedPolice.includes(g.id)) d.ownedPolice.push(g.id); ui.banner(title, L(cfg.characters.police?.find((x) => x.id === g.id)?.name)); }
+    else if (g.amount && g.amount > 0) progress.grant({ type: g.type as 'currency', amount: Math.min(g.amount, 1000000) }, title);
+    if (ui.current === 'menu' && game.state === 'menu') meta.showPending(() => ui.show('menu'));
+  });
+  cloud.init().then(() => { lb.flush(); inbox.sync(); });
+  cloud.onChange = ((prev) => () => { prev(); inbox.sync(); })(cloud.onChange);
   updates.check().then((st) => {
     if (st.available && st.latest?.required) updUI.open('menu');
   });
@@ -728,7 +745,7 @@ async function boot() {
   (window as any).__openLink = handleLink; // dev: test links in the browser
   CapApp.addListener('resume', () => {
     updUI.onResume();
-    if (game.state !== 'running') { updates.check(); cloud.init(); checkBlock(); }
+    if (game.state !== 'running') { updates.check(); cloud.init(); checkBlock(); inbox.sync(); }
   }).catch(() => {});
   CapApp.addListener('backButton', () => {
     const screen = ui.current;
@@ -755,7 +772,7 @@ async function boot() {
     else CapApp.exitApp();
   }).catch(() => {});
 
-  if (import.meta.env.DEV) Object.assign(window as any, { game, cloud, save, cal, progress, lb, meta, checkBlock, wheelUI, eco, duels, duelsUI, season, seasonUI, story, storyUI, trials, trialsUI });
+  if (import.meta.env.DEV) Object.assign(window as any, { game, cloud, save, cal, progress, lb, meta, checkBlock, wheelUI, eco, duels, duelsUI, season, seasonUI, story, storyUI, trials, trialsUI, inbox, shop });
   // missions are checked twice a second during a run (toast as soon as one is done)
   let missionTimer = 0;
   const loop = () => {

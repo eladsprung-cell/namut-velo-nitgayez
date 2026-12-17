@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">נמות ולא נתגייז – ניהול</string>
+    <string name="title_activity_main">נמות ולא נתגייז – ניהול</string>
+    <string name="package_name">com.namutvelonitgayez.admin</string>
+    <string name="custom_url_scheme">com.namutvelonitgayez.admin</string>
+</resources>
