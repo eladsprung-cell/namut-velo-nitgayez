@@ -144,6 +144,12 @@ service cloud.firestore {
       }
     }
 
+    // Daily deals override: deals/{date} { items }. Everyone reads; only admins write (admin app).
+    match /deals/{day} {
+      allow read: if request.auth != null;
+      allow write: if isAdmin();
+    }
+
     // Time trials: trials/{day}_{distance}/times/{uid} (today's best) and trialsAll/{distance}/times/{uid}
     // (all-time best). Signed-in players read; each player writes only their own row, the time only goes down.
     match /trials/{tid}/times/{uid} {
@@ -172,6 +178,13 @@ service cloud.firestore {
       return day.size() == 10
         && request.time > start - duration.value(4, 'h')
         && request.time < start + duration.value(1, 'd') + duration.value(4, 'h');
+    }
+
+    // Admins: admins/{email} documents (lower-case email), managed from the admin app.
+    // Only a verified email on that list counts.
+    function isAdmin() {
+      return request.auth != null && request.auth.token.email_verified == true
+        && exists(/databases/$(database)/documents/admins/$(request.auth.token.email.lower()));
     }
 
     function isCurrentWeek(week) {

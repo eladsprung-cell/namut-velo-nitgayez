@@ -1,0 +1,9 @@
+{
+  "_doc": "Daily deals (מבצעי היום) in the shop. Every day at midnight Israel time a new list, the same for every player: generated from the date (or set by an admin in Firestore deals/{date}, which replaces the generated list). Items the player already owns are skipped, so candidates more are generated and the first count not-owned are shown. weights = how often each kind is picked. discount = [min, max] percent off (rounded to 5). keysPack = a pack of keys sold for currency in deals only (amount, full price before the discount). Each deal can be bought once per day.",
+  "enabled": true,
+  "count": 4,
+  "candidates": 10,
+  "discount": [20, 50],
+  "weights": { "runner": 3, "police": 1, "board": 2, "booster": 3, "box": 2, "keys": 1 },
+  "keysPack": { "amount": 3, "price": 3000 }
+}

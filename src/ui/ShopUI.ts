@@ -8,9 +8,11 @@ import { Game } from '../game/Game';
 import { POWERUPS, POWER_ICONS, PowerType } from '../game/powerups';
 import { UI } from './UI';
 import type { BoxOpener } from './BoxOpener';
+import type { Deals, Deal } from '../core/Deals';
+import { durationShort } from './MetaUI';
 
-type Tab = 'characters' | 'police' | 'boards' | 'upgrades' | 'boosters' | 'boxes';
-const TABS: Tab[] = ['characters', 'police', 'boards', 'upgrades', 'boosters', 'boxes'];
+type Tab = 'deals' | 'characters' | 'police' | 'boards' | 'upgrades' | 'boosters' | 'boxes';
+const TABS: Tab[] = ['deals', 'characters', 'police', 'boards', 'upgrades', 'boosters', 'boxes'];
 const COIN = '📖';
 const KEY = '🔑';
 
@@ -18,6 +20,9 @@ export class ShopUI {
   private s: HTMLElement;
   private list: HTMLElement;
   private tab: Tab = 'characters';
+  /** daily deals (set by main) */
+  deals: Deals | null = null;
+  private dealTimer = 0;
   private previewRunner = '';
   private previewBoard = '';
   private previewPolice = '';
@@ -42,7 +47,12 @@ export class ShopUI {
     this.s.querySelectorAll<HTMLButtonElement>('.tab').forEach((b) => b.addEventListener('click', () => this.setTab(b.dataset.tab as Tab)));
   }
 
-  open(tab: Tab = this.tab) {
+  open(tab?: Tab) {
+    const dealsOn = !!this.deals?.enabled;
+    (this.s.querySelector('[data-tab=deals]') as HTMLElement).hidden = !dealsOn;
+    tab ??= this.tab === 'deals' && !dealsOn ? 'characters' : this.tab;
+    if (dealsOn && !this.opened) { this.opened = true; tab = 'deals'; }
+    if (dealsOn) this.deals!.loadRemote().then(() => { if (this.tab === 'deals' && this.ui.current === 'shop') this.render(); });
     this.previewRunner = this.save.data.selectedRunner;
     this.previewBoard = this.save.data.selectedBoard;
     this.ui.show('shop');
@@ -50,7 +60,10 @@ export class ShopUI {
     this.setTab(tab);
   }
 
+  private opened = false;
+
   private close() {
+    clearInterval(this.dealTimer);
     // revert previews to the selected items
     if (this.previewRunner !== this.save.data.selectedRunner) this.game.setRunner(this.save.data.selectedRunner);
     this.game.setBoard(this.save.data.selectedBoard);
@@ -104,7 +117,9 @@ export class ShopUI {
     this.balances();
     this.list.innerHTML = '';
     const d = this.save.data;
+    clearInterval(this.dealTimer);
     switch (this.tab) {
+      case 'deals': this.renderDeals(); break;
       case 'characters':
         for (const c of this.cfg.characters.runners) {
           const owned = d.ownedRunners.includes(c.id);
@@ -220,6 +235,71 @@ export class ShopUI {
         s.querySelector('[data-a=open]')!.addEventListener('click', () => this.openBox('super'));
         break;
       }
+    }
+  }
+
+  private dealIcon(x: Deal) {
+    switch (x.kind) {
+      case 'runner': return '🧑‍🎓';
+      case 'police': return '👮';
+      case 'board': return '🛹';
+      case 'booster': return x.id === 'headstart' ? '🚀' : x.id === 'scoreBooster' ? '⭐' : '🛹×' + x.amount;
+      case 'box': return '🎁';
+      case 'keys': return `${KEY}×${x.amount}`;
+    }
+  }
+  private dealName(x: Deal) {
+    const c = this.cfg;
+    switch (x.kind) {
+      case 'runner': return L(c.characters.runners.find((r) => r.id === x.id)?.name);
+      case 'police': return L(c.characters.police?.find((r) => r.id === x.id)?.name);
+      case 'board': return L(c.boards.boards.find((r) => r.id === x.id)?.name);
+      case 'booster': return t(x.id === 'headstart' ? 'boosterHeadstart' : x.id === 'scoreBooster' ? 'boosterScore' : 'boosterSkateboardsPack');
+      case 'box': return t(x.id === 'super' ? 'superMysteryBox' : 'mysteryBox');
+      case 'keys': return `${x.amount} ${t('prize_keys')}`;
+    }
+  }
+  private dealSub(x: Deal) {
+    switch (x.kind) {
+      case 'runner': return t('tab_characters');
+      case 'police': return t('tab_police');
+      case 'board': return t('tab_boards');
+      case 'booster': return t('tab_boosters');
+      case 'box': return t('tab_boxes');
+      case 'keys': return t('dealKeys');
+    }
+  }
+
+  private renderDeals() {
+    const dl = this.deals!;
+    const head = this.ui.el(`<div class="deal-head">🔥 <b>${t('dealsTitle')}</b><span class="refresh-pill" id="dl-left"></span></div>`);
+    this.list.appendChild(head);
+    const tick = () => {
+      const left = dl.msLeft();
+      (head.querySelector('#dl-left') as HTMLElement).textContent = `⏳ ${durationShort(left)}`;
+      if (left <= 0) this.render();
+    };
+    tick();
+    this.dealTimer = window.setInterval(tick, 1000);
+    const list = dl.list();
+    if (!list.length) this.list.appendChild(this.ui.el(`<div class="muted" style="text-align:center;padding:16px">${t('dealsNone')}</div>`));
+    for (const x of list) {
+      const cur = x.currency === 'keys' ? KEY : COIN;
+      const el = this.card(`<div class="swatch deal">${this.dealIcon(x)}<span class="deal-off" dir="ltr">-${x.off}%</span></div>
+        <div class="info"><b>${this.dealName(x)}</b><div class="sub">${this.dealSub(x)}</div>
+          <div class="deal-price"><s>${cur} ${x.full.toLocaleString()}</s> <b>${cur} ${x.price.toLocaleString()}</b></div></div>
+        <div class="act">${x.bought ? `<span class="tag">✓ ${t('dealBought')}</span>` : `<button class="btn small" data-a="buy">${this.price(x.currency, x.price)}</button>`}</div>`,
+        x.kind === 'runner' ? () => { this.previewRunner = x.id!; this.game.setRunner(x.id!); } : undefined);
+      el.classList.toggle('bought', x.bought);
+      el.querySelector('[data-a=buy]')?.addEventListener('click', (e) => {
+        e.stopPropagation();
+        let box: 'normal' | 'super' | null = null;
+        if (!dl.buy(x, (k) => { box = k; })) { this.flash(t('notEnough')); return; }
+        this.audio.play('powerup');
+        if (box) { const prize = this.eco.openBox(box, false); if (prize) this.showPrize(prize, box === 'super'); }
+        else this.flash(`🎉 ${this.dealName(x)}`);
+        this.render();
+      });
     }
   }
 

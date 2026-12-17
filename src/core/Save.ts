@@ -66,6 +66,8 @@ export interface SaveData {
   /** time trials: today's bests + ghosts, all-time bests (ms per distance), the day each personal-best reward was paid,
    *  the distances played on the previous day and the last day whose top rewards were checked */
   trials?: { day: string; today: Record<string, number>; best: Record<string, number>; ghost: Record<string, string>; pbDay: Record<string, string>; played: Record<string, number[]>; checked: string };
+  /** daily deals bought today */
+  deals?: { day: string; bought: string[] };
   /** ms timestamp of the last change, used to decide whether local or cloud is newer */
   savedAt: number;
   /** Firebase uid this progress belongs to ('' = not synced yet) */

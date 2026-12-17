@@ -517,5 +517,10 @@
   "trialsEmpty": "No one has run yet. Be the first!",
   "trialsNoFriends": "No friend times yet",
   "trialsTopReward": "Reward for rank {n} yesterday in {d}",
-  "trialsGhostMe": "My best"
+  "trialsGhostMe": "My best",
+  "tab_deals": "🔥 Deals",
+  "dealsTitle": "Today's Deals",
+  "dealsNone": "You already own everything in today's deals. New ones tomorrow!",
+  "dealBought": "Bought",
+  "dealKeys": "Key pack"
 }

@@ -597,3 +597,14 @@ h1, h2, .bo-amount, .score { font-weight: 800; letter-spacing: .2px; }
 .tq-badges{display:flex;flex-direction:column;gap:6px;align-items:center;margin:10px 0}
 .tq-badge{background:rgba(255,255,255,.12);border-radius:999px;padding:5px 14px;font-weight:700}
 .tq-badge.gold{background:linear-gradient(90deg,#c89b2a,#ffd34d);color:#2a1a00}
+/* daily deals */
+.deal-head{display:flex;align-items:center;gap:8px;padding:4px 4px 2px;font-size:16px}
+.deal-head .refresh-pill{margin-inline-start:auto}
+.swatch.deal{position:relative;background:linear-gradient(135deg,#ff7a18,#ff3d6e)!important;font-size:20px}
+.deal-off{position:absolute;top:-7px;inset-inline-end:-9px;background:#ffd34d;color:#3a1d00;font-size:11px;font-weight:900;border-radius:8px;padding:1px 5px}
+.deal-price s{opacity:.55}
+.deal-price b{color:#ffd34d}
+.card.bought{opacity:.6}
+.shop .tabs{overflow-x:auto;scrollbar-width:none}
+.shop .tabs::-webkit-scrollbar{display:none}
+.shop .tab{flex:0 0 auto;padding:8px 11px;overflow:visible}

@@ -40,6 +40,7 @@ import { Story, StoryLevel } from './core/Story';
 import { StoryUI, GoalBar } from './ui/StoryUI';
 import { Trials } from './core/Trials';
 import { TrialsUI } from './ui/TrialsUI';
+import { Deals } from './core/Deals';
 
 async function boot() {
   const [cfg, appCfg, cloudCfg] = await Promise.all([
@@ -679,6 +680,7 @@ async function boot() {
   await game.setup(map, save.data.selectedRunner);
   shop = new ShopUI(ui, cfg, eco, save, game, audio, () => { ui.show('menu'); ui.refreshMenu(); });
   shop.boxOpener = meta.boxes;
+  shop.deals = new Deals(cfg.deals, cfg, eco, save, cal, cloud);
   // wheel of fortune (menu → 🎡)
   const wheel = new Wheel(cfg, save, eco, progress);
   wheelUI = new WheelUI(ui, cfg, wheel, audio, meta.boxes, () => { ui.show('menu'); ui.refreshMenu(); meta.refreshMenu(); });

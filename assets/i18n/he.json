@@ -517,5 +517,10 @@
   "trialsEmpty": "עוד אף אחד לא רץ. תהיה הראשון!",
   "trialsNoFriends": "אין עדיין זמנים של חברים",
   "trialsTopReward": "פרס על מקום {n} אתמול ב-{d}",
-  "trialsGhostMe": "השיא שלי"
+  "trialsGhostMe": "השיא שלי",
+  "tab_deals": "🔥 מבצעים",
+  "dealsTitle": "מבצעי היום",
+  "dealsNone": "כבר יש לך הכל מהמבצעים של היום. מחר יהיו חדשים!",
+  "dealBought": "נקנה",
+  "dealKeys": "חבילת מפתחות"
 }
