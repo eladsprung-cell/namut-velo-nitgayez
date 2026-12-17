@@ -522,5 +522,6 @@
   "dealsTitle": "Today's Deals",
   "dealsNone": "You already own everything in today's deals. New ones tomorrow!",
   "dealBought": "Bought",
-  "dealKeys": "Key pack"
+  "dealKeys": "Key pack",
+  "reminders": "Daily reminders"
 }

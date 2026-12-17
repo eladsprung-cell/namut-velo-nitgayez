@@ -324,6 +324,7 @@ export interface AllConfigs {
   story: import('./Story').StoryConfig;
   trials: import('./Trials').TrialsConfig;
   deals: import('./Deals').DealsConfig;
+  reminders: import('./Reminders').RemindersConfig;
   strings: Record<string, string>;
   stringsByLang: Record<Lang, Record<string, string>>;
 }
@@ -383,18 +384,19 @@ export async function loadConfigs(): Promise<AllConfigs> {
     fetchJson<LeaderboardConfig>('config/leaderboard.json'),
     fetchJson<ChallengesConfig>('config/challenges.json'),
   ]);
-  const [season, holidays, story, trials, deals] = await Promise.all([
+  const [season, holidays, story, trials, deals, reminders] = await Promise.all([
     fetchJson<import('./Season').SeasonConfig>('config/season.json'),
     fetchJson<import('./Holidays').HolidaysConfig>('config/holidays.json'),
     fetchJson<import('./Story').StoryConfig>('config/story.json'),
     fetchJson<import('./Trials').TrialsConfig>('config/trials.json'),
     fetchJson<import('./Deals').DealsConfig>('config/deals.json'),
+    fetchJson<import('./Reminders').RemindersConfig>('config/reminders.json'),
   ]);
   words.lists = await loadWords(words.file || 'data/words.txt');
   applyPriceMultiplier(economy, boards, characters);
   CFG = {
     game, characters, maps: maps.maps, audio, strings: he, stringsByLang: { he, en }, economy, boards,
-    missions, challenges, awards: awards.awards, words, events, leaderboard, season, holidays, story, trials, deals,
+    missions, challenges, awards: awards.awards, words, events, leaderboard, season, holidays, story, trials, deals, reminders,
   };
   return CFG;
 }

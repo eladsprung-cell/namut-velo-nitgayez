@@ -1,0 +1,30 @@
+{
+  "_doc": "Daily reminder notifications (local, scheduled on the phone, no server). If the player hasn't played that day, a funny reminder at hour:minute Israel time. Scheduled for the next daysAhead days and rescheduled every time the app opens and after every run (today's is dropped once he played). Messages rotate by date; add / change lines freely ({he} and {en} lists, same length not required). Players turn reminders off in Settings.",
+  "enabled": true,
+  "hour": 18,
+  "minute": 0,
+  "daysAhead": 7,
+  "title": { "he": "נמות ולא נתגייז", "en": "נמות ולא נתגייז" },
+  "messages": {
+    "he": [
+      "בן שושן מחפש אותך... 👀",
+      "הסטנדר מתגעגע אליך 🥲",
+      "המשימות היומיות מחכות לך 🎯",
+      "השוטר והכלב כבר בחוץ. בוא לרוץ! 🚓🐕",
+      "הגעת לתפילה? לא היום 😅 בוא תאסוף כמה",
+      "המשגיח שאל עליך. כדאי שתופיע 😬",
+      "גלגל המזל מסתובב בלעדיך 🎡",
+      "המבצעים של היום נגמרים בחצות 🔥"
+    ],
+    "en": [
+      "Ben Shushan is looking for you... 👀",
+      "The shtender misses you 🥲",
+      "Your daily missions are waiting 🎯",
+      "The officer and the dog are already out. Come run! 🚓🐕",
+      "Made it to prayers? Not today 😅 Come collect some",
+      "The mashgiach asked about you. Better show up 😬",
+      "The wheel of fortune is spinning without you 🎡",
+      "Today's deals end at midnight 🔥"
+    ]
+  }
+}

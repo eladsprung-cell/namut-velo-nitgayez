@@ -8,6 +8,8 @@ import { AudioManager } from '../core/Audio';
 import { UI } from './UI';
 
 export class UpdatesUI {
+  /** Settings → daily reminders on/off (set by main) */
+  onReminders: ((on: boolean) => void) | null = null;
   private s!: HTMLElement;
   private back = 'menu';
   private busy = false;
@@ -180,6 +182,7 @@ export class UpdatesUI {
           <div class="toggle-row"><span>${t('dayNight')}</span><span class="lang-pick" id="st-dn">${(['auto', 'day', 'night'] as const).map((v) =>
             `<button class="btn small${v === (this.save.data.settings.dayNight ?? 'auto') ? '' : ' gray'}" data-dn="${v}">${t('dn_' + v)}</button>`).join('')}</span></div>
           <div class="toggle-row"><span>${t('notifications')}</span><button class="btn small" id="st-notif"></button></div>
+          <div class="toggle-row"><span>${t('reminders')}</span><button class="btn small" id="st-remind"></button></div>
           <button class="btn" id="st-updates" style="position:relative">${t('updates')}<span class="badge" id="st-badge" hidden>!</span></button>
           <div class="st-about"><b>${APP_NAME_HTML}</b><div class="muted" id="st-version"></div></div>
           <button class="btn gray" id="st-back">${t('back')}</button>
@@ -225,6 +228,10 @@ export class UpdatesUI {
       s.querySelectorAll<HTMLButtonElement>('[data-dn]').forEach((x) => x.classList.toggle('gray', x !== b));
       window.dispatchEvent(new Event('daynight'));
     }));
+    const rem = s.querySelector('#st-remind') as HTMLButtonElement;
+    const paintRem = () => { const on = this.save.data.settings.reminders !== false; rem.textContent = on ? t('on') : t('off'); rem.classList.toggle('gray', !on); };
+    rem.addEventListener('click', () => { const on = this.save.data.settings.reminders === false; this.onReminders?.(on); this.save.data.settings.reminders = on; paintRem(); });
+    paintRem();
     s.querySelector('#st-updates')!.addEventListener('click', () => this.open('settings'));
     s.querySelector('#st-back')!.addEventListener('click', () => this.ui.show('menu'));
     paint();

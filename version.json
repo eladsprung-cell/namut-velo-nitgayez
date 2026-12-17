@@ -1,5 +1,5 @@
 {
   "_doc": "versionName: what players see. nativeVersion: raise by 1 ONLY when native code changes (new Capacitor plugin, permissions, AndroidManifest, Java). If nativeVersion is unchanged the update is delivered as a live update (no reinstall); if it went up, players get a full APK update.",
   "versionName": "0.12.1",
-  "nativeVersion": 7
+  "nativeVersion": 8
 }

@@ -41,6 +41,7 @@ import { StoryUI, GoalBar } from './ui/StoryUI';
 import { Trials } from './core/Trials';
 import { TrialsUI } from './ui/TrialsUI';
 import { Deals } from './core/Deals';
+import { Reminders } from './core/Reminders';
 
 async function boot() {
   const [cfg, appCfg, cloudCfg] = await Promise.all([
@@ -208,6 +209,7 @@ async function boot() {
         }
       }
       d.totalRuns++;
+      reminders.played();
       save.save();
       lb.report(r.score).then(() => friends.publish()).catch(() => {});
       const data = game.recorder.encode();
@@ -271,6 +273,7 @@ async function boot() {
     ui.clearOffers();
     const d = save.data;
     d.currency += r.result.currency;
+    reminders.played();
     progress.commitRun({ stats: r.result.stats, score: r.result.score, distance: r.result.distance });
     save.save();
     if (!run) return;
@@ -681,6 +684,11 @@ async function boot() {
   shop = new ShopUI(ui, cfg, eco, save, game, audio, () => { ui.show('menu'); ui.refreshMenu(); });
   shop.boxOpener = meta.boxes;
   shop.deals = new Deals(cfg.deals, cfg, eco, save, cal, cloud);
+  // ---- daily reminder notifications (local, scheduled on the phone)
+  const reminders = new Reminders(cfg.reminders, save, cal);
+  updUI.onReminders = (on) => { reminders.setOn(on).catch(() => {}); };
+  reminders.init().catch((e) => console.warn('reminders', e));
+  CapApp.addListener('resume', () => { reminders.reschedule().catch(() => {}); });
   // wheel of fortune (menu → 🎡)
   const wheel = new Wheel(cfg, save, eco, progress);
   wheelUI = new WheelUI(ui, cfg, wheel, audio, meta.boxes, () => { ui.show('menu'); ui.refreshMenu(); meta.refreshMenu(); });

@@ -27,7 +27,7 @@ export interface SaveData {
    * graphics: chosen quality (null = not decided yet); graphicsAuto = picked automatically (may still be
    * lowered by the FPS check); graphicsChecks = how many automatic FPS checks were done on this device
    */
-  settings: { sfx: boolean; music: boolean; language: 'he' | 'en' | null; graphics?: QualityLevel | null; graphicsAuto?: boolean; graphicsChecks?: number; dayNight?: 'auto' | 'day' | 'night' };
+  settings: { sfx: boolean; music: boolean; language: 'he' | 'en' | null; graphics?: QualityLevel | null; graphicsAuto?: boolean; graphicsChecks?: number; dayNight?: 'auto' | 'day' | 'night'; reminders?: boolean };
   /** one-time flags, e.g. notifAsked */
   flags: Record<string, boolean>;
   /** developer-only test options (hidden debug panel) */
@@ -68,6 +68,8 @@ export interface SaveData {
   trials?: { day: string; today: Record<string, number>; best: Record<string, number>; ghost: Record<string, string>; pbDay: Record<string, string>; played: Record<string, number[]>; checked: string };
   /** daily deals bought today */
   deals?: { day: string; bought: string[] };
+  /** Israel date of the last run (daily reminders skip that day) */
+  lastPlayDay?: string;
   /** ms timestamp of the last change, used to decide whether local or cloud is newer */
   savedAt: number;
   /** Firebase uid this progress belongs to ('' = not synced yet) */
