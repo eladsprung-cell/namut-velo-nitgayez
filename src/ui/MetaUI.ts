@@ -84,17 +84,22 @@ export class MetaUI {
         <button class="btn small gray side-btn" id="mx-missions">🎯<span class="side-lbl" id="mx-mult">x1</span><span class="badge" id="mx-mi-badge" hidden>0</span></button>
         <button class="btn small gray side-btn" id="mx-word">🔤<span class="side-lbl" id="mx-wordp">0/0</span></button>
         <button class="btn small gray side-btn" id="mx-awards">🎖️<span class="badge" id="mx-aw-badge" hidden>0</span></button>
+      </div>`);
+    menu.appendChild(side);
+    // the second column (other side of the screen): leaderboard, friends, challenges, daily login
+    const side2 = this.ui.el(`
+      <div class="menu-side side-b">
         <button class="btn small gray side-btn" id="mx-lb">🏆</button>
         <button class="btn small gray side-btn" id="mx-login">📅<span class="badge" id="mx-lg-badge" hidden>!</span></button>
       </div>`);
-    menu.appendChild(side);
+    menu.appendChild(side2);
     const ev = this.ui.el(`<button class="pill event-pill" id="mx-event" hidden></button>`);
     menu.querySelector('.menu-title')!.appendChild(ev);
     side.querySelector('#mx-missions')!.addEventListener('click', () => this.openMissions());
     side.querySelector('#mx-word')!.addEventListener('click', () => this.openWord());
     side.querySelector('#mx-awards')!.addEventListener('click', () => this.openAwards());
-    side.querySelector('#mx-lb')!.addEventListener('click', () => this.openLeaderboard());
-    side.querySelector('#mx-login')!.addEventListener('click', () => this.openLogin());
+    side2.querySelector('#mx-lb')!.addEventListener('click', () => this.openLeaderboard());
+    side2.querySelector('#mx-login')!.addEventListener('click', () => this.openLogin());
     ev.addEventListener('click', () => {
       const e = this.cal.todayEvent();
       if (e) this.ui.toast(`${e.icon} ${L(e.desc)}`);

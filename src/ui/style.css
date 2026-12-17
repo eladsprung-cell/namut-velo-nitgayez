@@ -129,8 +129,9 @@ h2 { margin: 0; font-size: 28px; }
 .conflict-card:active { border-color: var(--gold); }
 
 /* ---------- stage 7: menu side buttons, missions, awards, word, leaderboard, shabbat ---------- */
-.menu-side { position: absolute; inset-inline-end: 12px; top: calc(max(16px, env(safe-area-inset-top)) + 200px); display: flex; flex-direction: column; gap: 8px; }
-.side-btn { position: relative; width: 54px; height: 54px; padding: 0; font-size: 24px; display: flex; flex-direction: column; align-items: center; justify-content: center; line-height: 1; }
+.menu-side { position: absolute; inset-inline-end: 12px; top: calc(max(16px, env(safe-area-inset-top)) + 230px); display: flex; flex-direction: column; gap: 8px; }
+.menu-side.side-b { inset-inline-end: auto; inset-inline-start: 12px; }
+.side-btn { position: relative; width: var(--sb, 54px); height: var(--sb, 54px); padding: 0; font-size: calc(var(--sb, 54px) * 0.44); display: flex; flex-direction: column; align-items: center; justify-content: center; line-height: 1; }
 .side-lbl { font-size: 11px; margin-top: 2px; }
 .event-pill { margin-top: 8px; border: none; color: #fff; font-family: var(--font); cursor: pointer; pointer-events: auto; font-size: 15px; max-width: 70vw; }
 .panel.tall { max-height: calc(100vh - 60px); }
@@ -406,8 +407,6 @@ h1, h2, .bo-amount, .score { font-weight: 800; letter-spacing: .2px; }
 #friends .lb-list { flex: 1; min-height: 80px; }
 /* short screens: a tighter side column so it never reaches the play button */
 @media (max-height: 720px) {
-  .menu-side { top: calc(max(12px, env(safe-area-inset-top)) + 150px); gap: 5px; }
-  .side-btn { width: 44px; height: 44px; font-size: 19px; }
   .side-btn .side-lbl { font-size: 10px; }
 }
 
@@ -542,3 +541,5 @@ h1, h2, .bo-amount, .score { font-weight: 800; letter-spacing: .2px; }
 #debug-panel h3 { margin: 0; }
 #debug-panel label { display: flex; justify-content: space-between; gap: 12px; align-items: center; }
 #debug-panel select { font-size: 15px; padding: 4px; }
+
+.holiday-pill[hidden], .event-pill[hidden] { display: none; }

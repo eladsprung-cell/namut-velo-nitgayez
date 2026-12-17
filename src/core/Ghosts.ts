@@ -30,6 +30,8 @@ export class Ghosts {
   setPick(p: string) { this.st.pick = p; this.save.save(false); }
 
   /** My friends (cached a few minutes). */
+  cachedRows(): FriendRow[] { return this.rows; }
+
   async friendRows(force = false): Promise<FriendRow[]> {
     if (!this.friends.canUse()) return [];
     if (force || Date.now() - this.rowsAt > 5 * 60000) {

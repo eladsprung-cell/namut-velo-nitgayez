@@ -429,7 +429,7 @@ async function boot() {
   const friends = new Friends(cfg.leaderboard.friends, cloud, save, cal, lb);
   const friendsUI = new FriendsUI(ui, friends, audio, () => account.open('friends'), () => updates.status.latest?.apkUrl ?? '');
   if (friends.enabled) {
-    const side = document.querySelector('#menu .menu-side')!;
+    const side = document.querySelector('#menu .side-b')!;
     const b = ui.el(`<button class="btn small gray side-btn" id="mx-friends">👥</button>`);
     side.insertBefore(b, side.querySelector('#mx-login'));
     b.addEventListener('click', () => friendsUI.open());
@@ -457,21 +457,51 @@ async function boot() {
     if (p && p !== 'off') name = (await ghosts.friendRows().catch(() => [])).find((r) => r.uid === p)?.name ?? t('ghostAuto');
     ghostPill.querySelector('#m-ghost-v')!.textContent = name;
   };
-  ghostPill.addEventListener('click', async () => {
-    audio.play('button');
-    const rows = await ghosts.friendRows(true).catch(() => []);
+  const showGhostList = (rows: { uid: string; name: string; best: number }[], loading: boolean) => {
     const list = [
       { id: '', icon: '✨', name: t('ghostAuto'), desc: t('ghostAutoDesc') },
       ...rows.map((r) => ({ id: r.uid, icon: '👻', name: r.name, desc: `⭐ ${Math.floor(r.best).toLocaleString()}` })),
       { id: 'off', icon: '🚫', name: t('ghostOff'), desc: '' },
     ];
-    if (!rows.length) list.splice(1, 0, { id: '_none', icon: '👥', name: t('noFriendsYet'), desc: '' });
+    if (!rows.length) list.splice(1, 0, loading ? { id: '_wait', icon: '⏳', name: t('loading'), desc: '' } : { id: '_none', icon: '👥', name: t('noFriendsYet'), desc: '' });
     ui.showMaps(list, ghosts.pick, (id) => {
+      if (id === '_wait') return;
       if (id === '_none') { friendsUI.open(); return; }
       ghosts.setPick(id); ui.show('menu'); paintGhostPill();
     }, `👻 ${t('ghostChoose')}`);
+  };
+  ghostPill.addEventListener('click', () => {
+    audio.play('button');
+    // open right away with what we have, then refresh the friends list (the network may be slow)
+    const cached = ghosts.cachedRows();
+    showGhostList(cached, true);
+    ghosts.friendRows(true).then((rows) => {
+      if (ui.current === 'maps' && document.querySelector('#maps h2')?.textContent?.includes('👻')) showGhostList(rows, false);
+    }).catch(() => {
+      if (ui.current === 'maps' && document.querySelector('#maps h2')?.textContent?.includes('👻')) showGhostList(cached, false);
+    });
   });
   menuHooks.push(() => { paintGhostPill(); });
+
+  // the two side columns: start under the title and its banners, end above the bottom buttons
+  // (the buttons get smaller on short screens so nothing overlaps)
+  const layoutSides = () => {
+    const menu = document.querySelector('#menu') as HTMLElement | null;
+    if (!menu || ui.current !== 'menu') return;
+    const title = menu.querySelector('.menu-title')!.getBoundingClientRect();
+    const bottom = menu.querySelector('.menu-bottom')!.getBoundingClientRect();
+    const top = title.bottom + 10;
+    const avail = bottom.top - 10 - top;
+    menu.querySelectorAll<HTMLElement>('.menu-side').forEach((side) => {
+      const n = [...side.children].filter((c) => !(c as HTMLElement).hidden).length || 1;
+      const gap = 8;
+      const size = Math.max(36, Math.min(54, Math.floor((avail - gap * (n - 1)) / n)));
+      side.style.top = `${top}px`;
+      side.style.setProperty('--sb', `${size}px`);
+    });
+  };
+  menuHooks.push(() => requestAnimationFrame(layoutSides));
+  window.addEventListener('resize', () => requestAnimationFrame(layoutSides));
 
   // ---- invite links: add the friend / join the group (signing in first if needed)
   const PENDING_KEY = 'nvln_pending_link';
@@ -528,7 +558,7 @@ async function boot() {
   });
   linkHandlers.challenge = (id) => { if (duels.enabled) duelsUI.openCode(Duels.clean(id)); };
   if (duels.enabled) {
-    const side = document.querySelector('#menu .menu-side')!;
+    const side = document.querySelector('#menu .side-b')!;
     const b = ui.el(`<button class="btn small gray side-btn" id="mx-duels">⚔️</button>`);
     side.insertBefore(b, side.querySelector('#mx-login'));
     b.addEventListener('click', () => { audio.play('button'); duelsUI.open(); });
