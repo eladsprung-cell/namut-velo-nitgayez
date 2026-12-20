@@ -382,6 +382,7 @@ export class UI {
           <div class="row"><span>${t('score')}</span><b id="o-score"></b></div>
           <div class="row"><span>${t('currencyEarned')}</span><b id="o-coins"></b></div>
           <div class="row"><span>${t('highScore')}</span><b id="o-high"></b></div>
+          <div class="o-dance" id="o-dance"></div>
           <button class="btn big" id="o-again">${t('playAgain')}</button>
           <button class="btn gray" id="o-menu">${t('quit')}</button>
         </div>

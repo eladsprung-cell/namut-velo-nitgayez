@@ -46,8 +46,10 @@ export function profileCardHtml(cfg: AllConfigs, cos: Cosmetics, p: PublicCard):
   const bg = cos.bg(p.bg && cos.find(p.bg) ? p.bg : 'bg_default');
   const badges = (p.badges ?? []).slice(0, 3).map((b) => badgeView(cfg, b)).filter(Boolean) as { icon: string; label: string }[];
   const runner = cfg.characters.runners.find((x) => x.id === p.runner);
+  const dn = p.dance && cos.find(p.dance) ? cos.dance(p.dance) : null;
+  const dcls = dn && dn.move !== 'none' ? ` dance-${dn.move}` : '';
   return `<div class="pcard" style="background:${bg.css}">
-      <div class="pc-ava ${fr.glow ? 'glow' : ''}" style="--f1:${fr.colors[0]};--f2:${fr.colors[1]}"><img src="${avatarUrl(runnerColors(cfg, p.runner))}" alt=""></div>
+      <div class="pc-ava ${fr.glow ? 'glow' : ''}" style="--f1:${fr.colors[0]};--f2:${fr.colors[1]}"><img class="pc-img${dcls}" src="${avatarUrl(runnerColors(cfg, p.runner))}" alt="" onclick="const c=this.className;this.className='pc-img';void this.offsetWidth;this.className=c"></div>
       <div class="pc-info">
         <div class="pc-name">${esc(p.name || '?')} ${prestigeBadge(cfg, p.pl)}</div>
         <div class="pc-sub">${runner ? esc(L(runner.name)) : ''}${p.best ? ` · 🏆 ${fmt(p.best)}` : ''}</div>

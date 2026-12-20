@@ -853,7 +853,11 @@ export class Game {
   }
 
   /** Start a run. tutorial = the guided first run. */
+  /** the runner does a dance (emote): menu preview, after a run */
+  dance(move: string, clip = '', seconds = 3.2) { this.runner?.dance(move, clip, seconds); }
+
   start(tutorial = false, intro = false) {
+    this.runner?.stopDance();
     this.perk = this.all.characters.runners.find((r) => r.id === this.save.data.selectedRunner)?.perk;
     this.resetRun();
     if (tutorial) this.startTutorial(!intro);

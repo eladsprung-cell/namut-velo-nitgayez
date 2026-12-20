@@ -651,5 +651,7 @@
   "agoMin": "{n}m ago",
   "agoHour": "{n}h ago",
   "agoDay": "{n}d ago",
-  "reactedToast": "{name} reacted {e} to your record"
+  "reactedToast": "{name} reacted {e} to your record",
+  "tab_dances": "💃 Dances",
+  "dancesNote": "Your chosen dance plays on the game-over screen and on your profile card. Tap a dance to preview it."
 }

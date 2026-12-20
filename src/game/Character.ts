@@ -129,6 +129,7 @@ export class Character {
       model = skeletonClone(gltf.scene);
       model.traverse((o) => { o.frustumCulled = false; if ((o as THREE.Mesh).isMesh) o.castShadow = true; });
       c.mixer = new THREE.AnimationMixer(model);
+      c.allClips = gltf.animations;
       for (const [name, aliases] of Object.entries(clipAliases)) {
         const clip = gltf.animations.find((a) => aliases.some((al) => a.name.toLowerCase() === al.toLowerCase()));
         if (clip) c.actions.set(name as ClipName, c.mixer.clipAction(clip));
@@ -263,6 +264,7 @@ export class Character {
     // summoned: hang from the collar, body tilted with the legs trailing, dangling swing
     if (this.sumW > 0.001 && !(this.mixer && hasClip('summoned'))) this.hang(this.sumW);
     else if (this.sumW > 0.001) this.hang(this.sumW * 0.35); // a real clip: just a little swing on top
+    if (this.danceLeft > 0) this.danceBody(dt);
     if (this.parts) this.animatePlaceholder(dt);
     if (this.dog) this.animateDog();
     // keep the rolling ball resting on the ground: the lowest point of the body touches the floor (no sinking in)
@@ -362,7 +364,73 @@ export class Character {
       default: // idle
         p.armLx = Math.sin(T * 2) * 0.05; p.armRx = -p.armLx; p.bodyY = Math.sin(T * 2) * 0.01;
     }
+    if (this.danceLeft > 0) this.dancePose(p);
     return p;
+  }
+
+  // ------------------------------------------------------------------ dances (emotes)
+  private danceMove = '';
+  private danceLeft = 0;
+  private danceT = 0;
+  private danceAction?: THREE.AnimationAction;
+  private allClips: THREE.AnimationClip[] = [];
+
+  get dancing() { return this.danceLeft > 0; }
+
+  /** Play a dance for a few seconds: the model's own clip (named `clip`) if it has one, otherwise code moves. */
+  dance(move: string, clip = '', seconds = 3.2) {
+    this.stopDance();
+    if (!move || move === 'none') return;
+    this.danceMove = move; this.danceLeft = seconds; this.danceT = 0;
+    const c = clip && this.mixer ? this.allClips.find((a) => a.name.toLowerCase() === clip.toLowerCase()) : undefined;
+    if (c && this.mixer) {
+      const a = this.mixer.clipAction(c);
+      a.reset(); a.setLoop(THREE.LoopRepeat, Infinity); a.enabled = true;
+      if (this.currentAction) a.crossFadeFrom(this.currentAction, 0.2, false);
+      a.play();
+      this.danceAction = a;
+    }
+  }
+
+  stopDance() {
+    if (!this.danceLeft && !this.danceAction) return;
+    this.danceLeft = 0; this.danceMove = '';
+    if (this.danceAction) { this.danceAction.fadeOut(0.2); this.danceAction = undefined; this.syncClip(true); }
+  }
+
+  /** whole-body motion of a dance (models without the clip, and the placeholder) */
+  private danceBody(dt: number) {
+    this.danceT += dt;
+    this.danceLeft -= dt;
+    if (this.danceLeft <= 0) { this.stopDance(); return; }
+    if (this.danceAction) return;
+    const t = this.danceT, pv = this.pivot;
+    const fade = Math.min(1, t * 4, this.danceLeft * 4);
+    switch (this.danceMove) {
+      case 'pump': pv.position.y += Math.abs(Math.sin(t * 8)) * 0.07 * fade; break;
+      case 'spin': pv.rotation.y += (t / 1.4) * Math.PI * 2; pv.position.y += Math.abs(Math.sin(t * 4)) * 0.05 * fade; break;
+      case 'hora': pv.rotation.y += Math.sin(t * 3) * 0.7 * fade; pv.position.y += Math.abs(Math.sin(t * 6)) * 0.14 * fade; break;
+      case 'hops': pv.position.y += Math.abs(Math.sin(t * 7)) * 0.32 * fade; pv.rotation.z += Math.sin(t * 7) * 0.08 * fade; break;
+      case 'sway': pv.rotation.z += Math.sin(t * 3) * 0.2 * fade; pv.rotation.y += Math.sin(t * 1.5) * 0.35 * fade; break;
+      case 'floss': pv.rotation.y += Math.sin(t * 10) * 0.25 * fade; pv.position.x += Math.sin(t * 10) * 0.05 * fade; break;
+      case 'grad': pv.position.y += Math.abs(Math.sin(t * 4)) * 0.42 * fade; pv.rotation.y += Math.sin(t * 2) * 0.3 * fade; break;
+      default: pv.position.y += Math.abs(Math.sin(t * 6)) * 0.1 * fade;
+    }
+  }
+
+  /** arms / legs of a dance (placeholder people) */
+  private dancePose(p: Pose) {
+    const t = this.danceT;
+    for (const k of POSE_KEYS) p[k] = 0;
+    switch (this.danceMove) {
+      case 'pump': p.armRx = -2.7 + Math.sin(t * 8) * 0.5; p.armLz = -0.3; p.kneeL = p.kneeR = -Math.abs(Math.sin(t * 8)) * 0.4; break;
+      case 'hora': case 'grad': p.armLz = -2.4; p.armRz = 2.4; p.kneeL = -Math.max(0, Math.sin(t * 6)) * 0.7; p.kneeR = -Math.max(0, -Math.sin(t * 6)) * 0.7; break;
+      case 'hops': p.armLz = -0.6; p.armRz = 0.6; p.legLx = p.legRx = Math.sin(t * 7) * 0.2; break;
+      case 'sway': p.armLx = Math.sin(t * 3) * 0.8; p.armRx = -Math.sin(t * 3) * 0.8; p.bodyRy = Math.sin(t * 3) * 0.3; break;
+      case 'floss': p.armLz = Math.sin(t * 10) * 0.9; p.armRz = Math.sin(t * 10) * 0.9; p.armLx = 0.3; p.armRx = -0.3; break;
+      case 'spin': p.armLz = -1.4; p.armRz = 1.4; break;
+      default: p.armLz = -1.2; p.armRz = 1.2;
+    }
   }
 
   private animatePlaceholder(dt: number) {

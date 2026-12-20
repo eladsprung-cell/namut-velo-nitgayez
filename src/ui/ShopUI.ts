@@ -9,10 +9,11 @@ import { POWERUPS, POWER_ICONS, PowerType } from '../game/powerups';
 import { UI } from './UI';
 import type { BoxOpener } from './BoxOpener';
 import type { Deals, Deal } from '../core/Deals';
+import type { Cosmetics } from '../core/Cosmetics';
 import { durationShort } from './MetaUI';
 
-type Tab = 'deals' | 'characters' | 'police' | 'boards' | 'upgrades' | 'boosters' | 'boxes';
-const TABS: Tab[] = ['deals', 'characters', 'police', 'boards', 'upgrades', 'boosters', 'boxes'];
+type Tab = 'deals' | 'characters' | 'police' | 'boards' | 'dances' | 'upgrades' | 'boosters' | 'boxes';
+const TABS: Tab[] = ['deals', 'characters', 'police', 'boards', 'dances', 'upgrades', 'boosters', 'boxes'];
 const COIN = '📖';
 const KEY = '🔑';
 
@@ -26,6 +27,10 @@ export class ShopUI {
   private previewRunner = '';
   private previewBoard = '';
   private previewPolice = '';
+
+  /** dances tab (set by main) */
+  cos?: Cosmetics;
+  onCos?: () => void;
 
   constructor(private ui: UI, private cfg: AllConfigs, private eco: Economy, private save: SaveManager,
               private game: Game, private audio: AudioManager, private onClose: () => void) {
@@ -219,6 +224,31 @@ export class ShopUI {
             <div class="info"><b>${name}</b><div class="sub">${desc}</div><div class="sub">${t('owned')}: ${owned}</div></div>
             <div class="act"><button class="btn small" data-a="buy">${this.price('currency', price)}</button></div>`);
           this.btn(el, '[data-a=buy]', () => this.eco.buyBooster(kind));
+        }
+        break;
+      }
+
+      case 'dances': {
+        // dances (emotes): bought here or won (wheel / boxes / season); the equipped one plays after a run
+        const cos = this.cos;
+        if (!cos) break;
+        this.list.appendChild(this.ui.el(`<div class="muted shop-note">${t('dancesNote')}</div>`));
+        const eq = cos.equipped('dance');
+        for (const x of cos.c.dances) {
+          if (x.id === 'd_none') continue;
+          const own = cos.owns(x.id);
+          const how = x.how === 'shop' ? '' : x.how === 'prestige' ? `♻️ ${t('pf_prestige')}` : t('how_' + x.how);
+          const action = x.id === eq ? `<span class="tag">${t('selected')}</span>`
+            : own ? `<button class="btn small" data-a="sel">${t('select')}</button>`
+            : x.how === 'shop' ? `<button class="btn small" data-a="buy">${t('buy')} ${x.keys ? this.price('keys', x.keys) : this.price('currency', x.price ?? 0)}</button>`
+            : `<span class="tag">🔒 ${how}</span>`;
+          const el = this.card(`<div class="swatch">💃</div><div class="info"><b>${L(x.name)}</b></div><div class="act">${action}</div>`,
+            () => this.game.dance(x.move, x.clip), false);
+          this.btn(el, '[data-a=buy]', () => {
+            if (!cos.buy(x.id)) return false;
+            cos.equip('dance', x.id); this.game.dance(x.move, x.clip); this.onCos?.();
+          });
+          this.btn(el, '[data-a=sel]', () => { cos.equip('dance', x.id); this.game.dance(x.move, x.clip); this.onCos?.(); });
         }
         break;
       }

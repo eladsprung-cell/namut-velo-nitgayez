@@ -745,3 +745,22 @@ body.left-handed .timers { align-items: flex-end; }
 .fd-r small { font-size: 12px; font-weight: 700; }
 .fd-r.on { background: rgba(80,160,255,.45); box-shadow: 0 0 0 2px #6cf inset; }
 .fd-r:disabled { opacity: .8; }
+/* dances (emotes) on the 2D avatar: game-over screen and profile cards; tap to replay */
+.o-dance:empty { display: none; }
+.o-dance { display: flex; align-items: center; justify-content: center; gap: 8px; margin: 4px 0 8px; font-size: 14px; cursor: pointer; }
+.o-dance img { width: 64px; height: 64px; border-radius: 50%; background: rgba(255,255,255,.1); }
+.pc-img { cursor: pointer; }
+.dance-pump { animation: d-pump .45s ease-in-out 6; }
+.dance-spin { animation: d-spin .9s ease-in-out 3; }
+.dance-hora { animation: d-hora .7s ease-in-out 4; }
+.dance-hops { animation: d-hops .42s ease-out 7; }
+.dance-sway { animation: d-sway 1s ease-in-out 3; }
+.dance-floss { animation: d-floss .35s ease-in-out 8; }
+.dance-grad { animation: d-grad .8s ease-in-out 4; }
+@keyframes d-pump { 50% { transform: translateY(-6px) scale(1.06); } }
+@keyframes d-spin { to { transform: rotate(360deg); } }
+@keyframes d-hora { 25% { transform: rotate(-14deg) translateY(-6px); } 75% { transform: rotate(14deg) translateY(-6px); } }
+@keyframes d-hops { 50% { transform: translateY(-16px); } }
+@keyframes d-sway { 25% { transform: rotate(-10deg); } 75% { transform: rotate(10deg); } }
+@keyframes d-floss { 25% { transform: translateX(-6px) rotate(-6deg); } 75% { transform: translateX(6px) rotate(6deg); } }
+@keyframes d-grad { 40% { transform: translateY(-18px) scale(1.08); } 60% { transform: translateY(-18px) scale(1.08) rotate(8deg); } }

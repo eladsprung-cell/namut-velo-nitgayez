@@ -15,7 +15,8 @@ import { App as CapApp } from '@capacitor/app';
 import { APP_NAME, L, loadConfigs, setLang, t } from './core/config';
 import { pickLanguage } from './ui/LanguagePicker';
 import { Cosmetics, Prestige } from './core/Cosmetics';
-import { ProfileUI, prestigeBadge } from './ui/ProfileUI';
+import { ProfileUI, prestigeBadge, runnerColors } from './ui/ProfileUI';
+import { avatarUrl } from './ui/Art';
 import { CollectionUI } from './ui/CollectionUI';
 import { Buzz } from './core/Haptics';
 import { Input } from './core/Input';
@@ -274,6 +275,7 @@ async function boot() {
       // a challenge run is on someone else's track: not my ghost for today
       if (!duelRun && !tut && !wkRun) ghosts.upload({ seed: game.runSeed, map: game.mapId, score: r.score, dist: r.distance, data }, d.selectedRunner).catch(() => {});
       ui.showGameOver(r, isNewHigh);
+      showOverDance(!tut);
       duelsUI.refreshOver();
       doubleUI?.newRun(tut ? 0 : r.currency);
       // rewards earned during the run (mission sets, daily word, boxes), then maybe the notification prompt
@@ -295,12 +297,24 @@ async function boot() {
     ui.countdown(cfg.game.pause.resumeCountdownSeconds, () => game.resume(), () => audio.play('tick'));
   };
 
+  // dances: my equipped dance on the game-over screen (tap to dance again), and the 3D runner in the menu
+  let danceNext = false;
+  const showOverDance = (on: boolean) => {
+    const slot = document.querySelector('#o-dance') as HTMLElement | null;
+    if (!slot) return;
+    const dn = cosmetics.dance();
+    danceNext = on && dn.move !== 'none';
+    if (!danceNext) { slot.innerHTML = ''; return; }
+    slot.innerHTML = `<img class="dance-${dn.move}" src="${avatarUrl(runnerColors(cfg, save.data.selectedRunner))}" alt=""><span>💃 ${L(dn.name)}</span>`;
+    slot.onclick = () => { const img = slot.querySelector('img')!; img.classList.remove(`dance-${dn.move}`); void img.offsetWidth; img.classList.add(`dance-${dn.move}`); };
+  };
   const toMenu = () => {
     ui.cancelCountdown();
     goalBar?.show(false);
     if (reloadWhenIdle) { location.reload(); return; }
     wantWeekend = false;
     ui.clearOffers(); game.toMenu(); ui.show('menu'); audio.playMusic('menu');
+    if (danceNext) { danceNext = false; const dn = cosmetics.dance(); setTimeout(() => game.dance(dn.move, dn.clip), 400); }
     checkBlock();
   };
   // ---- story levels / time trials: a run with an end line (Game.goal)
@@ -589,6 +603,7 @@ async function boot() {
     earnedBadges,
     changed: () => { friends.publish().catch(() => {}); },
     prestiged: () => { applyAura(); ui.refreshMenu(); },
+    previewDance: (id) => { const dn = cosmetics.dance(id); game.dance(dn.move, dn.clip); },
     back: () => ui.show('menu'),
   });
   // tapping a name on a leaderboard: that player's card (mine: my profile)
@@ -836,6 +851,8 @@ async function boot() {
   const map = cfg.maps.find((m) => m.id === save.data.selectedMap) ?? cfg.maps[0];
   await game.setup(map, save.data.selectedRunner);
   shop = new ShopUI(ui, cfg, eco, save, game, audio, () => { ui.show('menu'); ui.refreshMenu(); });
+  shop.cos = cosmetics;
+  shop.onCos = () => { save.save(); friends.publish().catch(() => {}); };
   shop.boxOpener = meta.boxes;
   shop.deals = new Deals(cfg.deals, cfg, eco, save, cal, cloud);
   // ---- daily reminder notifications (local, scheduled on the phone)
