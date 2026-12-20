@@ -31,7 +31,7 @@ export interface SaveData {
   /** one-time flags, e.g. notifAsked */
   flags: Record<string, boolean>;
   /** developer-only test options (hidden debug panel) */
-  debug?: { holiday?: string; time?: string; rain?: string };
+  debug?: { holiday?: string; time?: string; rain?: string; weekend?: string };
   /** holiday rewards already given ('chanukah-2026') */
   holidayRewards?: string[];
   /** missions: index of the current set (= sets completed), cumulative baselines, done flags */
@@ -68,6 +68,8 @@ export interface SaveData {
   trials?: { day: string; today: Record<string, number>; best: Record<string, number>; ghost: Record<string, string>; pbDay: Record<string, string>; played: Record<string, number[]>; checked: string };
   /** daily deals bought today */
   deals?: { day: string; bought: string[] };
+  /** weekend mode: the weekend (its start date), runs played in it, best score, reward paid, best score uploaded */
+  weekend?: { key: string; runs: number; best: number; paid: boolean; sent: number };
   /** Israel date of the last run (daily reminders skip that day) */
   lastPlayDay?: string;
   /** ms timestamp of the last change, used to decide whether local or cloud is newer */

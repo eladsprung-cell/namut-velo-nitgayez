@@ -528,5 +528,7 @@
   "adminReset": "Your high score was reset by the team",
   "gatesAhead": "🔵🔴 Two gates! Blue = safe, red = risky",
   "gateBlue": "🔵 Safe gate",
-  "gateRed": "🔴 Risky gate – grab it all!"
+  "gateRed": "🔴 Risky gate – grab it all!",
+  "lavaTouched": "🔥 You touched the floor!",
+  "lavaSaved": "🛹 The skateboard saved you from the lava!"
 }

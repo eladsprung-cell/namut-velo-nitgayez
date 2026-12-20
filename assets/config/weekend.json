@@ -1,0 +1,26 @@
+{
+  "_doc": "Weekend modes (מצב סופ\"ש): from startDay/startHour to endDay/endHour (Israel time; 0 = Sunday, 4 = Thursday, 6 = Saturday) one special mode is active, rotating each week by rotation (anchor = a Thursday date that starts the rotation). override = force a mode id ('' = automatic). forceActive = turn the weekend mode on right now (for testing or a special event). During Purim purimMode is active all through the holiday. Each mode: id, icon, name, desc. Its own leaderboard (collection/{start date}/scores). reward = given once per weekend after minRuns runs in the mode. lava: lavaGapSeconds = how long a gap between roofs may be (0.55 = 55% of a jump), lavaPlatformUnits = [min, max] platform pieces (10 m each) in a row before a gap, lavaGapOdds = chance of a gap after each platform chain, safeMeters = solid ground at the start.",
+  "enabled": true,
+  "startDay": 4,
+  "startHour": 20,
+  "endDay": 6,
+  "endHour": 21,
+  "anchor": "2026-01-01",
+  "rotation": ["lava", "reversed", "noCurrency"],
+  "override": "",
+  "forceActive": false,
+  "purimMode": "reversed",
+  "collection": "weekendLb",
+  "topCount": 50,
+  "minRuns": 1,
+  "reward": [
+    { "type": "currency", "amount": 1500 },
+    { "type": "keys", "amount": 1 }
+  ],
+  "lava": { "lavaGapSeconds": 0.5, "lavaPlatformUnits": [2, 5], "lavaGapOdds": 0.6, "safeMeters": 40 },
+  "modes": [
+    { "id": "lava", "icon": "🌋", "name": { "he": "הרצפה היא לבה", "en": "The Floor Is Lava" }, "desc": { "he": "אסור לגעת ברצפה! רצים רק על גגות, רמפות ובמות", "en": "Don't touch the floor! Run only on roofs, ramps and platforms" } },
+    { "id": "reversed", "icon": "🙃", "name": { "he": "הפוך על הפוך", "en": "Upside Down" }, "desc": { "he": "השליטה הפוכה: ימינה זה שמאלה, למעלה זה למטה", "en": "Reversed controls: left is right, up is down" } },
+    { "id": "noCurrency", "icon": "🎯", "name": { "he": "רק ניקוד", "en": "Score Only" }, "desc": { "he": "אין הגעת לתפילה על המסלול, רק ניקוד", "en": "No currency on the track, only score" } }
+  ]
+}

@@ -333,6 +333,7 @@ export interface AllConfigs {
   trials: import('./Trials').TrialsConfig;
   deals: import('./Deals').DealsConfig;
   reminders: import('./Reminders').RemindersConfig;
+  weekend: import('./Weekend').WeekendConfig;
   strings: Record<string, string>;
   stringsByLang: Record<Lang, Record<string, string>>;
 }
@@ -403,12 +404,16 @@ export async function loadConfigs(): Promise<AllConfigs> {
     fetchJson<import('./Deals').DealsConfig>('config/deals.json'),
     fetchJson<import('./Reminders').RemindersConfig>('config/reminders.json'),
   ]);
+  // newer config files (each assets/config/<name>.json, all editable from the admin app)
+  const extraNames = ['weekend'] as const;
+  const extraList = await Promise.all(extraNames.map((n) => fetchJson<any>(`config/${n}.json`)));
+  const extra: Record<(typeof extraNames)[number], any> = Object.fromEntries(extraNames.map((n, i) => [n, extraList[i]])) as any;
   words.lists = await loadWords(words.file || 'data/words.txt');
   // values changed in the admin app (Firestore config/{file}), before the price multiplier
   try {
     const cloud = await fetchJson<{ firebase: { projectId: string; apiKey: string } }>('config/cloud.json');
     const ov = await loadOverrides(cloud.firebase.projectId, cloud.firebase.apiKey);
-    const files: Record<string, unknown> = { economy, game, characters, boards, missions, challenges, events, leaderboard, season, holidays, story, trials, deals, reminders };
+    const files: Record<string, unknown> = { economy, game, characters, boards, missions, challenges, events, leaderboard, season, holidays, story, trials, deals, reminders, ...extra };
     for (const [k, v] of Object.entries(ov)) if (files[k]) mergeOverride(files[k], v);
     REMOTE_FILES = Object.keys(ov);
   } catch (e) { console.warn('remote config', e); }
@@ -416,6 +421,7 @@ export async function loadConfigs(): Promise<AllConfigs> {
   CFG = {
     game, characters, maps: maps.maps, audio, strings: he, stringsByLang: { he, en }, economy, boards,
     missions, challenges, awards: awards.awards, words, events, leaderboard, season, holidays, story, trials, deals, reminders,
+    ...extra,
   };
   return CFG;
 }

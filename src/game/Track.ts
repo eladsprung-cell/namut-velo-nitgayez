@@ -71,6 +71,12 @@ export class Track {
   /** two-gate splits on the track: d = the gate line, blue = the safe gate's lane, red = the risky one's */
   gates: { d: number; end: number; blue: number; red: number; warned?: boolean; passed?: boolean }[] = [];
   private lastGateD = -Infinity;
+  /** weekend modes: 'lava' = the ground is deadly (a track of roofs), noCoins = no currency at all */
+  lava: { gapSeconds: number; units: [number, number]; gapOdds: number; safeMeters: number } | null = null;
+  /** the ground is lava from this meter (lava mode) */
+  lavaFrom = Infinity;
+  private laneEnd = [0, 0, 0];
+  noCoins = false;
   /** gate arches (not obstacles: you run through them) */
   private decor: { d: number; x: number; obj: THREE.Object3D }[] = [];
   private gatePool: Record<'blue' | 'red', THREE.Object3D[]> = { blue: [], red: [] };
@@ -151,6 +157,15 @@ export class Track {
     for (const dc of this.decor) this.freeGate(dc.obj);
     this.decor = [];
     this.cursor = this.cfg.spawn.firstObstacleDistance;
+    this.lavaFrom = Infinity;
+    if (this.lava) {
+      // ramps up to the roofs in every lane, then the floor is lava
+      const s0 = this.lava.safeMeters;
+      for (let l = 0; l < 3; l++) this.addRamp(l, s0);
+      this.lavaFrom = s0 + this.cfg.obstacles.rampLength;
+      this.laneEnd = [this.lavaFrom, this.lavaFrom, this.lavaFrom];
+      this.cursor = this.lavaFrom;
+    }
     // a starter line of coins
     this.coinLine(1, 12, 0, 8);
   }
@@ -252,6 +267,7 @@ export class Track {
     // a seeded track depends only on the distance: the planned speed there, not the player's real speed
     if (this.speedAt) speed = this.speedAt(this.cursor);
     travelled = this.cursor;
+    if (this.lava) { this.generateLavaRow(speed); return; }
     const o = this.cfg.obstacles;
     const sp = this.cfg.spawn;
     // spawn a planned moving bus once its lane has been kept clear
@@ -488,6 +504,58 @@ export class Track {
     this.cursor = start + length + gap;
   }
 
+  /**
+   * "הרצפה היא לבה": every lane is a chain of roofs (platforms) with short jumpable gaps. The gaps are
+   * staggered between lanes, so you can also hop sideways to a neighbor roof.
+   */
+  private generateLavaRow(speed: number) {
+    const lv = this.lava!;
+    const o = this.cfg.obstacles;
+    const p = this.cfg.physics;
+    const U = o.platformUnit ?? 10;
+    const air = (2 * p.jumpVelocity) / p.gravity;
+    const maxGap = Math.max(3, speed * air * lv.gapSeconds);
+    const target = this.cursor + 60;
+    const cs = this.cfg.coins.spacing;
+    for (let l = 0; l < 3; l++) {
+      while (this.laneEnd[l] < target) {
+        const d = this.laneEnd[l];
+        const units = lv.units[0] + Math.floor(this.r() * (lv.units[1] - lv.units[0] + 1));
+        const len = this.addPlatform(l, d, units);
+        if (this.r() < 0.45) this.coinLine(l, d + 2, o.busHeight, Math.max(1, Math.floor((len - 4) / cs)));
+        this.laneEnd[l] = d + len;
+        if (this.r() < lv.gapOdds) this.laneEnd[l] += 2.5 + this.r() * (maxGap - 2.5);
+      }
+    }
+    // a power-up / box on a roof now and then (their own random stream, as usual)
+    const pu = this.cfg.powerups;
+    const R = { pu: this.rp(), kind: this.rp(), lane: this.rp(), box: this.rp() };
+    const pd = this.cursor + 30;
+    const lane = Math.floor(R.lane * 3);
+    const onRoof = this.obstacles.some((ob) => ob.kind === 'bus' && ob.lane === lane && pd > ob.d0 + 1 && pd < ob.d1 - 1);
+    if (onRoof && pd - this.lastPickupD > pu.minMetersBetween && R.pu < pu.spawnOddsPerRow * 1.5 * this.odds.powerup) {
+      const kind = this.weighted(pu.weights, R.kind);
+      if (kind) { this.addPickup(kind, lane, pd, o.busHeight + 1); this.lastPickupD = pd; }
+    } else if (onRoof && pd - this.lastBoxD > this.cfg.boxes.minMetersBetween && R.box < this.cfg.boxes.oddsPerRow * this.odds.box) {
+      this.addPickup('box', lane, pd, o.busHeight + 1);
+      this.lastBoxD = pd;
+    }
+    this.cursor = target;
+  }
+
+  /** Lava mode after a revive: a ramp and a roof in this lane so there's something to stand on. */
+  lavaBridge(lane: number, d: number) {
+    const o = this.cfg.obstacles;
+    this.addRamp(lane, d);
+    const len = this.addPlatform(lane, d + o.rampLength, 3);
+    this.laneEnd[lane] = Math.max(this.laneEnd[lane], d + o.rampLength + len);
+  }
+
+  /** standing on a ramp here (in lava mode a ramp is safe) */
+  onRamp(x: number, d: number) {
+    return this.obstacles.some((o) => o.kind === 'ramp' && d >= o.d0 - 0.3 && d <= o.d1 && Math.abs(x - o.x) <= o.halfW + 0.1);
+  }
+
   /** A split: blue gate (safe) on one side, red gate (risky) on the other, buses between them. */
   private generateGates(speed: number, blue: number) {
     const gt = this.cfg.gates!;
@@ -561,6 +629,7 @@ export class Track {
 
   /** Coins high in the air for the flight power-up / headstart, switching lanes every few coins. */
   addAirCoins(from: number, to: number, y: number | ((d: number) => number)) {
+    if (this.noCoins) return;
     const sp = this.cfg.powerups.flightCoinSpacing;
     let lane = Math.floor(Math.random() * 3);
     let i = 0;
@@ -683,6 +752,7 @@ export class Track {
   }
 
   private coinLine(lane: number, d: number, baseY: number, count: number, onRamp = false) {
+    if (this.noCoins) return;
     const c = this.cfg.coins;
     const o = this.cfg.obstacles;
     for (let i = 0; i < count; i++) {
@@ -694,6 +764,7 @@ export class Track {
   }
 
   private coinArc(lane: number, center: number, count: number, spacing: number) {
+    if (this.noCoins) return;
     const c = this.cfg.coins;
     const half = ((count - 1) * spacing) / 2;
     for (let i = 0; i < count; i++) {

@@ -630,6 +630,11 @@ export class Game {
     if (this.goal && !this.finishLine) this.finishLine = this.makeFinishLine();
     this.track.extraRow = (start, len, gap, lanes) => { this.placeTokens(start, len, gap, lanes); this.placeHolidayItems(start, len, gap, lanes); this.placeGoalItems(start, len, gap, lanes); };
     this.track.speedAt = (d) => this.plannedSpeed(d);
+    const wm = this.goal ? null : this.weekendMode;
+    this.track.lava = wm === 'lava' && this.lavaCfg ? { gapSeconds: this.lavaCfg.lavaGapSeconds, units: this.lavaCfg.lavaPlatformUnits, gapOdds: this.lavaCfg.lavaGapOdds, safeMeters: this.lavaCfg.safeMeters } : null;
+    this.track.noCoins = wm === 'noCurrency';
+    if (wm === 'noCurrency') this.track.odds.box = 0;
+    this.showLava(wm === 'lava');
     this.track.reset();
     this.env.reset(this.runSeed);
     this.recorder.reset();
@@ -648,6 +653,12 @@ export class Game {
   mapId = '';
   /** this run's track seed (the same seed + map = the same track). Set before start(). */
   runSeed = 0;
+  /** weekend mode for the next run ('lava' | 'reversed' | 'noCurrency', null = normal). Set before start(). */
+  weekendMode: string | null = null;
+  /** lava mode settings (from weekend.json), set by the menu with weekendMode */
+  lavaCfg: { lavaGapSeconds: number; lavaPlatformUnits: [number, number]; lavaGapOdds: number; safeMeters: number } | null = null;
+  private lavaPlane: THREE.Mesh | null = null;
+  private lavaTex: THREE.CanvasTexture | null = null;
   /** story level / time trial for the next run (null = an endless run). Set before start(). */
   goal: RunGoal | null = null;
   private goalItems = 0;
@@ -1111,6 +1122,11 @@ export class Game {
   // ---------------------------------------------------------------- input
   handleInput(a: InputAction) {
     if (this.state !== 'running') return;
+    // weekend mode "הפוך על הפוך": left is right, up is down (not in the tutorial)
+    if (this.weekendMode === 'reversed' && !this.goal && !this.tutorial) {
+      const flip: Partial<Record<InputAction, InputAction>> = { left: 'right', right: 'left', up: 'down', down: 'up' };
+      a = flip[a] ?? a;
+    }
     this.tutorial?.input(a);
     const p = this.cfg.physics;
     switch (a) {
@@ -1297,6 +1313,8 @@ export class Game {
       this.rollT -= pdt;
       if (this.rollT <= 0) { this.rolling = false; this.rollT = 0; }
     }
+    if (this.track.lava && this.grounded && this.flight === 'none' && this.y < 0.15 && this.playerD > this.track.lavaFrom
+      && this.invuln <= 0 && !this.track.onRamp(this.x, this.playerD)) this.touchLava();
     // ceilings (indoor halls, tunnel roofs): every jump, flight and pogo stays under them
     const ceil = this.env.ceilingAt(this.playerD);
     if (ceil < Infinity) {
@@ -1465,12 +1483,61 @@ export class Game {
       (this.rolling ? F_ROLL : 0) | (this.flight !== 'none' ? F_FLY : 0) | (this.board.visible ? F_BOARD : 0) | (!this.grounded && this.flight === 'none' ? F_JUMP : 0));
     this.tickPhone(dt);
     this.tickHoliday(dt);
-    this.boss?.update(dt, this.flight === 'none' && !this.pogo && !this.tutorial && this.headstartLeft <= 0);
+    this.boss?.update(dt, this.flight === 'none' && !this.pogo && !this.tutorial && this.headstartLeft <= 0 && !this.track.lava);
     this.env.update(this.playerD);
     for (const z of this.env.tunnels) if (!z.counted && z.d1 < this.playerD) { z.counted = true; this.stats.tunnels++; }
     this.tickGates();
+    if (this.lavaPlane?.visible && this.lavaTex) {
+      this.lavaTex.offset.y = (this.playerD / 400 * 90) % 1 + this.runTime * 0.05;
+      // the lava starts at the top of the first ramps
+      this.lavaPlane.position.z = Math.min(-(this.track.lavaFrom - this.playerD), 15) - 200;
+    }
     this.events.onHud(Math.floor(this.score), this.currency, this.multiplier);
     if (this.goal && this.state === 'running') this.tickGoal(dt);
+  }
+
+  /** Lava mode: touching the floor ends the run (a skateboard saves you once: you bounce back up). */
+  private touchLava() {
+    this.particles.burst(this.x, 0.3, this.playerD, '#ff6a00', 40, this.speed);
+    if (this.timers.has('protekzia')) {
+      this.timers.delete('protekzia');
+      this.board.visible = false;
+      this.events.onPowerups([...this.timers.values()]);
+      this.vy = this.cfg.physics.jumpVelocity * 1.35; this.grounded = false;
+      this.invuln = 0.8;
+      this.audio.play('crash');
+      this.events.onToast(t('lavaSaved'));
+      return;
+    }
+    this.events.onToast(t('lavaTouched'));
+    this.crash(null);
+  }
+
+  /** the glowing lava floor over the track (lava mode) */
+  private showLava(on: boolean) {
+    if (!on) { if (this.lavaPlane) this.lavaPlane.visible = false; return; }
+    if (!this.lavaPlane) {
+      const cv = document.createElement('canvas'); cv.width = 128; cv.height = 128;
+      const c = cv.getContext('2d')!;
+      const gr = c.createLinearGradient(0, 0, 128, 128);
+      gr.addColorStop(0, '#ff3d00'); gr.addColorStop(0.5, '#ffb300'); gr.addColorStop(1, '#ff3d00');
+      c.fillStyle = gr; c.fillRect(0, 0, 128, 128);
+      for (let i = 0; i < 40; i++) {
+        c.fillStyle = `rgba(${120 + Math.random() * 60},0,0,${0.3 + Math.random() * 0.4})`;
+        c.beginPath(); c.arc(Math.random() * 128, Math.random() * 128, 4 + Math.random() * 14, 0, Math.PI * 2); c.fill();
+      }
+      this.lavaTex = new THREE.CanvasTexture(cv);
+      this.lavaTex.colorSpace = THREE.SRGBColorSpace;
+      this.lavaTex.wrapS = this.lavaTex.wrapT = THREE.RepeatWrapping;
+      this.lavaTex.repeat.set(3, 90);
+      const w = this.cfg.lanes.width * 3 + 1.5;
+      this.lavaPlane = new THREE.Mesh(new THREE.PlaneGeometry(w, 400), new THREE.MeshBasicMaterial({ map: this.lavaTex }));
+      this.lavaPlane.rotation.x = -Math.PI / 2;
+      this.lavaPlane.position.set(0, 0.02, -190);
+      this.lavaPlane.renderOrder = -1;
+      this.scene.add(this.lavaPlane);
+    }
+    this.lavaPlane.visible = true;
   }
 
   /** Two gates: warn a few seconds before, and count which one the player ran through. */
@@ -1592,6 +1659,7 @@ export class Game {
     this.revives++;
     this.state = 'running';
     this.track.clearRange(this.playerD - 5, this.playerD + clearDistance);
+    if (this.track.lava) this.track.lavaBridge(this.lane, this.playerD + 1);
     const g = this.track.groundHeight(this.x, this.playerD);
     this.y = g; this.vy = 0; this.grounded = true; this.rolling = false;
     this.invuln = invulnSeconds;
