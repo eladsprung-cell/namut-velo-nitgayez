@@ -78,3 +78,5 @@ select{max-width:100%}
 .deal-row.extra{opacity:.55}
 section .btn{margin:4px 4px 0 0}
 a{color:#8fb5ff}
+.upd-bar{position:fixed;left:12px;right:12px;bottom:calc(14px + env(safe-area-inset-bottom));z-index:50;display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 14px;border-radius:14px;background:#1d4ed8;color:#fff;box-shadow:0 6px 24px #0008;font-size:15px}
+.upd-bar .btn{background:#fff;color:#1d4ed8;min-width:74px}

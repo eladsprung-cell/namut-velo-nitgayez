@@ -11,6 +11,10 @@ export default defineConfig({
   base: './',
   publicDir: 'public',
   build: { outDir: 'dist', emptyOutDir: true, chunkSizeWarningLimit: 2000 },
-  define: google ? { 'import.meta.env.VITE_ADMIN_GOOGLE': JSON.stringify('1') } : {},
+  define: {
+    // the build number of this admin app (the workflow's run number); the app compares it with meta/adminVersion
+    __ADMIN_BUILD__: JSON.stringify(Number(process.env.ADMIN_BUILD ?? 0)),
+    ...(google ? { 'import.meta.env.VITE_ADMIN_GOOGLE': JSON.stringify('1') } : {}),
+  },
   server: { port: 5174, fs: { allow: ['..'] } },
 });

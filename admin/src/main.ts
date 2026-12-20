@@ -5,7 +5,7 @@ import './style.css';
 import { initializeApp } from 'firebase/app';
 import * as A from 'firebase/auth';
 import * as F from 'firebase/firestore';
-import { Capacitor } from '@capacitor/core';
+import { Capacitor, registerPlugin, PluginListenerHandle } from '@capacitor/core';
 import { mergeOverride, diffOverride } from '../../src/core/RemoteConfig';
 import { Calendar } from '../../src/core/Calendar';
 import { Deals, DealItem, DealKind } from '../../src/core/Deals';
@@ -92,6 +92,8 @@ function errText(e: unknown): string {
   const m = String((e as Error)?.message ?? e);
   if (/developer_error|10:/i.test(m)) return 'הכניסה עם Google עוד לא מוגדרת (טביעת SHA-1 ב-Firebase). אפשר בינתיים מייל וסיסמה';
   if (/cancel/i.test(m)) return 'הכניסה בוטלה';
+  if (/no credential/i.test(m)) return 'לא נמצא חשבון Google בטלפון. מוסיפים חשבון בהגדרות הטלפון, או נכנסים עם מייל וסיסמה';
+  if (/^\s*12500|12500:/.test(m)) return 'הכניסה עם Google נכשלה (12500). מנסים שוב בעוד כמה דקות';
   return `שגיאה: ${m}`;
 }
 function need(email: string, pass?: string) {
@@ -136,7 +138,14 @@ function loginScreen(msg = '') {
 async function googleSignIn() {
   if (!Capacitor.isNativePlatform()) { await A.signInWithPopup(auth, new A.GoogleAuthProvider()); return; }
   const { FirebaseAuthentication } = await import('@capacitor-firebase/authentication');
-  const r = await FirebaseAuthentication.signInWithGoogle({ skipNativeAuth: true } as Json);
+  let r;
+  try { r = await FirebaseAuthentication.signInWithGoogle({ skipNativeAuth: true } as Json); }
+  catch (e) {
+    // Android's Credential Manager sometimes answers "No credentials available" even when all is set up;
+    // the classic Google account picker works in that case.
+    if (!/no credential/i.test(String((e as Error)?.message ?? e))) throw e;
+    r = await FirebaseAuthentication.signInWithGoogle({ skipNativeAuth: true, useCredentialManager: false } as Json);
+  }
   const idToken = r.credential?.idToken;
   if (!idToken) throw new Error('Google sign-in cancelled');
   await A.signInWithCredential(auth, A.GoogleAuthProvider.credential(idToken));
@@ -682,3 +691,49 @@ function pageLog(main: HTMLElement) {
     if (snap.empty) s.appendChild(html('<div class="muted">אין עדיין</div>'));
   });
 }
+
+
+// ------------------------------------------------------------------ in-app update
+// The "Build admin APK" workflow writes meta/adminVersion {build, apkUrl, at}. When it is newer than this
+// app, a bar offers the update: download the APK in the app, then Android's installer opens.
+interface ApkInstallerPlugin {
+  canInstall(): Promise<{ allowed: boolean }>;
+  openInstallSettings(): Promise<void>;
+  download(o: { url: string }): Promise<{ path: string }>;
+  install(o: { path: string }): Promise<void>;
+  addListener(ev: 'progress', fn: (e: { percent: number }) => void): Promise<PluginListenerHandle>;
+}
+const ApkInstaller = registerPlugin<ApkInstallerPlugin>('ApkInstaller');
+
+async function checkAdminUpdate() {
+  if (!Capacitor.isNativePlatform()) return;
+  let v: { build?: number; apkUrl?: string } | undefined;
+  try { v = (await F.getDoc(F.doc(db, 'meta', 'adminVersion'))).data() as typeof v; } catch { return; }
+  if (!v?.build || !v.apkUrl || v.build <= __ADMIN_BUILD__) return;
+  document.querySelector('.upd-bar')?.remove();
+  const bar = html(`<div class="upd-bar"><span>גרסה חדשה של אפליקציית הניהול</span><button class="btn small" id="upd-go">עדכון</button></div>`);
+  document.body.appendChild(bar);
+  const btn = bar.querySelector<HTMLButtonElement>('#upd-go')!;
+  btn.addEventListener('click', async () => {
+    try {
+      if (!(await ApkInstaller.canInstall()).allowed) {
+        toast('צריך לאשר "התקנה ממקור לא ידוע" לאפליקציה הזו, ואז ללחוץ שוב על עדכון');
+        await ApkInstaller.openInstallSettings();
+        return;
+      }
+      btn.disabled = true;
+      const sub = await ApkInstaller.addListener('progress', (e) => { btn.textContent = `${e.percent}%`; });
+      try {
+        const { path } = await ApkInstaller.download({ url: v!.apkUrl! });
+        btn.textContent = 'התקנה...';
+        await ApkInstaller.install({ path });
+      } finally { sub.remove(); }
+    } catch (e) {
+      toast(`ההורדה נכשלה: ${(e as Error).message ?? e}`, true);
+    } finally {
+      btn.disabled = false; btn.textContent = 'עדכון';
+    }
+  });
+}
+checkAdminUpdate();
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') checkAdminUpdate(); });

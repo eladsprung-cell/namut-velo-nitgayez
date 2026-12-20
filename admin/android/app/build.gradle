@@ -7,8 +7,9 @@ android {
         applicationId "com.namutvelonitgayez.admin"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        versionCode 1
-        versionName "1.0"
+        // set by the "Build admin APK" workflow (its run number), so each build is newer than the last
+        versionCode((project.findProperty("adminBuild") ?: "1") as int)
+        versionName "1." + (project.findProperty("adminBuild") ?: "1")
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.

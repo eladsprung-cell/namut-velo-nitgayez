@@ -2,14 +2,20 @@ name: Build admin APK
 
 # The admin app ("נמות ולא נתגייז – ניהול") is a separate Android app on the same Firebase project.
 # Run it from the Actions tab (Build admin APK → Run workflow), or it runs by itself when admin/ changes.
+# Each build is uploaded to the public releases repo and written to Firestore (meta/adminVersion), so
+# installed admin apps show "גרסה חדשה – עדכון" and update themselves.
 on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths: ['admin/**', '.github/workflows/build-admin-apk.yml']
+    paths: ['admin/**', 'scripts/publish-admin-version.mjs', '.github/workflows/build-admin-apk.yml']
 
 permissions:
   contents: write
+
+env:
+  RELEASES_REPO: ${{ github.repository_owner }}/namut-velo-nitgayez-releases
+  ADMIN_BUILD: ${{ github.run_number }}
 
 jobs:
   build:
@@ -31,13 +37,29 @@ jobs:
         run: npx cap sync android
       - name: Gradle build
         working-directory: admin/android
-        run: chmod +x gradlew && ./gradlew assembleDebug --no-daemon
+        run: chmod +x gradlew && ./gradlew assembleDebug --no-daemon -PadminBuild=${ADMIN_BUILD}
       - name: Rename APK
-        run: cp admin/android/app/build/outputs/apk/debug/app-debug.apk namut-admin-${{ github.run_number }}.apk
-      - name: Publish as a release (easy download from the phone)
+        run: cp admin/android/app/build/outputs/apk/debug/app-debug.apk namut-admin.apk
+      - name: Upload to the releases repo (phones download it from there)
+        env:
+          GH_TOKEN: ${{ secrets.RELEASES_TOKEN }}
+        run: |
+          TAG="admin-${ADMIN_BUILD}"
+          # --latest=false keeps the game's "latest release" download link pointing at the game
+          gh release create "$TAG" -R "$RELEASES_REPO" --latest=false --title "Admin app ${ADMIN_BUILD}" \
+            --notes "Admin app (נמות ולא נתגייז – ניהול) build ${ADMIN_BUILD}" namut-admin.apk
+          echo "ADMIN_APK_URL=https://github.com/${RELEASES_REPO}/releases/download/${TAG}/namut-admin.apk" >> $GITHUB_ENV
+      - name: Tell installed admin apps (Firestore meta/adminVersion)
+        env:
+          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+        run: |
+          npm i --no-save firebase-admin@13
+          node scripts/publish-admin-version.mjs
+      - name: Also keep a copy here
         uses: softprops/action-gh-release@v2
         with:
           tag_name: admin-build-${{ github.run_number }}
           name: Admin build ${{ github.run_number }}
           body: "Admin app APK from commit ${{ github.sha }}"
-          files: namut-admin-*.apk
+          files: namut-admin.apk
+          make_latest: false
