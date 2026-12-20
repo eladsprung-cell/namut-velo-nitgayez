@@ -636,8 +636,25 @@ async function playerCard(uid: string): Promise<HTMLElement> {
 // ------------------------------------------------------------------ push / versions / admins / log
 function when(ts: Json) { const d = ts?.toDate?.(); return d ? d.toLocaleString('he-IL') : ''; }
 
+const GH_KEY = 'admin_gh_dispatch_token';
+const PUSH_WORKFLOW = 'https://api.github.com/repos/eladsprung-cell/namut-velo-nitgayez-releases/actions/workflows/admin-push.yml/dispatches';
+function ghToken() { try { return localStorage.getItem(GH_KEY) ?? ''; } catch { return ''; } }
+/** starts the push job on GitHub right away (instead of waiting for the slow schedule) */
+async function runPushJobNow(): Promise<boolean> {
+  const t = ghToken();
+  if (!t) return false;
+  try {
+    const r = await fetch(PUSH_WORKFLOW, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${t}`, Accept: 'application/vnd.github+json', 'Content-Type': 'application/json' },
+      body: JSON.stringify({ ref: 'main' }),
+    });
+    return r.status === 204;
+  } catch { return false; }
+}
+
 function pagePush(main: HTMLElement) {
-  const s = section(main, '📣 התראה לכל השחקנים', 'נשלחת תוך כ-10 דקות (משימה אוטומטית ב-GitHub). שחקנים באנגלית מקבלים את הטקסט באנגלית, ואם הוא ריק – את העברי.');
+  const s = section(main, '📣 התראה לכל השחקנים', 'עם מפתח GitHub (למטה) ההתראה מגיעה תוך 1–3 דקות. שחקנים באנגלית מקבלים את הטקסט באנגלית, ואם הוא ריק – את העברי.');
   const f = html(`<div class="form">
     <input id="th" placeholder="כותרת (עברית)"><textarea id="bh" placeholder="הודעה (עברית)"></textarea>
     <input id="te" placeholder="Title (English, optional)" dir="ltr"><textarea id="be" placeholder="Message (English, optional)" dir="ltr"></textarea>
@@ -650,7 +667,25 @@ function pagePush(main: HTMLElement) {
     const r = { titleHe: v('th').slice(0, 80), bodyHe: v('bh').slice(0, 300), titleEn: v('te').slice(0, 80), bodyEn: v('be').slice(0, 300) };
     await F.addDoc(F.collection(db, 'pushRequests'), { ...r, status: 'pending', by: me.email, at: F.serverTimestamp() });
     await log('push', r);
-    toast('בתור לשליחה'); rerender();
+    const ok = await runPushJobNow();
+    toast(ok ? 'נשלח! יגיע לשחקנים תוך 1–3 דקות' : 'בתור לשליחה (בלי מפתח GitHub זה יכול לקחת כמה שעות)', !ok); rerender();
+  }));
+  const k = section(main, '⚡ שליחה מיידית', 'כדי שההתראה תגיע תוך דקות, האפליקציה מפעילה את משימת השליחה ב-GitHub מיד. לשם כך צריך מפתח GitHub שיכול רק להפעיל את המשימה הזו. המפתח נשמר רק בטלפון הזה.');
+  const kf = html(`<div class="form"><div class="muted small" id="kst"></div>
+    <input id="tok" type="password" placeholder="github_pat_..." dir="ltr" autocomplete="off">
+    <div class="row"><button class="btn small" id="ksave">שמירת מפתח</button><button class="btn gray small" id="ktest">בדיקה</button><button class="btn gray small" id="kdel">מחיקה</button></div></div>`);
+  k.appendChild(kf);
+  const paintKey = () => { $('#kst', kf).textContent = ghToken() ? '✅ יש מפתח שמור' : '⚠️ אין מפתח – התראות עלולות להתעכב שעות'; };
+  paintKey();
+  $('#ksave', kf).addEventListener('click', () => {
+    const t = $<HTMLInputElement>('#tok', kf).value.trim();
+    if (!/^(github_pat_|ghp_)[A-Za-z0-9_]{20,}$/.test(t)) { toast('המפתח לא נראה תקין (מתחיל ב-github_pat_)', true); return; }
+    try { localStorage.setItem(GH_KEY, t); } catch { /* */ }
+    $<HTMLInputElement>('#tok', kf).value = ''; paintKey(); toast('נשמר');
+  });
+  $('#kdel', kf).addEventListener('click', () => { try { localStorage.removeItem(GH_KEY); } catch { /* */ } paintKey(); toast('נמחק'); });
+  $('#ktest', kf).addEventListener('click', () => busy($('#ktest', kf), async () => {
+    toast(await runPushJobNow() ? 'עובד! המשימה הופעלה' : 'נכשל – בדוק את המפתח ואת ההרשאות', false);
   }));
   const h = section(main, 'נשלחו לאחרונה');
   F.getDocs(F.query(F.collection(db, 'pushRequests'), F.orderBy('at', 'desc'), F.limit(20))).then((snap) => {
