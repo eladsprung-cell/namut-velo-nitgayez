@@ -1,0 +1,566 @@
+{
+  "_doc": "Cosmetics: profile frames, profile backgrounds, dances (emotes) and the rabbi card series. how = how to get it: free | shop (price in currency, or keys) | prestige (tier = מחזור level) | season | wheel | box (mystery boxes) | award. The collection book lists everything here + runners, police skins and skateboards. categoryRewards = a one-time reward for completing a whole category in the collection book.",
+  "frames": [
+    {
+      "id": "f_none",
+      "name": {
+        "he": "בלי מסגרת",
+        "en": "No frame"
+      },
+      "how": "free",
+      "colors": [
+        "#5a5f7a",
+        "#3a3f58"
+      ]
+    },
+    {
+      "id": "f_wood",
+      "name": {
+        "he": "מסגרת עץ",
+        "en": "Wooden frame"
+      },
+      "how": "shop",
+      "price": 4000,
+      "colors": [
+        "#b07a45",
+        "#6b4423"
+      ]
+    },
+    {
+      "id": "f_library",
+      "name": {
+        "he": "ספרייה",
+        "en": "Library"
+      },
+      "how": "shop",
+      "price": 9000,
+      "colors": [
+        "#7a2e2e",
+        "#d4a24c"
+      ]
+    },
+    {
+      "id": "f_neon",
+      "name": {
+        "he": "ניאון",
+        "en": "Neon"
+      },
+      "how": "shop",
+      "keys": 12,
+      "colors": [
+        "#00e5ff",
+        "#ff2bd6"
+      ],
+      "glow": true
+    },
+    {
+      "id": "f_lava",
+      "name": {
+        "he": "לבה",
+        "en": "Lava"
+      },
+      "how": "wheel",
+      "colors": [
+        "#ff4d00",
+        "#ffd000"
+      ],
+      "glow": true
+    },
+    {
+      "id": "f_box",
+      "name": {
+        "he": "קופסת הפתעה",
+        "en": "Surprise"
+      },
+      "how": "box",
+      "colors": [
+        "#8e44ad",
+        "#f1c40f"
+      ]
+    },
+    {
+      "id": "f_season",
+      "name": {
+        "he": "בוגר השנה",
+        "en": "Graduate"
+      },
+      "how": "season",
+      "colors": [
+        "#1e3c72",
+        "#c9a227"
+      ]
+    },
+    {
+      "id": "f_p_bronze",
+      "name": {
+        "he": "מחזור – ארד",
+        "en": "Cycle – Bronze"
+      },
+      "how": "prestige",
+      "tier": 1,
+      "colors": [
+        "#cd7f32",
+        "#7a4a1e"
+      ]
+    },
+    {
+      "id": "f_p_silver",
+      "name": {
+        "he": "מחזור – כסף",
+        "en": "Cycle – Silver"
+      },
+      "how": "prestige",
+      "tier": 3,
+      "colors": [
+        "#e8e8e8",
+        "#9aa0a6"
+      ]
+    },
+    {
+      "id": "f_p_gold",
+      "name": {
+        "he": "מחזור – זהב",
+        "en": "Cycle – Gold"
+      },
+      "how": "prestige",
+      "tier": 5,
+      "colors": [
+        "#ffe27a",
+        "#c99a00"
+      ],
+      "glow": true
+    },
+    {
+      "id": "f_p_diamond",
+      "name": {
+        "he": "מחזור – יהלום",
+        "en": "Cycle – Diamond"
+      },
+      "how": "prestige",
+      "tier": 10,
+      "colors": [
+        "#b9f2ff",
+        "#5ac8fa"
+      ],
+      "glow": true
+    }
+  ],
+  "backgrounds": [
+    {
+      "id": "bg_default",
+      "name": {
+        "he": "רגיל",
+        "en": "Default"
+      },
+      "how": "free",
+      "css": "linear-gradient(160deg,#2b3055,#151830)"
+    },
+    {
+      "id": "bg_beitmidrash",
+      "name": {
+        "he": "בית המדרש",
+        "en": "Study hall"
+      },
+      "how": "shop",
+      "price": 3000,
+      "css": "linear-gradient(160deg,#6b4423,#2e1b0e)"
+    },
+    {
+      "id": "bg_jerusalem",
+      "name": {
+        "he": "שקיעה בירושלים",
+        "en": "Jerusalem sunset"
+      },
+      "how": "shop",
+      "price": 7000,
+      "css": "linear-gradient(180deg,#ff9a3c,#c2549d 55%,#3b2a6b)"
+    },
+    {
+      "id": "bg_dorm",
+      "name": {
+        "he": "לילה בפנימייה",
+        "en": "Dorm night"
+      },
+      "how": "shop",
+      "keys": 8,
+      "css": "radial-gradient(circle at 70% 20%,#fff6c2 0 6%,transparent 7%),linear-gradient(180deg,#0b1a3a,#1d2d5c)"
+    },
+    {
+      "id": "bg_lava",
+      "name": {
+        "he": "הרצפה היא לבה",
+        "en": "Floor is lava"
+      },
+      "how": "wheel",
+      "css": "radial-gradient(circle at 30% 70%,#ffd000,#ff4d00 45%,#7a1400)"
+    },
+    {
+      "id": "bg_box",
+      "name": {
+        "he": "קונפטי",
+        "en": "Confetti"
+      },
+      "how": "box",
+      "css": "radial-gradient(circle at 20% 30%,#ff5e5e 0 4%,transparent 5%),radial-gradient(circle at 70% 60%,#5ecbff 0 4%,transparent 5%),radial-gradient(circle at 40% 80%,#ffe35e 0 4%,transparent 5%),linear-gradient(160deg,#3a2a6b,#1b1438)"
+    },
+    {
+      "id": "bg_season",
+      "name": {
+        "he": "טקס סיום",
+        "en": "Graduation"
+      },
+      "how": "season",
+      "css": "linear-gradient(160deg,#1e3c72,#2a5298)"
+    }
+  ],
+  "dances": [
+    {
+      "id": "d_none",
+      "name": {
+        "he": "בלי ריקוד",
+        "en": "No dance"
+      },
+      "how": "free",
+      "clip": "",
+      "move": "none"
+    },
+    {
+      "id": "d_victory",
+      "name": {
+        "he": "ניצחון",
+        "en": "Victory"
+      },
+      "how": "free",
+      "clip": "dance_victory",
+      "move": "pump"
+    },
+    {
+      "id": "d_spin",
+      "name": {
+        "he": "סיבוב",
+        "en": "Spin"
+      },
+      "how": "shop",
+      "price": 2500,
+      "clip": "dance_spin",
+      "move": "spin"
+    },
+    {
+      "id": "d_hora",
+      "name": {
+        "he": "הורה",
+        "en": "Hora"
+      },
+      "how": "shop",
+      "price": 6000,
+      "clip": "dance_hora",
+      "move": "hora"
+    },
+    {
+      "id": "d_hops",
+      "name": {
+        "he": "קפיצות שמחה",
+        "en": "Happy hops"
+      },
+      "how": "shop",
+      "keys": 6,
+      "clip": "dance_hops",
+      "move": "hops"
+    },
+    {
+      "id": "d_sway",
+      "name": {
+        "he": "נדנוד",
+        "en": "Sway"
+      },
+      "how": "wheel",
+      "clip": "dance_sway",
+      "move": "sway"
+    },
+    {
+      "id": "d_floss",
+      "name": {
+        "he": "פלוס",
+        "en": "Floss"
+      },
+      "how": "box",
+      "clip": "dance_floss",
+      "move": "floss"
+    },
+    {
+      "id": "d_season",
+      "name": {
+        "he": "ריקוד הבוגרים",
+        "en": "Grad dance"
+      },
+      "how": "season",
+      "clip": "dance_grad",
+      "move": "grad"
+    }
+  ],
+  "rabbis": {
+    "name": {
+      "he": "כרטיסי רבנים",
+      "en": "Rabbi cards"
+    },
+    "_doc": "Fictional rabbis (not real people), with art drawn in code. rarity: common / rare / legendary (weights below). A duplicate card gives dupCurrency instead. Edit names, quotes and looks freely: beard = beard color, hat = fedora / streimel / kippah, glasses = true/false, bg = card color.",
+    "weights": {
+      "common": 70,
+      "rare": 25,
+      "legendary": 5
+    },
+    "dupCurrency": {
+      "common": 150,
+      "rare": 500,
+      "legendary": 2000
+    },
+    "cards": [
+      {
+        "id": "r_shluf",
+        "name": {
+          "he": "הרב שלוף",
+          "en": "Rabbi Shluf"
+        },
+        "quote": {
+          "he": "מי שישן בסדר א' – ער בסדר ב'.",
+          "en": "Who sleeps in the morning session is awake in the evening one."
+        },
+        "rarity": "common",
+        "beard": "#2b2b2b",
+        "hat": "fedora",
+        "glasses": false,
+        "bg": "#3d5a80"
+      },
+      {
+        "id": "r_kugel",
+        "name": {
+          "he": "הרב קוגל",
+          "en": "Rabbi Kugel"
+        },
+        "quote": {
+          "he": "אין שבת בלי קוגל, ואין קוגל בלי שנייה.",
+          "en": "No Shabbat without kugel, no kugel without seconds."
+        },
+        "rarity": "common",
+        "beard": "#8a8a8a",
+        "hat": "kippah",
+        "glasses": true,
+        "bg": "#9c6644"
+      },
+      {
+        "id": "r_tzitz",
+        "name": {
+          "he": "הרב צ'יצ'ה",
+          "en": "Rabbi Chicha"
+        },
+        "quote": {
+          "he": "לאט לאט – אבל לפני השוטר.",
+          "en": "Slowly slowly – but ahead of the cop."
+        },
+        "rarity": "common",
+        "beard": "#5c3a1e",
+        "hat": "kippah",
+        "glasses": false,
+        "bg": "#588157"
+      },
+      {
+        "id": "r_bus",
+        "name": {
+          "he": "הרב קו 1",
+          "en": "Rabbi Line 1"
+        },
+        "quote": {
+          "he": "האוטובוס תמיד בא – בדיוק כשהלכת.",
+          "en": "The bus always comes – right after you left."
+        },
+        "rarity": "common",
+        "beard": "#3a3a3a",
+        "hat": "fedora",
+        "glasses": true,
+        "bg": "#2a9d8f"
+      },
+      {
+        "id": "r_bekiut",
+        "name": {
+          "he": "הרב בקיאות",
+          "en": "Rabbi Bekiut"
+        },
+        "quote": {
+          "he": "דף ביום – ובורח ממנו גם.",
+          "en": "A page a day – and a run away too."
+        },
+        "rarity": "common",
+        "beard": "#c9c9c9",
+        "hat": "kippah",
+        "glasses": true,
+        "bg": "#6d597a"
+      },
+      {
+        "id": "r_cholent",
+        "name": {
+          "he": "הרב צ'ולנט",
+          "en": "Rabbi Cholent"
+        },
+        "quote": {
+          "he": "מה שנכנס בשישי – יוצא בשבת בצהריים.",
+          "en": "What goes in Friday comes out Shabbat noon."
+        },
+        "rarity": "common",
+        "beard": "#4a3b2a",
+        "hat": "streimel",
+        "glasses": false,
+        "bg": "#b5651d"
+      },
+      {
+        "id": "r_mashgiach",
+        "name": {
+          "he": "המשגיח הנעלם",
+          "en": "The Vanishing Mashgiach"
+        },
+        "quote": {
+          "he": "אני לא כאן. אבל אני רואה הכול.",
+          "en": "I'm not here. But I see everything."
+        },
+        "rarity": "rare",
+        "beard": "#1a1a1a",
+        "hat": "fedora",
+        "glasses": true,
+        "bg": "#264653"
+      },
+      {
+        "id": "r_pilpul",
+        "name": {
+          "he": "הרב פלפול",
+          "en": "Rabbi Pilpul"
+        },
+        "quote": {
+          "he": "יש לי שלוש קושיות על הקושיה שלך.",
+          "en": "I have three questions on your question."
+        },
+        "rarity": "rare",
+        "beard": "#e0e0e0",
+        "hat": "streimel",
+        "glasses": true,
+        "bg": "#7b2cbf"
+      },
+      {
+        "id": "r_sprint",
+        "name": {
+          "he": "הרב ספרינט",
+          "en": "Rabbi Sprint"
+        },
+        "quote": {
+          "he": "הזריזות – מעלה. הבריחה – אמנות.",
+          "en": "Speed is a virtue. Escape is an art."
+        },
+        "rarity": "rare",
+        "beard": "#6b4f2a",
+        "hat": "kippah",
+        "glasses": false,
+        "bg": "#d62828"
+      },
+      {
+        "id": "r_gemara",
+        "name": {
+          "he": "הרב גמרא-שנעלמה",
+          "en": "Rabbi Lost-Gemara"
+        },
+        "quote": {
+          "he": "הספר לא אבד. הוא רק במקום אחר.",
+          "en": "The book isn't lost. It's just somewhere else."
+        },
+        "rarity": "rare",
+        "beard": "#9a8c7a",
+        "hat": "fedora",
+        "glasses": false,
+        "bg": "#3a86ff"
+      },
+      {
+        "id": "r_gadol",
+        "name": {
+          "he": "הגאון מנמות",
+          "en": "The Sage of Namut"
+        },
+        "quote": {
+          "he": "נמות ולא נתגייז – אבל קודם נגמור את הסוגיה.",
+          "en": "Never caught – but first, finish the page."
+        },
+        "rarity": "legendary",
+        "beard": "#f5f5f5",
+        "hat": "streimel",
+        "glasses": true,
+        "bg": "#c9a227"
+      },
+      {
+        "id": "r_benshushan",
+        "name": {
+          "he": "הרב בן שושן",
+          "en": "Rabbi Ben Shushan"
+        },
+        "quote": {
+          "he": "אני לא רודף. אני מזמין לשיחה.",
+          "en": "I don't chase. I invite to a talk."
+        },
+        "rarity": "legendary",
+        "beard": "#222222",
+        "hat": "fedora",
+        "glasses": true,
+        "bg": "#111827"
+      }
+    ]
+  },
+  "categoryRewards": {
+    "runners": [
+      {
+        "type": "keys",
+        "amount": 10
+      }
+    ],
+    "police": [
+      {
+        "type": "keys",
+        "amount": 8
+      }
+    ],
+    "boards": [
+      {
+        "type": "keys",
+        "amount": 5
+      }
+    ],
+    "frames": [
+      {
+        "type": "currency",
+        "amount": 10000
+      }
+    ],
+    "backgrounds": [
+      {
+        "type": "currency",
+        "amount": 8000
+      }
+    ],
+    "dances": [
+      {
+        "type": "keys",
+        "amount": 6
+      }
+    ],
+    "rabbis": [
+      {
+        "type": "keys",
+        "amount": 15
+      },
+      {
+        "type": "currency",
+        "amount": 15000
+      }
+    ],
+    "badges": [
+      {
+        "type": "keys",
+        "amount": 10
+      }
+    ]
+  }
+}

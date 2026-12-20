@@ -38,6 +38,10 @@ export interface SaveData {
   missions: { set: number; base: number[]; done: boolean[] };
   /** daily / weekly missions (see Challenges.ts) */
   challenges?: Partial<Record<ChallengeKind, ChallengeState>>;
+  /** cosmetics: owned ids, equipped items, rabbi cards (id → copies), collection categories already rewarded */
+  cos?: { own: string[]; eq: { frame?: string; bg?: string; badges?: string[]; dance?: string }; cards: Record<string, number>; catDone: string[] };
+  /** מחזור (prestige): level reached and the run count when it was reached */
+  prestige?: { level: number; runsAt: number; at: number };
   /** lifetime counters for awards and cumulative missions */
   lifetime: Record<string, number>;
   /** awards: id -> number of tiers already claimed */

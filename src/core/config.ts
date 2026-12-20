@@ -338,6 +338,8 @@ export interface AllConfigs {
   deals: import('./Deals').DealsConfig;
   reminders: import('./Reminders').RemindersConfig;
   weekend: import('./Weekend').WeekendConfig;
+  cosmetics: import('./Cosmetics').CosmeticsConfig;
+  prestige: import('./Cosmetics').PrestigeConfig;
   strings: Record<string, string>;
   stringsByLang: Record<Lang, Record<string, string>>;
 }
@@ -409,7 +411,7 @@ export async function loadConfigs(): Promise<AllConfigs> {
     fetchJson<import('./Reminders').RemindersConfig>('config/reminders.json'),
   ]);
   // newer config files (each assets/config/<name>.json, all editable from the admin app)
-  const extraNames = ['weekend'] as const;
+  const extraNames = ['weekend', 'cosmetics', 'prestige'] as const;
   const extraList = await Promise.all(extraNames.map((n) => fetchJson<any>(`config/${n}.json`)));
   const extra: Record<(typeof extraNames)[number], any> = Object.fromEntries(extraNames.map((n, i) => [n, extraList[i]])) as any;
   words.lists = await loadWords(words.file || 'data/words.txt');

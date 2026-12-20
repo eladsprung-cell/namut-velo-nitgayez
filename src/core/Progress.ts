@@ -144,10 +144,24 @@ export class Progress {
 
   // ================================================================ end of run
   /** Add the run to lifetime counters, then re-check missions and the word. */
-  commitRun(r: LiveRun) {
+  commitRun(r: LiveRun, extra?: { map: string; runner: string; currency: number }) {
     const lt = this.d.lifetime;
     lt.runs = this.lifetime('runs') + 1;
     for (const [k, f] of Object.entries(RUN_TO_LIFETIME)) lt[k] = (lt[k] ?? 0) + f(r);
+    // the statistics page (profile → 📊)
+    const add = (k: string, v: number) => { if (v) lt[k] = (lt[k] ?? 0) + v; };
+    const max = (k: string, v: number) => { if (v > (lt[k] ?? 0)) lt[k] = v; };
+    for (const who of r.stats.caughtBy ?? []) add('caught:' + who, 1);
+    for (const [k, v] of Object.entries(r.stats.puTypes ?? {})) add('pu:' + k, v);
+    add('gatesBlue', r.stats.gatesBlue ?? 0);
+    add('gatesRed', r.stats.gatesRed ?? 0);
+    max('longestRun', Math.floor(r.distance));
+    if (extra) {
+      add('runsBy:' + extra.runner, 1);
+      add('runsOn:' + extra.map, 1);
+      max('best:' + extra.map, Math.floor(r.score));
+      add('currencyEarned', Math.floor(extra.currency));
+    }
     this.save.save();
     this.checkMissions(null);
   }

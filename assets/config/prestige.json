@@ -1,0 +1,48 @@
+{
+  "_doc": "מחזור (prestige). Requirements for cycle N: every power-up at the top level (game.powerups.maxLevel), high score at least baseScore + scorePerLevel × (N − 1), and at least runsPerLevel × N runs since the previous cycle. Resets: currency, power-up levels (back to 1), unused boosters (headstart / scoreBooster / skateboards). Keeps everything else. Each cycle: a badge next to the name in the leaderboards, a glowing aura around the runner in the tier's color, the tier's profile frame (cosmetics.json, how = prestige), and +currencyBonusPerLevel currency per level (capped at currencyBonusMax; currency only, not score).",
+  "enabled": true,
+  "baseScore": 20000,
+  "scorePerLevel": 10000,
+  "runsPerLevel": 40,
+  "currencyBonusPerLevel": 0.05,
+  "currencyBonusMax": 0.5,
+  "resetBoosters": true,
+  "tiers": [
+    {
+      "from": 1,
+      "id": "bronze",
+      "name": {
+        "he": "ארד",
+        "en": "Bronze"
+      },
+      "color": "#cd7f32"
+    },
+    {
+      "from": 3,
+      "id": "silver",
+      "name": {
+        "he": "כסף",
+        "en": "Silver"
+      },
+      "color": "#dfe6ee"
+    },
+    {
+      "from": 5,
+      "id": "gold",
+      "name": {
+        "he": "זהב",
+        "en": "Gold"
+      },
+      "color": "#ffd34a"
+    },
+    {
+      "from": 10,
+      "id": "diamond",
+      "name": {
+        "he": "יהלום",
+        "en": "Diamond"
+      },
+      "color": "#7fe7ff"
+    }
+  ]
+}

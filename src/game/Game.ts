@@ -44,6 +44,10 @@ export interface RunStats {
   boring?: number;
   /** two gates: how many times the blue (safe) / red (risky) gate was chosen */
   gatesBlue?: number; gatesRed?: number;
+  /** who was there when the run ended: 'staff', 'police:<skin>', 'boss', 'dog' */
+  caughtBy?: string[];
+  /** power-ups picked up, by type */
+  puTypes?: Record<string, number>;
   jumps: number; rolls: number; laneChanges: number; stumbles: number;
   powerups: number; boardsUsed: number; coins: number; busRoofMeters: number;
   boxes: number; letters: number;
@@ -138,6 +142,9 @@ export class Game {
   private runner!: Character;
   private chaser!: Character;
   private shadow: THREE.Mesh;
+  /** מחזור: a glowing aura around the runner in the tier's color */
+  private aura: THREE.Group | null = null;
+  private auraT = 0;
   private chaserShadow: THREE.Mesh;
   private board: THREE.Group;
   private boardDef!: BoardDef;
@@ -505,6 +512,31 @@ export class Game {
   }
 
   /** Swap the runner model (shop preview / selection). */
+  /** מחזור aura (null = none) */
+  setAura(color: string | null) {
+    if (this.aura) { this.scene.remove(this.aura); this.aura = null; }
+    if (!color) return;
+    const cv = document.createElement('canvas');
+    cv.width = 4; cv.height = 64;
+    const c = cv.getContext('2d')!;
+    const g = c.createLinearGradient(0, 0, 0, 64);
+    g.addColorStop(0, 'rgba(255,255,255,0)'); g.addColorStop(0.55, 'rgba(255,255,255,.35)'); g.addColorStop(1, 'rgba(255,255,255,.85)');
+    c.fillStyle = g; c.fillRect(0, 0, 4, 64);
+    const tex = new THREE.CanvasTexture(cv);
+    const col = new THREE.Color(color);
+    const glow = new THREE.Mesh(new THREE.CylinderGeometry(0.62, 0.72, 2.3, 24, 1, true),
+      new THREE.MeshBasicMaterial({ color: col, map: tex, transparent: true, opacity: 0.55, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }));
+    glow.position.y = 1.15;
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(0.72, 0.05, 8, 40),
+      new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending, depthWrite: false }));
+    ring.rotation.x = Math.PI / 2;
+    ring.position.y = 0.05;
+    this.aura = new THREE.Group();
+    this.aura.add(glow, ring);
+    this.aura.renderOrder = 2;
+    this.scene.add(this.aura);
+  }
+
   async setRunner(id: string) {
     const chars = this.all.characters;
     const def = chars.runners.find((c) => c.id === id) ?? chars.runners[0];
@@ -1018,7 +1050,7 @@ export class Game {
   private activate(type: PowerType, fromPickup = true) {
     const total = this.duration(type);
     this.timers.set(type, { type, left: total, total });
-    if (fromPickup) { this.stats.powerups++; this.events.onHaptic?.('powerup'); }
+    if (fromPickup) { this.stats.powerups++; this.events.onHaptic?.('powerup'); (this.stats.puTypes ??= {})[type] = (this.stats.puTypes[type] ?? 0) + 1; }
     this.events.onToast(t('fx_' + type));
     this.audio.play('powerup');
     this.particles.burst(this.x, this.y + 1, this.playerD, POWER_COLORS[type] ?? '#ffffff', 30, this.speed);
@@ -1723,6 +1755,7 @@ export class Game {
       return;
     }
     this.audio.play('crash');
+    this.stats.caughtBy = ['staff', ...this.officers.map((o) => 'police:' + o.skin), ...(this.boss?.active ? ['boss'] : []), ...(this.dog && this.officers.length ? ['dog'] : [])];
     this.boss?.stop();
     this.state = 'caught';
     this.events.onHaptic?.('caught');
@@ -1887,6 +1920,15 @@ export class Game {
     this.board.rotation.set(boardPitch, 0, 0);
     const g = this.track.groundHeight(this.x, this.playerD);
     this.shadow.position.set(this.x, g + 0.02, 0);
+    if (this.aura) {
+      this.auraT += dt;
+      this.aura.visible = this.state !== 'menu' || !this.showcase;
+      this.aura.position.set(this.x, this.y, 0);
+      const k = 1 + Math.sin(this.auraT * 3) * 0.08;
+      this.aura.children[0].scale.set(k, 1, k);
+      this.aura.children[1].scale.setScalar(k);
+      this.aura.children[0].rotation.y = this.auraT * 0.8;
+    }
     this.shadow.scale.setScalar(Math.max(0.4, 1 - (this.y - g) * 0.08));
     const caught = this.state === 'caught' || this.state === 'over';
     const cs = this.cfg.police.caughtScene;

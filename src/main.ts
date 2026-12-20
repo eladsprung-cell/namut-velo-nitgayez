@@ -14,6 +14,7 @@ import { MusicUI } from './ui/MusicUI';
 import { App as CapApp } from '@capacitor/app';
 import { APP_NAME, L, loadConfigs, setLang, t } from './core/config';
 import { pickLanguage } from './ui/LanguagePicker';
+import { Cosmetics, Prestige } from './core/Cosmetics';
 import { Buzz } from './core/Haptics';
 import { Input } from './core/Input';
 import { AudioManager } from './core/Audio';
@@ -81,6 +82,8 @@ async function boot() {
   const eco = new Economy(cfg, save);
   const cal = new Calendar(cfg.events);
   const progress = new Progress(cfg, save, eco, cal, t);
+  const cosmetics = new Cosmetics(cfg, save, eco);
+  const prestige = new Prestige(cfg, save);
   const season = new Season(cfg.season, save, cal);
   const holidays = new Holidays(cfg.holidays, cal, save);
   /** the weekend mode of the current run (null = a normal run); wantWeekend = the next play() is a weekend run */
@@ -209,8 +212,10 @@ async function boot() {
       const wkRun = weekendRun;
       const isNewHigh = !wkRun && r.score > d.highScore;
       if (!wkRun) d.highScore = Math.max(d.highScore, r.score);
+      // מחזור: more currency per prestige level (currency only, not score)
+      if (r.currency > 0) r.currency = Math.round(r.currency * prestige.bonus());
       d.currency += r.currency;
-      progress.commitRun({ stats: r.stats, score: r.score, distance: r.distance });
+      progress.commitRun({ stats: r.stats, score: r.score, distance: r.distance }, { map: game.mapId, runner: d.selectedRunner, currency: r.currency });
       // season tiers reached in this run: their rewards (exclusive items go straight to the collection)
       for (const { tier, reward } of season.takeReached()) {
         const title = `${season.name()} · ${t('tier')} ${tier}`;
