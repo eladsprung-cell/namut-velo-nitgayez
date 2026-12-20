@@ -112,6 +112,7 @@ async function boot() {
     onLetter: () => progress.collectLetter(),
     onWeekLetter: () => progress.collectWeekLetter(),
     onTutorial: (v) => ui.tutorial(v),
+    onIntro: (b) => ui.intro(b),
     onBoss: (e, reward) => {
       if (e === 'warn') ui.banner(`⚠️ ${t('bossComing')}`, t('bossFight'));
       if (e === 'won') {
@@ -129,6 +130,13 @@ async function boot() {
     onTutorialDone: (skipped) => {
       save.data.flags.tutorialDone = true;
       delete save.data.flags.tutorialReplay;
+      // a small reward for finishing the first tutorial (once per account)
+      const rw = cfg.game.tutorial.rewardCurrency ?? 0;
+      if (!skipped && rw > 0 && !save.data.lifetime.tutorialReward) {
+        save.data.lifetime.tutorialReward = 1;
+        save.data.currency += rw;
+        window.setTimeout(() => ui.toast(`🎓 ${t('tut_reward').replace('{n}', String(rw))}`), 2800);
+      }
       save.save(false);
       if (!skipped) audio.play('powerup');
     },
@@ -335,7 +343,11 @@ async function boot() {
       const fl = save.data.flags;
       // the daily shared track: everyone runs the same track on each map today (friend ghosts can match)
       game.runSeed = duel ? duel.seed : wkNow ? hashString(`weekend|${wkNow.key}|${game.mapId}`) : hashString(`${cal.dateKey()}|${game.mapId}`);
-      game.start(!duel && !wkNow && (!!fl.tutorialReplay || (!fl.tutorialDone && save.data.totalRuns === 0)));
+      const tutNowRun = !duel && !wkNow && (!!fl.tutorialReplay || (!fl.tutorialDone && save.data.totalRuns === 0));
+      // the opening scene: before the very first run, and again when the tutorial is replayed from Settings
+      const introNow = tutNowRun && !!cfg.game.intro?.enabled && (!!fl.tutorialReplay || !fl.introSeen);
+      if (introNow) { fl.introSeen = true; save.save(false); }
+      game.start(tutNowRun, introNow);
       if (duel) {
         // the challenger's ghost runs next to me
         game.setGhost({ name: duel.name, runner: cfg.characters.runners.find((r) => r.id === duel.runner) ?? cfg.characters.runners[0], data: duel.data, recordDist: duel.dist });
@@ -380,6 +392,7 @@ async function boot() {
     },
     skipRevive: () => finishRun(),
     skipTutorial: () => game.skipTutorial(),
+    skipIntro: () => game.endIntro(),
   });
 
   const push = new Push(appCfg.updatesTopic, () => {

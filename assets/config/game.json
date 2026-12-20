@@ -61,7 +61,7 @@
     "shtenderDefaultName": "ראש הישיבה"
   },
   "tutorial": {
-    "_doc": "First-run tutorial (also from Settings). speed: m/s during it; firstStepAt / stepGap: meters before the first step and between steps; slowAt: slow motion starts when the obstacle is this close (m); slowScale: speed of time in slow motion; infoSeconds: a 'just look' step stays at least about half of this; doneSeconds: the final message; retryInvulnerableSeconds: after a failed try (a crash just repeats the step).",
+    "_doc": "First-run tutorial (also from Settings). speed: m/s during it; firstStepAt / stepGap: meters before the first step and between steps; slowAt: slow motion starts when the obstacle is this close (m); slowScale: speed of time in slow motion; infoSeconds: a 'just look' step stays at least about half of this; doneSeconds: the final message; retryInvulnerableSeconds: after a failed try (a crash just repeats the step). rewardCurrency: currency given once when the first tutorial is finished (not when skipped or replayed).",
     "speed": 11,
     "firstStepAt": 32,
     "stepGap": 42,
@@ -69,7 +69,66 @@
     "slowScale": 0.12,
     "infoSeconds": 3.2,
     "doneSeconds": 2.6,
-    "retryInvulnerableSeconds": 1.2
+    "retryInvulnerableSeconds": 1.2,
+    "rewardCurrency": 250
+  },
+  "intro": {
+    "_doc": "Opening scene before the first run (after the language picker): the student is caught by a staff member, a funny moment, then he runs into the tutorial. Skippable. seconds = total length; staffFrom / staffStop = the staff member walks from this far behind to this close; walkFrom / walkTo = when he walks (seconds); turnAt = the student turns to him; runAt = he turns forward and the camera goes back behind him; camera = [x, y, z] of the side camera, look = the point it looks at. lines: speech bubbles (who: runner / staff, from / to in seconds, he / en texts). Can be replayed from Settings with the tutorial.",
+    "enabled": true,
+    "seconds": 6.4,
+    "staffFrom": 16,
+    "staffStop": 1.7,
+    "walkFrom": 0.9,
+    "walkTo": 2.6,
+    "turnAt": 2.7,
+    "runAt": 5.3,
+    "camera": [
+      5.2,
+      2.0,
+      -0.2
+    ],
+    "look": [
+      0,
+      1.15,
+      0.85
+    ],
+    "lines": [
+      {
+        "who": "runner",
+        "from": 0.2,
+        "to": 1.7,
+        "he": "סוף סוף שקט… אף אחד לא יבחין שיצאתי מהסדר 😎",
+        "en": "Finally some quiet… nobody will notice I left class 😎"
+      },
+      {
+        "who": "staff",
+        "from": 1.8,
+        "to": 3.3,
+        "he": "רגע רגע רגע!! לאן אתה הולך באמצע הסדר?!",
+        "en": "Hey hey hey!! Where are you going in the middle of class?!"
+      },
+      {
+        "who": "runner",
+        "from": 3.3,
+        "to": 4.5,
+        "he": "אהה… הלכתי להביא… גמרא? 😅",
+        "en": "Uhh… I was getting… a book? 😅"
+      },
+      {
+        "who": "staff",
+        "from": 4.4,
+        "to": 5.3,
+        "he": "גמרא?! בוא הנה מיד!!! 😡",
+        "en": "A book?! Come here right now!!! 😡"
+      },
+      {
+        "who": "runner",
+        "from": 5.35,
+        "to": 6.4,
+        "he": "נמות ולא נתגייז!!! 🏃",
+        "en": "Never gonna catch me!!! 🏃"
+      }
+    ]
   },
   "gates": {
     "_doc": "Two gates (שני שערים): sometimes the track splits. BLUE (safe) = a calm stretch with few obstacles and little currency; RED (risky) = packed with currency AND obstacles. A row of buses in the middle lane separates them, so you choose before the gates. oddsPerRow = chance per generated row (after afterMeters, at least minMetersBetween apart). stretchMeters = length of the split. leadMeters = empty track before the gates (their signs are visible from far). warnSeconds = the on-screen warning before them. blue.barriers / blue.coinLines = how many in the calm stretch. red.barrierSpacingSeconds = time between barriers; red.coinsPerGap = currency between them; red.roofCoins = currency on the middle buses' roofs reachable only from red.",
@@ -80,8 +139,15 @@
     "stretchMeters": 170,
     "leadMeters": 30,
     "warnSeconds": 3,
-    "blue": { "barriers": 2, "coinLines": 1 },
-    "red": { "barrierSpacingSeconds": 0.85, "coinsPerGap": 6, "roofCoins": false }
+    "blue": {
+      "barriers": 2,
+      "coinLines": 1
+    },
+    "red": {
+      "barrierSpacingSeconds": 0.85,
+      "coinsPerGap": 6,
+      "roofCoins": false
+    }
   },
   "spawn": {
     "aheadDistance": 140,

@@ -550,5 +550,7 @@
   "dn_go": "🎲 Flip the coin!",
   "dn_keep": "No, I'll keep it",
   "dn_won": "🎉 You won! This run's earnings doubled to {n} 📖",
-  "dn_lost": "😬 You lost this run's {n} 📖. Maybe next time…"
+  "dn_lost": "😬 You lost this run's {n} 📖. Maybe next time…",
+  "intro_skip": "Skip",
+  "tut_reward": "Well done! You got {n} 📖 for finishing the tutorial"
 }

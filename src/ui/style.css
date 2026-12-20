@@ -637,3 +637,18 @@ h1, h2, .bo-amount, .score { font-weight: 800; letter-spacing: .2px; }
 .dn-res.win b { color: #ffd34a; animation: dn-pop .5s ease-out; }
 .dn-res.lose b { color: #ff7b6b; animation: dn-pop .5s ease-out; }
 @keyframes dn-pop { from { transform: scale(.4); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+
+/* ---- opening scene */
+.intro { position: absolute; inset: 0; pointer-events: auto; z-index: 8; }
+.intro[hidden] { display: none; }
+.intro-bars::before, .intro-bars::after { content: ''; position: absolute; left: 0; right: 0; height: 9vh; background: #000; animation: intro-bar .5s ease-out; }
+.intro-bars::before { top: 0; } .intro-bars::after { bottom: 0; }
+@keyframes intro-bar { from { height: 0; } }
+.intro-skip { position: absolute; bottom: calc(9vh + 12px); inset-inline-end: 14px; }
+.intro-bubble { position: absolute; transform: translate(-50%, -100%); width: max-content; max-width: min(62vw, 300px); background: #fff; color: #222; font-weight: bold; font-size: 17px;
+  padding: 10px 14px; border-radius: 16px; box-shadow: 0 4px 14px rgba(0,0,0,.4); text-align: center; line-height: 1.35; animation: intro-pop .25s ease-out; }
+.intro-bubble::after { content: ''; position: absolute; left: 50%; bottom: -10px; translate: -50% 0; border: 10px solid transparent; border-top-color: #fff; border-bottom: 0; }
+.intro-bubble.staff { background: #ffe3e0; color: #8a1a10; }
+.intro-bubble.staff::after { border-top-color: #ffe3e0; }
+@keyframes intro-pop { from { transform: translate(-50%, -100%) scale(.3); opacity: 0; } }
+body.in-intro #hud > :not(.intro) { visibility: hidden; }

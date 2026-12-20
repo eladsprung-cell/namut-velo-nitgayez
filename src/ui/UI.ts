@@ -11,6 +11,7 @@ export interface UIActions {
   play(): void; pause(): void; resume(): void; quit(): void;
   useBoard(): void; useHeadstart(): boolean; useScoreBooster(): boolean;
   skipTutorial?(): void;
+  skipIntro?(): void;
 }
 
 const coinIcon = '📖';
@@ -160,6 +161,37 @@ export class UI {
     const skip = this.tutEl.querySelector('.tut-skip')!;
     for (const ev of ['pointerdown', 'pointerup', 'touchstart', 'touchend']) skip.addEventListener(ev, (e) => e.stopPropagation());
     skip.addEventListener('click', (e) => { e.stopPropagation(); this.actions.skipTutorial?.(); });
+    // the opening scene: speech bubbles + a skip button (catches every touch, so nothing reaches the game)
+    this.introEl = this.el(`<div class="intro" hidden><div class="intro-bars"></div><button class="btn tiny gray intro-skip">${t('intro_skip')} ⏭</button></div>`);
+    s.appendChild(this.introEl);
+    for (const ev of ['pointerdown', 'pointerup', 'touchstart', 'touchend']) this.introEl.addEventListener(ev, (e) => e.stopPropagation());
+    this.introEl.querySelector('.intro-skip')!.addEventListener('click', (e) => { e.stopPropagation(); this.actions.skipIntro?.(); });
+  }
+
+  private introEl!: HTMLElement;
+  private introBubbles = new Map<string, HTMLElement>();
+
+  /** the opening scene's bubbles (null = the scene ended) */
+  intro(b: { who: string; text: string; x: number; y: number }[] | null) {
+    const el = this.introEl;
+    document.body.classList.toggle('in-intro', !!b);
+    if (!b) { el.hidden = true; for (const x of this.introBubbles.values()) x.remove(); this.introBubbles.clear(); return; }
+    el.hidden = false;
+    const seen = new Set<string>();
+    for (const x of b) {
+      const k = x.who + '|' + x.text;
+      seen.add(k);
+      let d = this.introBubbles.get(k);
+      if (!d) {
+        d = this.el(`<div class="intro-bubble ${x.who}"></div>`);
+        d.textContent = x.text;
+        el.appendChild(d);
+        this.introBubbles.set(k, d);
+      }
+      d.style.left = `${Math.min(68, Math.max(32, x.x * 100))}%`;
+      d.style.top = `${Math.min(85, Math.max(8, x.y * 100))}%`;
+    }
+    for (const [k, d] of this.introBubbles) if (!seen.has(k)) { d.remove(); this.introBubbles.delete(k); }
   }
 
   private tutEl!: HTMLElement;

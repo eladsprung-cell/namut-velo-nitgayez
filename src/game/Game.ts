@@ -29,7 +29,7 @@ import type { Reward } from '../core/config';
 
 const POWER_COLORS: Record<string, string> = { shakshuka: '#ff6a2a', milner: '#9fd3ff', protekzia: '#ffb703', emun: '#ffd84a', avera: '#ff4d4d', boring: '#8d9bff', chezi: '#5cff8a', box: '#c77dff', superBox: '#ffd166' };
 
-export type GameState = 'menu' | 'running' | 'paused' | 'caught' | 'over';
+export type GameState = 'menu' | 'intro' | 'running' | 'paused' | 'caught' | 'over';
 
 /** Per-run counters (used by missions and awards). */
 export interface RunStats {
@@ -105,6 +105,8 @@ export interface GameEvents {
   onWeekLetter(): string | null;
   /** tutorial: what to show (null = hide) */
   onTutorial?(v: TutorialView | null): void;
+  /** the opening scene: speech bubbles at screen positions (0..1), null when it ends */
+  onIntro?(bubbles: { who: 'runner' | 'staff'; text: string; x: number; y: number }[] | null): void;
   /** tutorial finished (or skipped) */
   onTutorialDone?(skipped: boolean): void;
   /** the boss (בן שושן): warn = alert, fight, won = survived (reward), end = gone */
@@ -155,6 +157,8 @@ export class Game {
   private pogo = false;
   /** first-run tutorial (null = a normal run) */
   private tutorial: Tutorial | null = null;
+  /** the opening scene's clock (-1 = not playing) */
+  private introT = -1;
   /** slow motion (tutorial) */
   private timeScale = 1;
   /** 'שיעור משעמם': the world's speed now (1 = normal) and the player's control speed (1 / that) */
@@ -815,13 +819,21 @@ export class Game {
   }
 
   /** Start a run. tutorial = the guided first run. */
-  start(tutorial = false) {
+  start(tutorial = false, intro = false) {
     this.perk = this.all.characters.runners.find((r) => r.id === this.save.data.selectedRunner)?.perk;
     this.resetRun();
-    if (tutorial) this.startTutorial();
+    if (tutorial) this.startTutorial(!intro);
     this.state = 'running';
     this.runner.play('run');
     this.chaser.play('run');
+    if (intro && this.cfg.intro?.enabled) {
+      // the opening scene first (the tutorial starts when it ends)
+      this.state = 'intro';
+      this.introT = 0;
+      this.runner.play('idle');
+      this.chaserDist = this.cfg.intro.staffFrom;
+      this.chaser.play('idle');
+    }
     for (const o of this.officers) o.c.play('run');
     this.audio.playMusic('run');
     this.setLetter(this.letter, this.all.words.firstLetterAfterMeters);
@@ -841,7 +853,7 @@ export class Game {
     }
   }
 
-  private startTutorial() {
+  private startTutorial(go = true) {
     const tc = this.cfg.tutorial;
     this.track.scripted = true;
     const tut = new Tutorial(tc, {
@@ -869,7 +881,75 @@ export class Game {
       text: (k) => t(k),
     });
     this.tutorial = tut;
-    tut.start();
+    if (go) tut.start();
+  }
+
+  get inIntro() { return this.state === 'intro'; }
+
+  /** End the opening scene (or skip it): the run and the tutorial start. */
+  endIntro() {
+    if (this.state !== 'intro') return;
+    this.introT = -1;
+    this.state = 'running';
+    this.runner.root.rotation.y = 0;
+    this.chaser.root.rotation.y = 0;
+    this.runner.play('run');
+    this.chaser.play('run');
+    this.chaserDist = Math.max(this.chaserDist, this.cfg.chaser.startDistance);
+    this.events.onIntro?.(null);
+    this.clock.getDelta();
+    this.tutorial?.start();
+  }
+
+  private stepIntro(dt: number) {
+    const ic = this.cfg.intro!;
+    this.introT += dt;
+    const T = this.introT;
+    const ease = (v: number) => { const k = Math.min(1, Math.max(0, v)); return k * k * (3 - 2 * k); };
+    // the staff member walks up from behind
+    const w = ease((T - ic.walkFrom) / Math.max(0.1, ic.walkTo - ic.walkFrom));
+    this.chaserDist = ic.staffFrom + (ic.staffStop - ic.staffFrom) * w;
+    const walking = T > ic.walkFrom && T < ic.walkTo;
+    this.chaser.play(walking ? 'run' : 'idle');
+    this.chaser.speedFactor = 0.55;
+    if (T >= ic.runAt - 0.25 && T < ic.runAt) this.runner.play('run');
+    if (T >= ic.seconds) this.endIntro();
+  }
+
+  /** the opening scene's camera, poses and speech bubbles (after placeActors) */
+  private introView() {
+    const ic = this.cfg.intro!;
+    const T = this.introT;
+    const ease = (v: number) => { const k = Math.min(1, Math.max(0, v)); return k * k * (3 - 2 * k); };
+    // the student: calm, then turns to the staff member (with a little jump), then forward to run
+    const turn = ease((T - ic.turnAt) / 0.35) * (1 - ease((T - ic.runAt) / 0.3));
+    this.runner.root.rotation.y = Math.PI * 0.18 + (Math.PI * 0.82) * turn;
+    const hop = T > ic.turnAt && T < ic.turnAt + 0.4 ? Math.sin(((T - ic.turnAt) / 0.4) * Math.PI) * 0.45 : 0;
+    this.runner.root.position.y += hop;
+    this.chaser.root.rotation.y = 0;
+    this.chaser.root.position.x = 0.35;
+    this.chaserShadow.position.x = 0.35;
+    this.chaser.root.visible = this.chaserShadow.visible = true;
+    for (const o of this.officers) o.c.root.visible = o.shadow.visible = false;
+    if (this.dog) this.dog.root.visible = false;
+    // the camera: from the side, then back behind the runner when he starts running
+    const back = ease((T - ic.runAt) / Math.max(0.2, ic.seconds - ic.runAt));
+    const p = this.camera.position.clone();
+    const side = new THREE.Vector3(...ic.camera);
+    const look = new THREE.Vector3(...ic.look);
+    const normLook = new THREE.Vector3(this.camX, 1.2, -this.cfg.camera.lookAhead);
+    this.camera.position.copy(side.lerp(p, back));
+    this.camera.lookAt(look.lerp(normLook, back));
+    this.camera.updateMatrixWorld();
+    // speech bubbles above the heads
+    const out: { who: 'runner' | 'staff'; text: string; x: number; y: number }[] = [];
+    for (const ln of ic.lines) {
+      if (T < ln.from || T > ln.to) continue;
+      const who = ln.who === 'staff' ? this.chaser.root : this.runner.root;
+      const v = new THREE.Vector3(who.position.x, who.position.y + 2.15, who.position.z).project(this.camera);
+      out.push({ who: ln.who, text: L(ln), x: (v.x + 1) / 2, y: (1 - v.y) / 2 });
+    }
+    this.events.onIntro?.(out);
   }
 
   /** Skip the rest of the tutorial (the run goes on normally). */
@@ -1202,6 +1282,7 @@ export class Game {
     const dt = Math.min(raw, 1 / 20) * (this.state === 'running' ? this.timeScale : 1) * wk;
     if (this.state === 'running') this.step(dt);
     else if (this.state === 'caught') this.stepCaught(dt);
+    else if (this.state === 'intro') this.stepIntro(dt);
     if (this.state !== 'paused') {
       this.runner.speedFactor = Math.min(2.5, this.speed / this.cfg.speed.start);
       this.chaser.speedFactor = this.runner.speedFactor;
@@ -1219,6 +1300,7 @@ export class Game {
       this.env.animate(dt);
     }
     this.placeActors(dt);
+    if (this.state === 'intro') this.introView();
     if (this.sky) {
       this.skyPoll -= raw;
       if (this.skyPoll <= 0) { this.skyPoll = 20; this.applySky(); }

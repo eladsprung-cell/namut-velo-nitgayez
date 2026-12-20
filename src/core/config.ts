@@ -38,6 +38,8 @@ export interface GameConfig {
   };
   /** first-run tutorial (see Tutorial.ts) */
   tutorial: import('../game/Tutorial').TutorialConfig;
+  /** opening scene before the first run (see docs/CONFIG.md) */
+  intro?: IntroConfig;
   spawn: {
     aheadDistance: number; despawnBehind: number; firstObstacleDistance: number;
     rowGapMinSeconds: number; rowGapMaxSeconds: number; patternWeights: Record<string, number>;
@@ -449,4 +451,10 @@ export function L(n: LocalizedName | undefined): string {
 /** Guess a default language from the device. */
 export function deviceLang(): Lang {
   return (navigator.language || '').toLowerCase().startsWith('he') ? 'he' : 'en';
+}
+
+export interface IntroLine { who: 'runner' | 'staff'; from: number; to: number; he: string; en: string }
+export interface IntroConfig {
+  enabled: boolean; seconds: number; staffFrom: number; staffStop: number; walkFrom: number; walkTo: number;
+  turnAt: number; runAt: number; camera: [number, number, number]; look: [number, number, number]; lines: IntroLine[];
 }

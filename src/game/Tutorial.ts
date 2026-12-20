@@ -27,6 +27,8 @@ export interface TutorialConfig {
   doneSeconds: number;
   /** invulnerable seconds after a failed try */
   retryInvulnerableSeconds: number;
+  /** currency for finishing the first tutorial (once) */
+  rewardCurrency?: number;
 }
 
 export interface TutorialHost {
