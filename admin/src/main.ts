@@ -27,6 +27,7 @@ import missions from '../../assets/config/missions.json';
 import weekend from '../../assets/config/weekend.json';
 import cosmetics from '../../assets/config/cosmetics.json';
 import prestige from '../../assets/config/prestige.json';
+import year from '../../assets/config/year.json';
 
 // ------------------------------------------------------------------ setup
 type Json = any; // config files are free-form JSON
@@ -48,6 +49,7 @@ const FILES: Record<string, { label: string; base: Json }> = {
   weekend: { label: '🌋 מצבי סופ"ש', base: weekend },
   cosmetics: { label: '🎨 מסגרות, רקעים, ריקודים, כרטיסי רבנים', base: cosmetics },
   prestige: { label: '♻️ מחזור', base: prestige },
+  year: { label: '🎉 סיכום שנה', base: year },
 };
 const clone = <T>(x: T): T => JSON.parse(JSON.stringify(x));
 const esc = (s: unknown) => String(s ?? '').replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
@@ -385,6 +387,12 @@ function pageGameplay(main: HTMLElement) {
   s.appendChild(field('weekend', ['forceActive'], 'להפעיל עכשיו (גם לא בסופ"ש)'));
   s.appendChild(field('weekend', ['rotation'], 'סדר הסבב'));
   s.appendChild(field('weekend', ['purimMode'], 'מצב בפורים'));
+  s = section(main, '🎉 סיכום שנה', 'הסיכום נפתח בתאריך העברי (יום + חודש באנגלית: Tishrei, Elul...) לכמה ימים. "להציג עכשיו לכולם" = כל השחקנים רואים סיכום של השנה עד עכשיו (לבדיקה או ליום מיוחד). לכבות אחרי.');
+  s.appendChild(field('year', ['enabled'], 'סיכום שנה פעיל'));
+  s.appendChild(field('year', ['forceOpen'], 'להציג עכשיו לכולם'));
+  s.appendChild(field('year', ['day'], 'יום בחודש העברי'));
+  s.appendChild(field('year', ['month'], 'חודש עברי (Tishrei, Elul...)'));
+  s.appendChild(field('year', ['openDays'], 'כמה ימים הסיכום פתוח', { suffix: 'ימים' }));
   s.appendChild(field('prestige', ['enabled'], 'מחזור פעיל'));
   s.appendChild(field('prestige', ['baseScore'], 'מחזור – שיא נדרש למחזור 1'));
   s.appendChild(field('prestige', ['scorePerLevel'], 'מחזור – תוספת שיא לכל מחזור'));

@@ -42,6 +42,8 @@ export interface SaveData {
   cos?: { own: string[]; eq: { frame?: string; bg?: string; badges?: string[]; dance?: string }; cards: Record<string, number>; catDone: string[] };
   /** מחזור (prestige): level reached and the run count when it was reached */
   prestige?: { level: number; runsAt: number; at: number };
+  /** סיכום שנה: this year's baseline, best score, frozen summaries of past years, summaries already opened */
+  year?: import('./Year').YearSave;
   /** lifetime counters for awards and cumulative missions */
   lifetime: Record<string, number>;
   /** awards: id -> number of tiers already claimed */

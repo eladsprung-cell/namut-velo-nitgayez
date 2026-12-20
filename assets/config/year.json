@@ -1,0 +1,25 @@
+{
+  "_doc": "סיכום שנה (year summary). Each year runs from one summary date to the next: Hebrew date day + month (month in English: Tishrei, Cheshvan, Kislev, Tevet, Shvat, Adar, Nisan, Iyyar, Sivan, Tamuz, Av, Elul). On that date the summary of the year that ended opens for openDays days (a menu pill, opened by itself the first time). forceOpen = show everyone a summary of the current year so far right now (for testing or a special day). cardSeconds = how long each card stays before the next one. kmPerTrip / tripName = the funny distance comparison (distance ÷ kmPerTrip trips). Titles: up to maxTitles funny titles are picked by the player's numbers (the ids are fixed; edit the names).",
+  "enabled": true,
+  "day": 1,
+  "month": "Tishrei",
+  "openDays": 14,
+  "forceOpen": false,
+  "cardSeconds": 6,
+  "kmPerTrip": 60,
+  "tripName": { "he": "נסיעות מירושלים לבני ברק", "en": "trips from Jerusalem to Bnei Brak" },
+  "maxTitles": 3,
+  "titles": {
+    "roller": { "he": "מלך הגלגולים", "en": "King of Rolls" },
+    "jumper": { "he": "הקנגורו של הישיבה", "en": "The Yeshiva Kangaroo" },
+    "boss": { "he": "החבר הכי טוב של בן שושן", "en": "Ben Shushan's Best Friend" },
+    "dog": { "he": "חטיף לכלב", "en": "Dog Snack" },
+    "risky": { "he": "מהמר כפייתי", "en": "Compulsive Gambler" },
+    "safe": { "he": "שומר נפשו ירחק", "en": "Plays It Safe" },
+    "addict": { "he": "לא יצא מהישיבה", "en": "Never Left the Yeshiva" },
+    "marathon": { "he": "מרתוניסט", "en": "Marathon Runner" },
+    "unlucky": { "he": "אין מזל לישראל", "en": "Out of Luck" },
+    "rich": { "he": "הגביר", "en": "The Tycoon" },
+    "newbie": { "he": "שיעור א'", "en": "Freshman" }
+  }
+}

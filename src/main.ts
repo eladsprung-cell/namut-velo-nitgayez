@@ -44,6 +44,8 @@ import { Activity } from './core/Activity';
 import { Levels } from './core/Levels';
 import { Polls } from './core/Polls';
 import { PollsUI } from './ui/PollsUI';
+import { Year } from './core/Year';
+import { YearUI } from './ui/YearUI';
 import { LevelsUI, LevelRun } from './ui/LevelsUI';
 import { levelHash } from './core/LevelData';
 import { FriendsUI } from './ui/FriendsUI';
@@ -237,7 +239,7 @@ async function boot() {
       const d = save.data;
       const wkRun = weekendRun;
       const isNewHigh = !wkRun && r.score > d.highScore;
-      if (!wkRun) d.highScore = Math.max(d.highScore, r.score);
+      if (!wkRun) { d.highScore = Math.max(d.highScore, r.score); year.onRun(r.score); }
       // מחזור: more currency per prestige level (currency only, not score)
       if (r.currency > 0) r.currency = Math.round(r.currency * prestige.bonus());
       d.currency += r.currency;
@@ -485,6 +487,20 @@ async function boot() {
   const pollsUI = new PollsUI(ui, new Polls(cloud, save), audio);
   weekendUI.pill.after(pollsUI.pill);
   menuHooks.push(() => { pollsUI.refresh().catch(() => {}); });
+  // סיכום שנה (opens by itself the first time it is available)
+  const year = new Year(cfg.year, cal, save, () => prestige.level);
+  year.tick();
+  const yearUI = new YearUI(ui, cfg, year, audio, {
+    friendsRank: async () => {
+      if (!cloud.info().signedIn) return null;
+      const rows = await friends.friendsBoard();
+      if (rows.length < 2) return null;
+      rows.sort((a, b) => b.best - a.best);
+      return [rows.findIndex((r) => r.me) + 1, rows.length - 1];
+    },
+  });
+  pollsUI.pill.after(yearUI.pill);
+  menuHooks.push(() => { if (!game.inTutorial) yearUI.refresh(); });
   weekendUI.onPlay = () => { wantWeekend = true; ui.actions.play(); };
   menuHooks.push(() => { weekendUI.refreshPill(); if (ui.current === 'menu') wantWeekend = false; });
   const refreshHoliday = () => {
@@ -997,6 +1013,7 @@ async function boot() {
     if (screen === 'shabbat') CapApp.exitApp();
     else if (profileUI.closePlayer()) { /* handled */ }
     else if (pollsUI.close()) { /* handled */ }
+    else if (yearUI.close()) { /* handled */ }
     else if (levelsUI.back()) { /* handled */ }
     else if (musicUI.back()) { /* handled */ }
     else if (wheelUI?.back()) { /* handled */ }
@@ -1021,7 +1038,7 @@ async function boot() {
     else CapApp.exitApp();
   }).catch(() => {});
 
-  if (import.meta.env.DEV) Object.assign(window as any, { game, cloud, save, cal, progress, lb, meta, checkBlock, wheelUI, eco, duels, duelsUI, season, seasonUI, story, storyUI, trials, trialsUI, inbox, shop, ui, doubleUI });
+  if (import.meta.env.DEV) Object.assign(window as any, { game, cloud, save, cal, progress, lb, meta, checkBlock, wheelUI, eco, duels, duelsUI, season, seasonUI, story, storyUI, trials, trialsUI, inbox, shop, ui, doubleUI, year, yearUI });
   // missions are checked twice a second during a run (toast as soon as one is done)
   let missionTimer = 0;
   const loop = () => {

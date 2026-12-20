@@ -396,3 +396,22 @@
 ## פעילות חברים ותגובות
 - כל שיא חדש נשמר בכרטיס הציבורי (`profiles/{uid}.recs`, 5 אחרונים) ומופיע בלשונית "פעילות" במסך החברים, 30 יום אחורה.
 - תגובה אחת לכל שיא לכל שחקן: 🔥 😂 😮 👏 😤. בעל השיא רואה הודעה כשהוא פותח את המשחק, ומקבל התראה בטלפון כשמשימת ההתראות ב-GitHub רצה.
+
+## year.json – סיכום שנה
+
+| Key | What it does |
+|---|---|
+| `enabled` | turn the year summary on/off |
+| `day`, `month` | the Hebrew date the year ends and the summary opens (month in English: Tishrei, Elul, …). Default: 1 Tishrei |
+| `openDays` | how many days the summary stays open (menu pill; opens by itself the first time) |
+| `forceOpen` | admin trigger: everyone sees a summary of the current year so far, right now. Turn off afterwards |
+| `cardSeconds` | seconds per card before moving on |
+| `kmPerTrip`, `tripName` | the funny distance comparison |
+| `maxTitles`, `titles` | funny titles (names editable; the ids/conditions are fixed in code) |
+
+How it counts: at the start of each year the lifetime counters are saved as a baseline; the summary is (counters now − baseline). The first year counts all play so far.
+
+## Level editor and polls (Firestore, no config file)
+
+- Levels: `levels/{code}` (public share codes). Admin app → 🛠️ שלבים: find by code, see reports, remove / restore a level, ban / unban a creator (`bannedCreators/{uid}`).
+- Polls: admin app → 🗳️ סקרים: create (question + 2–6 options, Hebrew and English, end date), live results, close now, delete.

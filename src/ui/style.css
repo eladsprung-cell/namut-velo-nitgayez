@@ -816,3 +816,32 @@ body.left-handed .timers { align-items: flex-end; }
 .poll-fill { position: absolute; inset: 0 auto 0 0; background: linear-gradient(90deg, rgba(80,160,255,.55), rgba(80,160,255,.25)); transition: width .8s var(--ease); }
 [dir=rtl] .poll-fill { inset: 0 0 0 auto; }
 .poll-bar span, .poll-bar b { position: relative; }
+
+/* ---- year summary (סיכום שנה) */
+.yr-pill { display: flex; width: max-content; max-width: 92vw; margin: 6px auto 0; border: none; color: #fff; font-family: var(--font); cursor: pointer; pointer-events: auto; background: linear-gradient(90deg, #ff512f, #dd2476); }
+.yr-pill[hidden] { display: none; }
+.yr-pill.new { animation: pulse 1.6s ease-in-out infinite; }
+.yr { position: fixed; inset: 0; z-index: 95; background: linear-gradient(160deg, var(--y1, #6a11cb), var(--y2, #2575fc)); transition: background .5s; color: #fff; display: flex; flex-direction: column; align-items: center; justify-content: center; overflow: hidden; }
+.yr[hidden] { display: none; }
+.yr-bars { position: absolute; top: calc(env(safe-area-inset-top, 0px) + 10px); inset-inline: 10px; display: flex; gap: 4px; z-index: 3; }
+.yr-bars i { flex: 1; height: 4px; border-radius: 2px; background: rgba(255,255,255,.3); overflow: hidden; }
+.yr-bars b { display: block; height: 100%; width: 0; background: #fff; }
+.yr-x { position: absolute; top: calc(env(safe-area-inset-top, 0px) + 24px); inset-inline-end: 12px; z-index: 4; background: rgba(0,0,0,.25); color: #fff; border: none; border-radius: 50%; width: 40px; height: 40px; font-size: 20px; cursor: pointer; }
+.yr-card { text-align: center; padding: 0 26px; max-width: 520px; z-index: 1; pointer-events: none; }
+.yr-emo { font-size: 110px; line-height: 1.1; margin-bottom: 18px; }
+.yr-emo img { width: 170px; height: 170px; border-radius: 50%; background: rgba(255,255,255,.2); box-shadow: 0 10px 30px rgba(0,0,0,.25); }
+.yr-label { font-size: 24px; font-weight: 700; opacity: .92; }
+.yr-value { font-size: 54px; font-weight: 900; margin: 10px 0; line-height: 1.15; text-shadow: 0 4px 18px rgba(0,0,0,.25); font-variant-numeric: tabular-nums; }
+.yr-value.long { font-size: 34px; white-space: pre-line; }
+.yr-sub { font-size: 19px; opacity: .88; }
+.yr-card.in .yr-emo { animation: yrPop .7s cubic-bezier(.2,1.6,.4,1) both; }
+.yr-card.in .yr-label { animation: yrUp .5s .15s both; }
+.yr-card.in .yr-value { animation: yrZoom .6s .3s both; }
+.yr-card.in .yr-sub { animation: yrUp .5s .55s both; }
+@keyframes yrPop { from { transform: scale(0) rotate(-25deg); opacity: 0; } to { transform: none; opacity: 1; } }
+@keyframes yrUp { from { transform: translateY(24px); opacity: 0; } to { transform: none; opacity: 1; } }
+@keyframes yrZoom { from { transform: scale(.4); opacity: 0; } to { transform: none; opacity: 1; } }
+.yr-tap { position: absolute; top: 70px; bottom: 110px; width: 50%; z-index: 2; }
+.yr-prev { inset-inline-start: 0; }
+.yr-next { inset-inline-end: 0; }
+.yr-share { position: absolute; bottom: calc(env(safe-area-inset-bottom, 0px) + 28px); z-index: 4; background: rgba(255,255,255,.95); color: #222; font-size: 19px; padding: 12px 30px; }
