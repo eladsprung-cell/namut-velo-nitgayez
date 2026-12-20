@@ -1,6 +1,7 @@
 import '@fontsource-variable/rubik';
 import { Ghosts } from './core/Ghosts';
 import { Duels, type Duel } from './core/Duels';
+import { DoubleUI } from './ui/DoubleUI';
 import { DuelsUI } from './ui/DuelsUI';
 import { Season } from './core/Season';
 import { Holidays, HOLIDAY_IDS } from './core/Holidays';
@@ -184,6 +185,7 @@ async function boot() {
   let lastRun: { seed: number; map: string; score: number; dist: number; data: string; runner: string } | null = null;
   let reloadWhenIdle = false;
   const tutNow = () => game.inTutorial;
+  let doubleUI: DoubleUI | null = null;
   const finishRun = () => {
     const r = pendingResult;
     if (!r) return;
@@ -231,6 +233,7 @@ async function boot() {
       if (!duelRun && !tut && !wkRun) ghosts.upload({ seed: game.runSeed, map: game.mapId, score: r.score, dist: r.distance, data }, d.selectedRunner).catch(() => {});
       ui.showGameOver(r, isNewHigh);
       duelsUI.refreshOver();
+      doubleUI?.newRun(tut ? 0 : r.currency);
       // rewards earned during the run (mission sets, daily word, boxes), then maybe the notification prompt
       const after = () => meta.showPending(() => {
         ui.show('over');
@@ -685,6 +688,9 @@ async function boot() {
     }).catch(() => { trialsChecked = false; });
   });
 
+  // ---- double or nothing (game over → 🎲)
+  doubleUI = new DoubleUI(ui, cfg.economy.doubleOrNothing, save, audio, () => ui.refreshMenu());
+
   // ---- WhatsApp challenges (game over → ⚔️ אתגר חבר, menu → ⚔️)
   const duels = new Duels(cfg.leaderboard.duels, cloud, save, cal, lb);
   const duelsUI = new DuelsUI(ui, cfg, duels, audio, {
@@ -797,7 +803,7 @@ async function boot() {
     else CapApp.exitApp();
   }).catch(() => {});
 
-  if (import.meta.env.DEV) Object.assign(window as any, { game, cloud, save, cal, progress, lb, meta, checkBlock, wheelUI, eco, duels, duelsUI, season, seasonUI, story, storyUI, trials, trialsUI, inbox, shop });
+  if (import.meta.env.DEV) Object.assign(window as any, { game, cloud, save, cal, progress, lb, meta, checkBlock, wheelUI, eco, duels, duelsUI, season, seasonUI, story, storyUI, trials, trialsUI, inbox, shop, ui, doubleUI });
   // missions are checked twice a second during a run (toast as soon as one is done)
   let missionTimer = 0;
   const loop = () => {

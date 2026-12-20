@@ -381,6 +381,9 @@ function pageGameplay(main: HTMLElement) {
   s.appendChild(field('weekend', ['forceActive'], 'להפעיל עכשיו (גם לא בסופ"ש)'));
   s.appendChild(field('weekend', ['rotation'], 'סדר הסבב'));
   s.appendChild(field('weekend', ['purimMode'], 'מצב בפורים'));
+  s.appendChild(field('economy', ['doubleOrNothing', 'enabled'], 'כפול או כלום פעיל'));
+  s.appendChild(field('economy', ['doubleOrNothing', 'winChance'], 'כפול או כלום – סיכוי לזכות (0.4 = 40%)'));
+  s.appendChild(field('economy', ['doubleOrNothing', 'minCurrency'], 'כפול או כלום – מינימום מטבעות'));
   s.appendChild(field('game', ['gates', 'enabled'], 'שני שערים פעילים'));
   s.appendChild(field('game', ['gates', 'minMetersBetween'], 'מרחק מינימלי בין שערים', { suffix: 'מ׳' }));
   s.appendChild(field('game', ['gates', 'stretchMeters'], 'אורך הקטע אחרי השער', { suffix: 'מ׳' }));

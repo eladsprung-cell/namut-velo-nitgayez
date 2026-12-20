@@ -285,6 +285,7 @@ export interface EconomyConfig {
   boringUpCurrency?: number;
   /** wheel of fortune (see docs/CONFIG.md) */
   wheel?: WheelConfig;
+  doubleOrNothing?: import("../ui/DoubleUI").DoubleCfg;
   /** box opening: a prize whose chance in its box is below rareBelowChance shows as rare */
   boxReveal?: { rareBelowChance: number };
   upgradePrices: number[];

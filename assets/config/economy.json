@@ -306,5 +306,12 @@
     ]
   },
   "boringUpCurrency": 1500,
-  "_boringUpDoc": "boringUp prize = +1 level of the 'שיעור משעמם' power-up (in the wheel and the mystery boxes). Already at the top level: boringUpCurrency currency instead."
+  "_boringUpDoc": "boringUp prize = +1 level of the 'שיעור משעמם' power-up (in the wheel and the mystery boxes). Already at the top level: boringUpCurrency currency instead.",
+  "doubleOrNothing": {
+    "_doc": "כפול או כלום במסך סוף הריצה: מהמרים על כל המטבעות מהריצה. winChance = סיכוי לזכות (0.4 = 40%), minCurrency = מינימום מטבעות מהריצה כדי שהכפתור יופיע, flipSeconds = אורך אנימציית המטבע.",
+    "enabled": true,
+    "winChance": 0.4,
+    "minCurrency": 20,
+    "flipSeconds": 2.2
+  }
 }

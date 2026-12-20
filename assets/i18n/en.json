@@ -540,5 +540,15 @@
   "wkPlay": "Play this mode",
   "wkBoard": "Weekend leaderboard",
   "wkEmpty": "Nobody played yet. Be the first!",
-  "wkRewardToast": "Weekend mode reward"
+  "wkRewardToast": "Weekend mode reward",
+  "dn_button": "Double or nothing",
+  "dn_info": "Odds",
+  "dn_rules": "Bet all the 📖 you earned this run. Win and it doubles, lose and it's gone. One bet per run.",
+  "dn_winOdds": "Chance to win (×2)",
+  "dn_loseOdds": "Chance to lose it all",
+  "dn_ask": "Bet {n} 📖? Win and you get {w} 📖, lose and it's all gone. Chance to win: {p}%.",
+  "dn_go": "🎲 Flip the coin!",
+  "dn_keep": "No, I'll keep it",
+  "dn_won": "🎉 You won! This run's earnings doubled to {n} 📖",
+  "dn_lost": "😬 You lost this run's {n} 📖. Maybe next time…"
 }
