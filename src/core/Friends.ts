@@ -11,7 +11,7 @@ import { Cloud, CloudError } from './Cloud';
 import { SaveManager } from './Save';
 import { Leaderboard } from './Leaderboard';
 
-export interface FriendRow { uid: string; name: string; best: number; week: number; runner: string; me: boolean; pl?: number }
+export interface FriendRow { uid: string; name: string; best: number; week: number; runner: string; me: boolean; pl?: number; recs?: { s: number; at: number }[] }
 export interface GroupInfo { code: string; name: string; owner: boolean }
 
 const ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; // no 0/O, 1/I
@@ -86,9 +86,15 @@ export class Friends {
     const week = this.cal.weekId();
     const weekScore = this.lb.myWeekScore();
     const extra = this.cardExtra?.() ?? {};
+    // the activity feed: my last broken records (score + when)
+    const soc = this.social;
+    const best = Math.floor(d.highScore);
+    if (!soc.recs) soc.recs = [];
+    const lastRec = soc.recs[soc.recs.length - 1];
+    if (best > 0 && (!lastRec || best > lastRec.s)) { soc.recs = [...soc.recs, { s: best, at: Date.now() }].slice(-5); this.save.save(false); }
     const card = {
-      name: this.lb.name(uid) || '?', best: Math.floor(d.highScore), week, weekScore: Math.floor(weekScore),
-      runner: d.selectedRunner.slice(0, 32), ...extra,
+      name: this.lb.name(uid) || '?', best, week, weekScore: Math.floor(weekScore),
+      runner: d.selectedRunner.slice(0, 32), ...extra, recs: soc.recs,
     };
     const key = JSON.stringify(card);
     if (!force && key === this.published) return;
@@ -142,7 +148,7 @@ export class Friends {
       const x = d.data();
       out.push({
         uid: d.id, name: String(x.name ?? '?'), best: Number(x.best ?? 0),
-        week: x.week === week ? Number(x.weekScore ?? 0) : 0, runner: String(x.runner ?? ''), me: d.id === me, pl: Number(x.pl ?? 0),
+        week: x.week === week ? Number(x.weekScore ?? 0) : 0, runner: String(x.runner ?? ''), me: d.id === me, pl: Number(x.pl ?? 0), recs: Array.isArray(x.recs) ? x.recs.slice(-5) : [],
       });
     }
     // I'm always on my own list, even before my card was saved

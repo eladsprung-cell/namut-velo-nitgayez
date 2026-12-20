@@ -643,5 +643,13 @@
   "invitedCapped": "הגעת למקסימום החודשי",
   "invitedNone": "עוד לא הזמנת אף שחקן חדש",
   "inviteRewardNew": "פרס הצטרפות מהזמנה",
-  "inviteRewardInviter": "הזמנת את {name}!"
+  "inviteRewardInviter": "הזמנת את {name}!",
+  "feedTab": "פעילות",
+  "feedEmpty": "עוד אין פעילות. כשחבר ישבור שיא, זה יופיע כאן",
+  "feedRecord": "{name} שבר שיא!",
+  "feedMine": "שברת שיא!",
+  "agoMin": "לפני {n} דק׳",
+  "agoHour": "לפני {n} שע׳",
+  "agoDay": "לפני {n} ימים",
+  "reactedToast": "{name} הגיב {e} לשיא שלך"
 }

@@ -39,6 +39,7 @@ import { Leaderboard } from './core/Leaderboard';
 import { MetaUI, prizeIcon, rewardText } from './ui/MetaUI';
 import { Friends } from './core/Friends';
 import { Invites } from './core/Invites';
+import { Activity } from './core/Activity';
 import { FriendsUI } from './ui/FriendsUI';
 import { NamePicker, loadNames } from './core/Names';
 import { guessQuality, lowerQuality, setQuality } from './game/Quality';
@@ -624,6 +625,19 @@ async function boot() {
 
   const friendsUI = new FriendsUI(ui, friends, audio, () => account.open('friends'), () => updates.status.latest?.apkUrl ?? '', invites);
   friendsUI.onPlayer = openPlayer;
+  // activity feed + reactions; reactions to my records: a toast when I open the game
+  const activity = new Activity(cloud);
+  friendsUI.activity = activity;
+  push.onOpen = (screen) => { if (screen === 'friends') { friendsUI.open(); friendsUI.refresh(); } };
+  friendsUI.myName = () => lb.name(cloud.info().uid) || save.data.nickname || '?';
+  let reactCheckedAt = 0;
+  menuHooks.push(() => {
+    if (!friends.canUse() || Date.now() - reactCheckedAt < 2 * 60e3) return;
+    reactCheckedAt = Date.now();
+    push.setUser(cloud.info().uid ?? '').catch(() => {});
+    activity.unseen().then((list) => list.slice(0, 3).forEach((x, i) =>
+      setTimeout(() => ui.toast(`${x.e} ${t('reactedToast').replace('{name}', x.name).replace('{e}', x.e)}`), i * 2600))).catch(() => {});
+  });
   friendsUI.badge = (pl) => prestigeBadge(cfg, pl);
   if (friends.enabled) {
     const side = document.querySelector('#menu .side-b')!;

@@ -735,3 +735,13 @@ body.left-handed .timers { align-items: flex-end; }
 .pc-foot:empty { display: none; }
 .lb-row.tap { cursor: pointer; }
 .lb-row.tap:active { filter: brightness(1.25); }
+.fr-feed { display: flex; flex-direction: column; gap: 8px; max-height: 52vh; }
+.fd-item { background: rgba(255,255,255,.07); border-radius: 12px; padding: 8px 10px; display: flex; flex-direction: column; gap: 4px; }
+.fd-item.me { background: rgba(255,210,80,.12); }
+.fd-top { display: flex; justify-content: space-between; gap: 8px; font-size: 13px; }
+.fd-score { font-size: 20px; font-weight: 800; }
+.fd-rs { display: flex; gap: 6px; flex-wrap: wrap; }
+.fd-r { border: 0; border-radius: 999px; background: rgba(255,255,255,.1); color: inherit; font-size: 18px; padding: 3px 9px; display: flex; align-items: center; gap: 3px; }
+.fd-r small { font-size: 12px; font-weight: 700; }
+.fd-r.on { background: rgba(80,160,255,.45); box-shadow: 0 0 0 2px #6cf inset; }
+.fd-r:disabled { opacity: .8; }

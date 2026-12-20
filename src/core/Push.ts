@@ -14,6 +14,7 @@ export class Push {
       await FirebaseMessaging.addListener('notificationActionPerformed', (e) => {
         const data = (e.notification?.data ?? {}) as Record<string, string>;
         if (data.screen === 'updates' || data.type === 'update') this.onOpenUpdates();
+        else if (data.screen) this.onOpen?.(data.screen);
       });
       await FirebaseMessaging.addListener('notificationReceived', (e) => {
         const data = (e.notification?.data ?? {}) as Record<string, string>;
@@ -38,6 +39,21 @@ export class Push {
     } catch (e) {
       console.warn('push language topic failed', e);
     }
+  }
+
+  /** a notification for another screen was tapped (e.g. 'friends') */
+  onOpen?: (screen: string) => void;
+  private userTopic = '';
+  /** my personal topic (u_<uid>): friends' reactions to my records. '' = signed out. */
+  async setUser(uid: string) {
+    if (!isNative()) return;
+    const topic = uid ? `u_${uid.replace(/[^A-Za-z0-9_-]/g, '')}` : '';
+    if (topic === this.userTopic) return;
+    try {
+      if (this.userTopic) await FirebaseMessaging.unsubscribeFromTopic({ topic: this.userTopic });
+      if (topic) await FirebaseMessaging.subscribeToTopic({ topic });
+      this.userTopic = topic;
+    } catch (e) { console.warn('push user topic failed', e); }
   }
 
   async permissionState(): Promise<string> {

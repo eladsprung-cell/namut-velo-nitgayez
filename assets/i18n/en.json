@@ -643,5 +643,13 @@
   "invitedCapped": "Monthly limit reached",
   "invitedNone": "You haven't invited a new player yet",
   "inviteRewardNew": "Invite welcome reward",
-  "inviteRewardInviter": "You invited {name}!"
+  "inviteRewardInviter": "You invited {name}!",
+  "feedTab": "Activity",
+  "feedEmpty": "No activity yet. When a friend breaks a record, it shows up here",
+  "feedRecord": "{name} broke a record!",
+  "feedMine": "You broke a record!",
+  "agoMin": "{n}m ago",
+  "agoHour": "{n}h ago",
+  "agoDay": "{n}d ago",
+  "reactedToast": "{name} reacted {e} to your record"
 }
