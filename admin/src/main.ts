@@ -257,10 +257,10 @@ function paintSaveBar() {
 }
 
 // ------------------------------------------------------------------ shell / navigation
-type Page = 'prices' | 'odds' | 'gameplay' | 'deals' | 'players' | 'push' | 'versions' | 'admins' | 'log';
+type Page = 'prices' | 'odds' | 'gameplay' | 'deals' | 'players' | 'levels' | 'polls' | 'push' | 'versions' | 'admins' | 'log';
 const PAGES: [Page, string][] = [
   ['prices', '💰 מחירים'], ['odds', '🎲 סיכויים'], ['gameplay', '🎉 אירועים והגדרות'], ['deals', '🔥 מבצעים'],
-  ['players', '👤 שחקנים'], ['push', '📣 התראות'], ['versions', '📦 גרסאות'], ['admins', '🛡️ מנהלים'], ['log', '📜 יומן'],
+  ['players', '👤 שחקנים'], ['levels', '🛠️ שלבים'], ['polls', '🗳️ סקרים'], ['push', '📣 התראות'], ['versions', '📦 גרסאות'], ['admins', '🛡️ מנהלים'], ['log', '📜 יומן'],
 ];
 let page: Page = 'prices';
 let rerender: () => void = () => {};
@@ -438,7 +438,7 @@ function tree(parent: HTMLElement, file: string, p: (string | number)[], v: Json
 
 const PAGE_FN: Record<Page, (main: HTMLElement) => void> = {
   prices: pagePrices, odds: pageOdds, gameplay: pageGameplay,
-  deals: (m) => pageDeals(m), players: (m) => pagePlayers(m), push: (m) => pagePush(m),
+  deals: (m) => pageDeals(m), players: (m) => pagePlayers(m), levels: (m) => pageLevels(m), polls: (m) => pagePolls(m), push: (m) => pagePush(m),
   versions: (m) => pageVersions(m), admins: (m) => pageAdmins(m), log: (m) => pageLog(m),
 };
 
@@ -696,6 +696,60 @@ function pagePush(main: HTMLElement) {
       h.appendChild(html(`<div class="item"><div>${st} <b>${esc(x.titleHe)}</b> ${esc(x.bodyHe)}</div><div class="muted small">${when(x.at)} · ${esc(x.by)}${x.error ? ` · ${esc(x.error)}` : ''}</div></div>`));
     });
   });
+}
+
+// ------------------------------------------------------------------ polls
+function pagePolls(main: HTMLElement) {
+  section(main, '🗳️ סקרים', 'בקרוב');
+}
+
+// ------------------------------------------------------------------ player levels (editor)
+function pageLevels(main: HTMLElement) {
+  const s = section(main, '🛠️ שלבים של שחקנים', 'דיווחים על שלבים, הסרת שלב, וחסימת יוצר (יוצר חסום לא יכול לפרסם שלבים חדשים).');
+  const find = html('<div class="search"><input placeholder="קוד שלב" dir="ltr" maxlength="8"><button class="btn small">חיפוש</button></div>');
+  const one = html('<div></div>');
+  s.append(find, one);
+  const levelCard = async (code: string, reports: Json[] = []) => {
+    const d = await F.getDoc(F.doc(db, 'levels', code));
+    if (!d.exists()) return html(`<div class="item"><b dir="ltr">${esc(code)}</b> <span class="muted">(השלב לא קיים)</span></div>`);
+    const x = d.data();
+    const banned = (await F.getDoc(F.doc(db, 'bannedCreators', String(x.by))).catch(() => null))?.exists();
+    const c = html(`<div class="item"><div><b dir="ltr">${esc(code)}</b> · <b>${esc(x.name)}</b> ${x.removed ? '<span class="tag red">הוסר</span>' : ''}</div>
+      <div class="muted small">יוצר: ${esc(x.byName)} ${banned ? '<span class="tag red">חסום</span>' : ''} · ❤️ ${x.likes ?? 0} · ▶️ ${x.plays ?? 0} · ${when(x.at)}</div>
+      ${reports.map((r) => `<div class="small">🚩 ${esc(r.reason || '(בלי סיבה)')} <span class="muted">${when(r.at)}</span></div>`).join('')}
+      <div class="row"><button class="btn small" data-a="rm">${x.removed ? 'החזרה' : 'הסרת השלב'}</button>
+      <button class="btn small gray" data-a="ban">${banned ? 'ביטול חסימה' : 'חסימת היוצר'}</button>
+      ${reports.length ? '<button class="btn small gray" data-a="ok">סגירת הדיווחים</button>' : ''}</div></div>`);
+    c.querySelector('[data-a=rm]')!.addEventListener('click', (e) => busy(e.target as HTMLButtonElement, async () => {
+      await F.updateDoc(F.doc(db, 'levels', code), { removed: !x.removed });
+      await log(x.removed ? 'restoreLevel' : 'removeLevel', { code, name: x.name });
+      toast('עודכן'); rerender();
+    }));
+    c.querySelector('[data-a=ban]')!.addEventListener('click', (e) => busy(e.target as HTMLButtonElement, async () => {
+      if (banned) await F.deleteDoc(F.doc(db, 'bannedCreators', String(x.by)));
+      else await F.setDoc(F.doc(db, 'bannedCreators', String(x.by)), { by: me.email, at: F.serverTimestamp(), name: x.byName });
+      await log(banned ? 'unbanCreator' : 'banCreator', { uid: x.by, name: x.byName });
+      toast('עודכן'); rerender();
+    }));
+    c.querySelector('[data-a=ok]')?.addEventListener('click', (e) => busy(e.target as HTMLButtonElement, async () => {
+      for (const r of reports) await F.deleteDoc(F.doc(db, 'levelReports', r._id));
+      await log('dismissLevelReports', { code });
+      toast('נסגר'); rerender();
+    }));
+    return c;
+  };
+  $('button', find).addEventListener('click', () => busy($('button', find), async () => {
+    const code = $<HTMLInputElement>('input', find).value.trim().toUpperCase().replace(/[^A-Z0-9]/g, '');
+    one.innerHTML = '';
+    if (code) one.appendChild(await levelCard(code));
+  }));
+  const r = section(main, '🚩 דיווחים פתוחים');
+  F.getDocs(F.query(F.collection(db, 'levelReports'), F.limit(200))).then(async (snap) => {
+    if (snap.empty) { r.appendChild(html('<div class="muted">אין דיווחים</div>')); return; }
+    const by = new Map<string, Json[]>();
+    snap.forEach((d) => { const x: Json = { ...d.data(), _id: d.id }; by.set(x.code, [...(by.get(x.code) ?? []), x]); });
+    for (const [code, list] of [...by.entries()].sort((a, b) => b[1].length - a[1].length)) r.appendChild(await levelCard(code, list));
+  }).catch((e) => r.appendChild(html(`<div class="muted">${esc(String(e.message ?? e))}</div>`)));
 }
 
 function pageVersions(main: HTMLElement) {

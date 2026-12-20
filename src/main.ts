@@ -41,6 +41,9 @@ import { MetaUI, prizeIcon, rewardText } from './ui/MetaUI';
 import { Friends } from './core/Friends';
 import { Invites } from './core/Invites';
 import { Activity } from './core/Activity';
+import { Levels } from './core/Levels';
+import { LevelsUI, LevelRun } from './ui/LevelsUI';
+import { levelHash } from './core/LevelData';
 import { FriendsUI } from './ui/FriendsUI';
 import { NamePicker, loadNames } from './core/Names';
 import { guessQuality, lowerQuality, setQuality } from './game/Quality';
@@ -318,7 +321,7 @@ async function boot() {
     checkBlock();
   };
   // ---- story levels / time trials: a run with an end line (Game.goal)
-  type GoalRun = { kind: 'story'; level: StoryLevel } | { kind: 'trial'; dist: number; day: string };
+  type GoalRun = { kind: 'story'; level: StoryLevel } | { kind: 'trial'; dist: number; day: string } | { kind: 'custom'; run: LevelRun };
   let goalRun: GoalRun | null = null;
   let goalBar: GoalBar = null!;
   const playGoal = (goal: RunGoal, mapId: string, seed: number, run: GoalRun) => {
@@ -344,6 +347,7 @@ async function boot() {
     goalBar.show(false);
     ui.clearOffers();
     const d = save.data;
+    if (run?.kind === 'custom') { customEnded(run.run, r); return; }
     d.currency += r.result.currency;
     reminders.played();
     progress.commitRun({ stats: r.result.stats, score: r.result.score, distance: r.result.distance });
@@ -360,6 +364,7 @@ async function boot() {
       setTimeout(() => meta.showPending(() => storyUI.showResult(l, met, r.finished, r.reason, texts)), r.finished ? 900 : 200);
     } else onTrialEnd(run, r);
   };
+  let customEnded: (run: LevelRun, r: GoalResult) => void = () => {};
   let onTrialStart: (run: GoalRun & { kind: 'trial' }) => void = () => {};
   let onTrialEnd: (run: GoalRun & { kind: 'trial' }, r: GoalResult) => void = () => {};
 
@@ -620,6 +625,35 @@ async function boot() {
     const c = profileUI.myCard();
     return { pl: c.pl ?? 0, frame: c.frame ?? 'f_none', bg: c.bg ?? 'bg_default', badges: c.badges ?? [], dance: c.dance ?? 'd_victory' };
   };
+  // ---- level editor (menu → 🛠️): players' levels
+  const levels = new Levels(cloud, save);
+  const levelsUI = new LevelsUI(ui, cfg, levels, audio);
+  levelsUI.myName = () => lb.name(cloud.info().uid) || save.data.nickname || '?';
+  levelsUI.canPublish = () => friends.canUse();
+  levelsUI.signIn = () => account.open('friends');
+  levelsUI.link = (code) => `${cfg.leaderboard.friends.inviteLink ?? ''}?l=${code}`;
+  levelsUI.onPlay = (run) => {
+    const l = run.data;
+    // the same seed for the same layout (scenery), no random obstacles: everything comes from the layout
+    const seed = parseInt(levelHash(l), 36) >>> 0;
+    playGoal({ mode: 'story', length: l.len, timeLimit: l.time || undefined, layout: l }, l.map, seed, { kind: 'custom', run });
+  };
+  levelsUI.onExit = () => { game.goal = null; goalRun = null; game.toMenu(); audio.playMusic('menu'); };
+  customEnded = (run, r) => {
+    const met = story.check({ stars: run.data.stars } as StoryLevel, r);
+    if (r.finished && run.test) levels.markTested(run.data);
+    const show = (best: boolean) => setTimeout(() => levelsUI.showResult(run, r.finished, r.reason, met, r.time, best), r.finished ? 900 : 200);
+    if (r.finished && !run.test && run.code && friends.canUse()) {
+      levels.finished(run.code, r.time * 1000, levelsUI.myName()).then(show, () => show(false));
+    } else show(false);
+  };
+  {
+    const side = document.querySelector('#menu .menu-side.side-b')!;
+    const b = ui.el(`<button class="btn small gray side-btn" id="mx-levels">🛠️</button>`);
+    side.appendChild(b);
+    b.addEventListener('click', () => { audio.play('button'); levelsUI.open(); });
+  }
+
   // ---- collection book (menu → 📚)
   const collectionUI = new CollectionUI(ui, cfg, save, cosmetics, eco, progress, audio, (k, id) => season.isExclusive(k, id), () => ui.show('menu'));
   {
@@ -751,6 +785,8 @@ async function boot() {
     try { q = new URL(url.replace(/^nvln:\/\//, 'https://nvln/')).searchParams; } catch { return; }
     const f = Friends.clean(q.get('f') ?? ''), g = Friends.clean(q.get('g') ?? ''), c = (q.get('c') ?? '').replace(/[^A-Za-z0-9_-]/g, '').slice(0, 40);
     if (c) { linkHandlers.challenge?.(c); return; }
+    const lv = (q.get('l') ?? '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 8);
+    if (lv) { linkHandlers.level?.(lv); return; }
     if (!f && !g) return;
     if (!friends.enabled) return;
     if (!friends.canUse()) {
@@ -762,7 +798,7 @@ async function boot() {
     }
     runLink(f, g);
   }
-  const linkHandlers: { challenge?: (id: string) => void } = {};
+  const linkHandlers: { challenge?: (id: string) => void; level?: (code: string) => void } = {};
 
   // ---- season pass (menu → 🎓)
   const seasonUI = new SeasonUI(ui, cfg, season, audio);
@@ -839,6 +875,7 @@ async function boot() {
     lastRun: () => lastRun,
   });
   linkHandlers.challenge = (id) => { if (duels.enabled) duelsUI.openCode(Duels.clean(id)); };
+  linkHandlers.level = (code) => levelsUI.openCode(code);
   if (duels.enabled) {
     const side = document.querySelector('#menu .side-b')!;
     const b = ui.el(`<button class="btn small gray side-btn" id="mx-duels">⚔️</button>`);
@@ -953,6 +990,7 @@ async function boot() {
     const screen = ui.current;
     if (screen === 'shabbat') CapApp.exitApp();
     else if (profileUI.closePlayer()) { /* handled */ }
+    else if (levelsUI.back()) { /* handled */ }
     else if (musicUI.back()) { /* handled */ }
     else if (wheelUI?.back()) { /* handled */ }
     else if (meta.back()) { /* handled */ }

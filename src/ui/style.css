@@ -764,3 +764,42 @@ body.left-handed .timers { align-items: flex-end; }
 @keyframes d-sway { 25% { transform: rotate(-10deg); } 75% { transform: rotate(10deg); } }
 @keyframes d-floss { 25% { transform: translateX(-6px) rotate(-6deg); } 75% { transform: translateX(6px) rotate(6deg); } }
 @keyframes d-grad { 40% { transform: translateY(-18px) scale(1.08); } 60% { transform: translateY(-18px) scale(1.08) rotate(8deg); } }
+/* ---- level editor */
+.lv-list { max-height: 46vh; }
+.lv-row .nm { display: flex; flex-direction: column; }
+.lv-stats { font-size: 12px; white-space: nowrap; }
+.lv-card { width: min(92vw, 380px); display: flex; flex-direction: column; gap: 8px; text-align: center; }
+.lv-code-big { font-size: 26px; font-weight: 900; letter-spacing: 4px; direction: ltr; }
+.lv-info { font-size: 14px; }
+.lv-goals { text-align: start; font-size: 13px; display: flex; flex-direction: column; gap: 3px; }
+.lv-goals .sr-stars, .lv-goals i { font-style: normal; }
+.lv-goals i.on { color: #ffd23f; }
+.lv-goals div.ok { color: #7fe39a; }
+.lv-row-btns { display: flex; gap: 6px; justify-content: center; }
+#editor.ed { position: absolute; inset: 0; flex-direction: column; justify-content: flex-start; align-items: stretch; background: #151a2b; padding: max(8px, env(safe-area-inset-top)) 8px max(8px, env(safe-area-inset-bottom)); gap: 6px; }
+.ed-top { display: flex; gap: 6px; align-items: center; }
+.ed-top .field { flex: 1; }
+.ed-tools { display: flex; gap: 4px; overflow-x: auto; padding-bottom: 2px; flex-shrink: 0; }
+.ed-tool { flex: 0 0 auto; width: 58px; border: 0; border-radius: 10px; background: rgba(255,255,255,.08); color: inherit; font-size: 20px; padding: 4px 2px; display: flex; flex-direction: column; align-items: center; }
+.ed-tool small { font-size: 9px; line-height: 1.1; opacity: .85; white-space: nowrap; overflow: hidden; max-width: 54px; text-overflow: ellipsis; }
+.ed-tool.on { background: #2f7de1; box-shadow: 0 0 0 2px #9cd0ff inset; }
+.ed-hint { min-height: 16px; }
+.ed-grid { flex: 1; overflow-y: auto; direction: ltr; display: flex; flex-direction: column; gap: 2px; background: repeating-linear-gradient(0deg, #3a2a1e 0 22px, #33251b 22px 44px); border-radius: 10px; padding: 4px; }
+.ed-row { display: grid; grid-template-columns: 36px 1fr 1fr 1fr 34px; gap: 3px; align-items: center; min-height: 34px; }
+.ed-row.rk-gate { background: linear-gradient(90deg, transparent, rgba(80,150,255,.25) 30%, rgba(255,80,80,.25) 70%, transparent); }
+.ed-row.rk-tunnel { background: rgba(0,0,0,.35); }
+.ed-m { font-size: 10px; opacity: .6; text-align: center; }
+.ed-cell { height: 32px; border: 1px dashed rgba(255,255,255,.18); border-radius: 6px; background: rgba(255,255,255,.04); font-size: 18px; color: inherit; padding: 0; }
+.ed-cell.has { background: rgba(255,255,255,.16); border-style: solid; }
+.ed-rk { height: 32px; border: 0; border-radius: 6px; background: rgba(0,0,0,.25); color: inherit; font-size: 16px; padding: 0; }
+.ed-end, .ed-start { grid-template-columns: 36px 1fr; }
+.ed-finish { text-align: center; font-weight: 800; padding: 6px; background: repeating-linear-gradient(90deg, #fff 0 10px, #222 10px 20px); color: #111; border-radius: 6px; text-shadow: 0 0 4px #fff; }
+.ed-start .ed-finish { background: rgba(80,200,120,.35); color: inherit; text-shadow: none; }
+.ed-bottom { display: flex; gap: 6px; }
+.ed-bottom .btn { flex: 1; }
+.ed-sp { width: min(92vw, 380px); display: flex; flex-direction: column; gap: 8px; }
+.ed-sp label { display: flex; flex-direction: column; gap: 3px; font-size: 13px; }
+.ed-goal { display: flex; gap: 6px; align-items: center; }
+.ed-goal i { font-style: normal; color: #ffd23f; }
+.ed-goal select { flex: 1; }
+.ed-goal input { width: 70px; }
