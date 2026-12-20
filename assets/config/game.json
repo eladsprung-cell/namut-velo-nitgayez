@@ -71,6 +71,18 @@
     "doneSeconds": 2.6,
     "retryInvulnerableSeconds": 1.2
   },
+  "gates": {
+    "_doc": "Two gates (שני שערים): sometimes the track splits. BLUE (safe) = a calm stretch with few obstacles and little currency; RED (risky) = packed with currency AND obstacles. A row of buses in the middle lane separates them, so you choose before the gates. oddsPerRow = chance per generated row (after afterMeters, at least minMetersBetween apart). stretchMeters = length of the split. leadMeters = empty track before the gates (their signs are visible from far). warnSeconds = the on-screen warning before them. blue.barriers / blue.coinLines = how many in the calm stretch. red.barrierSpacingSeconds = time between barriers; red.coinsPerGap = currency between them; red.roofCoins = currency on the middle buses' roofs reachable only from red.",
+    "enabled": true,
+    "oddsPerRow": 0.05,
+    "afterMeters": 350,
+    "minMetersBetween": 900,
+    "stretchMeters": 170,
+    "leadMeters": 30,
+    "warnSeconds": 3,
+    "blue": { "barriers": 2, "coinLines": 1 },
+    "red": { "barrierSpacingSeconds": 0.85, "coinsPerGap": 6, "roofCoins": false }
+  },
   "spawn": {
     "aheadDistance": 140,
     "despawnBehind": 25,

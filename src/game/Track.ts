@@ -68,6 +68,12 @@ export class Track {
   /** rabbi names for the shtenders */
   names: { next(): string } | null = null;
   private cursor = 0;
+  /** two-gate splits on the track: d = the gate line, blue = the safe gate's lane, red = the risky one's */
+  gates: { d: number; end: number; blue: number; red: number; warned?: boolean; passed?: boolean }[] = [];
+  private lastGateD = -Infinity;
+  /** gate arches (not obstacles: you run through them) */
+  private decor: { d: number; x: number; obj: THREE.Object3D }[] = [];
+  private gatePool: Record<'blue' | 'red', THREE.Object3D[]> = { blue: [], red: [] };
   private pendingMoving: { lane: number; at: number } | null = null;
   private coinMesh: THREE.InstancedMesh;
   private tmp = new THREE.Object3D();
@@ -140,6 +146,10 @@ export class Track {
     this.lastBoxD = 0;
     this.pendingMoving = null;
     this.scripted = false;
+    this.gates = [];
+    this.lastGateD = -Infinity;
+    for (const dc of this.decor) this.freeGate(dc.obj);
+    this.decor = [];
     this.cursor = this.cfg.spawn.firstObstacleDistance;
     // a starter line of coins
     this.coinLine(1, 12, 0, 8);
@@ -159,6 +169,10 @@ export class Track {
         return false;
       });
     }
+    if (this.decor.some((dc) => dc.d < behind)) {
+      this.decor = this.decor.filter((dc) => { if (dc.d >= behind) return true; this.freeGate(dc.obj); return false; });
+    }
+    if (this.gates.length && this.gates[0].end < behind - 50) this.gates = this.gates.filter((g) => g.end >= behind - 50);
     if (this.coins.length && this.coins[0].d < behind) this.coins = this.coins.filter((c) => c.d >= behind);
     if (this.pickups.some((pk) => pk.d < behind || !pk.active)) {
       this.pickups = this.pickups.filter((pk) => {
@@ -176,6 +190,10 @@ export class Track {
         if (!m.parent) this.group.add(m);
         m.position.set(o.x, 0, -(o.d0 + o.offsets[i] - playerD));
       });
+    }
+    for (const dc of this.decor) {
+      if (!dc.obj.parent) this.group.add(dc.obj);
+      dc.obj.position.set(dc.x, 0, -(dc.d - playerD));
     }
     this.spin += dt * 3;
     for (const pk of this.pickups) {
@@ -216,12 +234,15 @@ export class Track {
   private r: () => number = Math.random;
   /** a second stream for the pickups (power-ups, boxes), so they never shift the obstacles */
   private rp: () => number = Math.random;
+  /** a third stream for the gate decision, so tracks without gates stay exactly as before */
+  private rg: () => number = Math.random;
   /** the seed of this run's track */
   seed = 0;
   setSeed(seed: number) {
     this.seed = seed >>> 0;
     this.r = mulberry32(this.seed);
     this.rp = mulberry32((this.seed ^ 0x9e3779b9) >>> 0);
+    this.rg = mulberry32((this.seed ^ 0x51ed2701) >>> 0);
   }
   private rnd(a: number, b: number) { return a + this.r() * (b - a); }
   private pick<T>(arr: T[]): T { return arr[Math.floor(this.r() * arr.length)]; }
@@ -243,6 +264,13 @@ export class Track {
       return;
     }
     const lanes = [0, 1, 2].filter((l) => !this.pendingMoving || this.pendingMoving.lane !== l);
+    // two gates (always draw the same numbers, so the rest of the track doesn't depend on the gate settings)
+    const gt = this.cfg.gates;
+    const gRoll = this.rg(), gSide = this.rg();
+    if (gt?.enabled && !this.pendingMoving && travelled > gt.afterMeters && this.cursor - this.lastGateD > gt.minMetersBetween && gRoll < gt.oddsPerRow) {
+      this.generateGates(speed, gSide < 0.5 ? 0 : 2);
+      return;
+    }
 
     // choose pattern by weight
     const weights = { ...sp.patternWeights, ...this.mapWeights };
@@ -458,6 +486,59 @@ export class Track {
     }
     this.extraRow?.(start, length, gap, lanes);
     this.cursor = start + length + gap;
+  }
+
+  /** A split: blue gate (safe) on one side, red gate (risky) on the other, buses between them. */
+  private generateGates(speed: number, blue: number) {
+    const gt = this.cfg.gates!;
+    const o = this.cfg.obstacles;
+    const red = 2 - blue;
+    const cs = this.cfg.coins.spacing;
+    const gateD = this.cursor + gt.leadMeters;
+    const from = gateD + 4;
+    const end = from + gt.stretchMeters;
+    this.lastGateD = gateD;
+    // the divider: buses in the middle lane from just before the gates to the end of the stretch
+    let d = gateD - 2;
+    while (d < end) {
+      const n = Math.max(1, Math.min(o.busConvoyMax + 2, Math.ceil((end - d) / (o.busLength + o.busGap))));
+      d += this.addBus(1, d, n, false) + o.busGap;
+    }
+    // blue: a calm stretch
+    for (let k = 0; k < gt.blue.barriers; k++) {
+      const bd = from + ((k + 1) / (gt.blue.barriers + 1)) * gt.stretchMeters;
+      this.addBarrier(this.r() < 0.5 ? 'low' : 'high', blue, bd);
+    }
+    for (let k = 0; k < gt.blue.coinLines; k++) {
+      this.coinLine(blue, from + 10 + this.r() * (gt.stretchMeters - 40), 0, 4);
+    }
+    // red: barriers one after another with currency between them
+    const step = Math.max(10, speed * gt.red.barrierSpacingSeconds);
+    let k2 = 0;
+    for (let bd = from + 8; bd < end - 6; bd += step, k2++) {
+      const kind = (k2 + Math.floor(this.r() * 2)) % 2 ? 'high' : 'low';
+      this.addBarrier(kind, red, bd);
+      if (kind === 'low') this.coinArc(red, bd, 5, cs);
+      const n = Math.min(gt.red.coinsPerGap, Math.floor((step - 4) / cs));
+      if (n > 0) this.coinLine(red, bd + 2, 0, n);
+    }
+    if (gt.red.roofCoins) this.coinLine(1, from, o.busHeight, Math.floor(gt.stretchMeters / cs));
+    // the arches with their signs
+    this.decor.push({ d: gateD, x: this.laneX(blue), obj: this.takeGate('blue') });
+    this.decor.push({ d: gateD, x: this.laneX(red), obj: this.takeGate('red') });
+    this.gates.push({ d: gateD, end, blue, red });
+    this.extraRow?.(from, gt.stretchMeters, 0, [blue]);
+    const gap = this.rnd(this.cfg.spawn.rowGapMinSeconds, this.cfg.spawn.rowGapMaxSeconds) * speed;
+    this.cursor = end + gap;
+  }
+
+  private takeGate(kind: 'blue' | 'red') {
+    return this.gatePool[kind].pop() ?? this.meshes.gate(kind);
+  }
+  private freeGate(obj: THREE.Object3D) {
+    obj.removeFromParent();
+    const kind = obj.userData.gate as 'blue' | 'red';
+    if (kind) this.gatePool[kind].push(obj);
   }
 
   private weighted(w: Record<string, number>, roll?: number): string | null {

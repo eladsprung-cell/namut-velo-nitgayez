@@ -335,3 +335,9 @@
 - מנהלים: Firestore → `admins/{email}`. המנהל הראשון נוסף מ-`admin/admins.seed.json` בהרצה הבאה של Publish update (רק אם הרשימה ריקה). אחר כך מוסיפים ומסירים מנהלים מתוך האפליקציה.
 - כל פעולה של מנהל נרשמת ב-`adminLog`.
 - התראה לכל השחקנים: האפליקציה שומרת בקשה ב-`pushRequests`, ו-GitHub (בריפו releases) שולח אותה בתוך 10 דקות.
+
+## שני שערים (`game.json` → `gates`)
+- `oddsPerRow` – הסיכוי לפיצול בכל שורה. `afterMeters` – מאיזה מרחק. `minMetersBetween` – מרחק מינימלי בין פיצולים.
+- `stretchMeters` – אורך הקטע המפוצל. `leadMeters` – קטע ריק לפני השערים. `warnSeconds` – כמה שניות לפני מופיעה ההודעה.
+- `blue.barriers` / `blue.coinLines` – כמה מכשולים ושורות מטבעות בקטע הבטוח.
+- `red.barrierSpacingSeconds` – הזמן בין מכשולים בקטע המסוכן. `red.coinsPerGap` – מטבעות בין מכשול למכשול. `red.roofCoins` – מטבעות על גגות האוטובוסים באמצע.

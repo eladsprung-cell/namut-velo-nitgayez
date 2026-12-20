@@ -740,6 +740,39 @@ export class MeshFactory {
     return obj;
   }
 
+  /** A gate arch over one lane with a big sign: blue = safe, red = risky (not pooled: Track keeps its own). */
+  gate(kind: 'blue' | 'red') {
+    const g = new THREE.Group();
+    g.userData.gate = kind;
+    const col = kind === 'blue' ? '#2f7bff' : '#ff3b30';
+    const w = this.cfg.lanes.width * 0.98;
+    const post = new THREE.MeshStandardMaterial({ color: col, roughness: 0.35, metalness: 0.2, emissive: col, emissiveIntensity: 0.35 });
+    for (const sx of [-1, 1]) {
+      const m = new THREE.Mesh(new THREE.BoxGeometry(0.22, 4.4, 0.22), post);
+      m.position.set(sx * w / 2, 2.2, 0); g.add(m);
+    }
+    const beam = new THREE.Mesh(new THREE.BoxGeometry(w + 0.22, 0.22, 0.22), post);
+    beam.position.y = 4.4; g.add(beam);
+    const tex = canvasTexture(512, 256, (c) => {
+      c.fillStyle = col; c.fillRect(0, 0, 512, 256);
+      c.fillStyle = '#ffffff'; c.fillRect(10, 10, 492, 236);
+      c.fillStyle = col; c.fillRect(20, 20, 472, 216);
+      c.fillStyle = '#ffffff'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.direction = 'rtl';
+      c.font = `900 92px ${FONT}`;
+      c.fillText(kind === 'blue' ? 'בטוח' : 'מסוכן', 256, 98);
+      const sub = kind === 'blue' ? 'רגוע, מעט מטבעות' : 'הרבה מטבעות ומכשולים';
+      let fs = 50;
+      do { c.font = `700 ${fs}px ${FONT}`; fs -= 2; } while (c.measureText(sub).width > 440 && fs > 20);
+      c.fillText(sub, 256, 186);
+    });
+    const sign = new THREE.Mesh(new THREE.PlaneGeometry(w + 0.6, (w + 0.6) / 2), new THREE.MeshBasicMaterial({ map: tex, side: THREE.DoubleSide }));
+    sign.position.y = 4.4 + (w + 0.6) / 4 + 0.05; g.add(sign);
+    // a glowing strip on the floor under the gate
+    const strip = new THREE.Mesh(new THREE.PlaneGeometry(w, 0.6), new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.75 }));
+    strip.rotation.x = -Math.PI / 2; strip.position.y = 0.03; g.add(strip);
+    return g;
+  }
+
   /** "פלאפון מוחרם": a staff table with a labeled box and a confiscated phone on it (front faces +Z). */
   phone() {
     const obj = this.fromPool('phone', () => {

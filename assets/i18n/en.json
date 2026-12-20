@@ -525,5 +525,8 @@
   "dealKeys": "Key pack",
   "reminders": "Daily reminders",
   "adminGift": "A gift from the team",
-  "adminReset": "Your high score was reset by the team"
+  "adminReset": "Your high score was reset by the team",
+  "gatesAhead": "🔵🔴 Two gates! Blue = safe, red = risky",
+  "gateBlue": "🔵 Safe gate",
+  "gateRed": "🔴 Risky gate – grab it all!"
 }

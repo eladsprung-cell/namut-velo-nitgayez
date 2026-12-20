@@ -16,6 +16,13 @@ export interface GameConfig {
     startDistance: number; startStayTime: number; stumbleDistance: number; farDistance: number;
     moveSpeed: number; stumbleWindow: number; caughtScreenDelay: number;
   };
+  /** two gates: blue (safe, calm stretch) / red (risky: packed with currency and obstacles) */
+  gates?: {
+    enabled: boolean; oddsPerRow: number; afterMeters: number; minMetersBetween: number; stretchMeters: number;
+    leadMeters: number; warnSeconds: number;
+    blue: { barriers: number; coinLines: number };
+    red: { barrierSpacingSeconds: number; coinsPerGap: number; roofCoins: boolean };
+  };
   obstacles: {
     busLength: number; busWidth: number; busHeight: number; busGap: number; busConvoyMax: number;
     /** length (m) of one platform unit (bima / stone terrace / container) */

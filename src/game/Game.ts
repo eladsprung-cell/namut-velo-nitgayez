@@ -42,6 +42,8 @@ export interface RunStats {
   tokens?: number;
   /** 'שיעור משעמם' power-ups used */
   boring?: number;
+  /** two gates: how many times the blue (safe) / red (risky) gate was chosen */
+  gatesBlue?: number; gatesRed?: number;
   jumps: number; rolls: number; laneChanges: number; stumbles: number;
   powerups: number; boardsUsed: number; coins: number; busRoofMeters: number;
   boxes: number; letters: number;
@@ -1466,8 +1468,27 @@ export class Game {
     this.boss?.update(dt, this.flight === 'none' && !this.pogo && !this.tutorial && this.headstartLeft <= 0);
     this.env.update(this.playerD);
     for (const z of this.env.tunnels) if (!z.counted && z.d1 < this.playerD) { z.counted = true; this.stats.tunnels++; }
+    this.tickGates();
     this.events.onHud(Math.floor(this.score), this.currency, this.multiplier);
     if (this.goal && this.state === 'running') this.tickGoal(dt);
+  }
+
+  /** Two gates: warn a few seconds before, and count which one the player ran through. */
+  private tickGates() {
+    const gt = this.cfg.gates;
+    if (!gt) return;
+    for (const g of this.track.gates) {
+      if (!g.warned && g.d - this.playerD < this.speed * gt.warnSeconds && g.d > this.playerD) {
+        g.warned = true;
+        this.events.onToast(t('gatesAhead'));
+      }
+      if (!g.passed && this.playerD >= g.d) {
+        g.passed = true;
+        const lane = Math.round(this.x / this.cfg.lanes.width) + 1;
+        if (lane === g.blue) { this.stats.gatesBlue = (this.stats.gatesBlue ?? 0) + 1; this.events.onToast(t('gateBlue')); }
+        else if (lane === g.red) { this.stats.gatesRed = (this.stats.gatesRed ?? 0) + 1; this.events.onToast(t('gateRed')); }
+      }
+    }
   }
 
   /** Darken the lights smoothly inside tunnels; the floor shade / exit glow / runner light follow. */
