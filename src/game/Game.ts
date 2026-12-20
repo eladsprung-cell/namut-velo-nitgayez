@@ -1533,7 +1533,7 @@ export class Game {
       const w = this.cfg.lanes.width * 3 + 1.5;
       this.lavaPlane = new THREE.Mesh(new THREE.PlaneGeometry(w, 400), new THREE.MeshBasicMaterial({ map: this.lavaTex }));
       this.lavaPlane.rotation.x = -Math.PI / 2;
-      this.lavaPlane.position.set(0, 0.07, -190);
+      this.lavaPlane.position.set(0, 0.25, -190);
       this.lavaPlane.renderOrder = -1;
       this.scene.add(this.lavaPlane);
     }

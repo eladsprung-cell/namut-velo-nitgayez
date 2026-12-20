@@ -24,6 +24,7 @@ import challenges from '../../assets/config/challenges.json';
 import story from '../../assets/config/story.json';
 import leaderboard from '../../assets/config/leaderboard.json';
 import missions from '../../assets/config/missions.json';
+import weekend from '../../assets/config/weekend.json';
 
 // ------------------------------------------------------------------ setup
 type Json = any; // config files are free-form JSON
@@ -42,6 +43,7 @@ const FILES: Record<string, { label: string; base: Json }> = {
   missions: { label: '📋 סטים של משימות', base: missions },
   story: { label: '📖 מצב סיפור', base: story },
   leaderboard: { label: '🏆 טבלאות וחברים', base: leaderboard },
+  weekend: { label: '🌋 מצבי סופ"ש', base: weekend },
 };
 const clone = <T>(x: T): T => JSON.parse(JSON.stringify(x));
 const esc = (s: unknown) => String(s ?? '').replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
@@ -372,6 +374,16 @@ function pageGameplay(main: HTMLElement) {
   s.appendChild(field('deals', ['enabled'], 'מבצעי היום פעילים'));
   s.appendChild(field('reminders', ['enabled'], 'תזכורות יומיות'));
   s.appendChild(field('reminders', ['hour'], 'שעת התזכורת'));
+
+  s = section(main, '🌋 מצב סופ"ש', 'סבב המצבים: lava = הרצפה היא לבה, reversed = שליטה הפוכה, noCurrency = בלי מטבעות. override = מצב קבוע במקום הסבב (ריק = לפי הסבב). forceActive = להפעיל עכשיו גם באמצע השבוע.');
+  s.appendChild(field('weekend', ['enabled'], 'מצבי סופ"ש פעילים'));
+  s.appendChild(field('weekend', ['override'], 'מצב קבוע (lava / reversed / noCurrency)'));
+  s.appendChild(field('weekend', ['forceActive'], 'להפעיל עכשיו (גם לא בסופ"ש)'));
+  s.appendChild(field('weekend', ['rotation'], 'סדר הסבב'));
+  s.appendChild(field('weekend', ['purimMode'], 'מצב בפורים'));
+  s.appendChild(field('game', ['gates', 'enabled'], 'שני שערים פעילים'));
+  s.appendChild(field('game', ['gates', 'minMetersBetween'], 'מרחק מינימלי בין שערים', { suffix: 'מ׳' }));
+  s.appendChild(field('game', ['gates', 'stretchMeters'], 'אורך הקטע אחרי השער', { suffix: 'מ׳' }));
 
   s = section(main, '📅 אירועי ימי השבוע', 'אירוע לכל יום (מכפילים, סיכויים). enabled = פעיל.');
   const days = work.events.days;
