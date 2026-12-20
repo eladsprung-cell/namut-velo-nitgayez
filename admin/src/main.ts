@@ -699,8 +699,74 @@ function pagePush(main: HTMLElement) {
 }
 
 // ------------------------------------------------------------------ polls
+let pollsUnsub: (() => void) | null = null;
 function pagePolls(main: HTMLElement) {
-  section(main, '🗳️ סקרים', 'בקרוב');
+  const s = section(main, '🗳️ סקר חדש', 'שאלה ו-2 עד 6 תשובות. האנגלית לא חובה (שחקנים באנגלית יראו את העברית). השחקנים רואים את הסקר בתפריט הראשי עד תאריך הסיום.');
+  const f = html(`<div class="form">
+    <input id="pq-he" placeholder="השאלה (עברית)" maxlength="120"><input id="pq-en" placeholder="Question (English)" dir="ltr" maxlength="120">
+    <div id="pq-opts"></div>
+    <button class="btn small gray" id="pq-add">➕ תשובה</button>
+    <label>תאריך סיום <input id="pq-end" type="date"></label>
+    <button class="btn" id="pq-go">פרסום הסקר</button></div>`);
+  s.appendChild(f);
+  const opts = $('#pq-opts', f);
+  const addOpt = () => {
+    if (opts.children.length >= 6) return;
+    const n = opts.children.length + 1;
+    opts.appendChild(html(`<div class="row pq-opt"><input placeholder="תשובה ${n}" maxlength="60"><input placeholder="Answer ${n}" dir="ltr" maxlength="60"></div>`));
+  };
+  addOpt(); addOpt();
+  $('#pq-add', f).addEventListener('click', addOpt);
+  const end = new Date(Date.now() + 7 * 864e5);
+  $<HTMLInputElement>('#pq-end', f).value = end.toISOString().slice(0, 10);
+  $('#pq-go', f).addEventListener('click', () => busy($('#pq-go', f), async () => {
+    const qhe = $<HTMLInputElement>('#pq-he', f).value.trim(), qen = $<HTMLInputElement>('#pq-en', f).value.trim();
+    const options = [...opts.querySelectorAll('.pq-opt')].map((r) => {
+      const [h, e] = [...r.querySelectorAll('input')].map((i) => (i as HTMLInputElement).value.trim());
+      return { he: h, en: e };
+    }).filter((o) => o.he || o.en);
+    const endVal = $<HTMLInputElement>('#pq-end', f).value;
+    const endsAt = endVal ? new Date(endVal + 'T23:59:00') : null;
+    if (!qhe && !qen) { toast('צריך שאלה', true); return; }
+    if (options.length < 2) { toast('צריך לפחות 2 תשובות', true); return; }
+    if (!endsAt || endsAt.getTime() < Date.now()) { toast('תאריך הסיום עבר', true); return; }
+    if (!confirm('לפרסם את הסקר לכל השחקנים?')) return;
+    const counts: Record<string, number> = {};
+    options.forEach((_, i) => { counts['c' + i] = 0; });
+    await F.addDoc(F.collection(db, 'polls'), { q: { he: qhe, en: qen }, options, endsAt: F.Timestamp.fromDate(endsAt), createdAt: F.serverTimestamp(), by: me.email, ...counts });
+    await log('createPoll', { q: qhe || qen });
+    toast('הסקר פורסם'); rerender();
+  }));
+  // live results
+  const r = section(main, '📊 תוצאות (בזמן אמת)');
+  const list = html('<div></div>');
+  r.appendChild(list);
+  pollsUnsub?.();
+  pollsUnsub = F.onSnapshot(F.query(F.collection(db, 'polls'), F.orderBy('createdAt', 'desc'), F.limit(20)), (snap) => {
+    if (!document.body.contains(list)) { pollsUnsub?.(); pollsUnsub = null; return; }
+    list.innerHTML = snap.empty ? '<div class="muted">אין סקרים</div>' : '';
+    snap.forEach((d) => {
+      const x = d.data();
+      const opts2: Json[] = x.options ?? [];
+      const counts = opts2.map((_: Json, i: number) => Number(x['c' + i] ?? 0));
+      const total = counts.reduce((a: number, b: number) => a + b, 0);
+      const open = (x.endsAt?.toMillis?.() ?? 0) > Date.now();
+      const el = html(`<div class="item"><div><b>${esc(x.q?.he || x.q?.en || '')}</b> ${open ? '<span class="tag green">פתוח</span>' : '<span class="tag">נסגר</span>'}</div>
+        ${opts2.map((o: Json, i: number) => { const pct = total ? Math.round(counts[i] / total * 100) : 0; return `<div class="pbar"><div style="width:${pct}%"></div><span>${esc(o.he || o.en)}</span><b>${counts[i]} · ${pct}%</b></div>`; }).join('')}
+        <div class="muted small">${total} הצבעות · עד ${x.endsAt?.toDate?.().toLocaleDateString('he-IL') ?? ''}</div>
+        <div class="row">${open ? '<button class="btn small gray" data-a="close">סגירה עכשיו</button>' : ''}<button class="btn small gray" data-a="del">מחיקה</button></div></div>`);
+      el.querySelector('[data-a=close]')?.addEventListener('click', (e) => busy(e.target as HTMLButtonElement, async () => {
+        await F.updateDoc(F.doc(db, 'polls', d.id), { endsAt: F.Timestamp.now() });
+        await log('closePoll', { id: d.id });
+      }));
+      el.querySelector('[data-a=del]')!.addEventListener('click', (e) => busy(e.target as HTMLButtonElement, async () => {
+        if (!confirm('למחוק את הסקר?')) return;
+        await F.deleteDoc(F.doc(db, 'polls', d.id));
+        await log('deletePoll', { id: d.id });
+      }));
+      list.appendChild(el);
+    });
+  }, (e) => { list.innerHTML = `<div class="muted">${esc(String(e.message ?? e))}</div>`; });
 }
 
 // ------------------------------------------------------------------ player levels (editor)

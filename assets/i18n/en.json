@@ -719,5 +719,9 @@
   "lg_time": "Finish within (seconds)",
   "lg_noStumbles": "No stumbles",
   "lg_noPowerups": "No power-ups",
-  "err_not-tested": "Finish the level yourself first"
+  "err_not-tested": "Finish the level yourself first",
+  "pollVote": "Poll",
+  "pollResults": "Results",
+  "pollVotes": "{n} votes",
+  "pollEnds": "Closes in {n} days"
 }

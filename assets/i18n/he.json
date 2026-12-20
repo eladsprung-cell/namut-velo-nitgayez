@@ -719,5 +719,9 @@
   "lg_time": "לסיים תוך (שניות)",
   "lg_noStumbles": "בלי מעידות",
   "lg_noPowerups": "בלי כוחות",
-  "err_not-tested": "צריך קודם לסיים את השלב בעצמך"
+  "err_not-tested": "צריך קודם לסיים את השלב בעצמך",
+  "pollVote": "סקר",
+  "pollResults": "תוצאות",
+  "pollVotes": "{n} הצבעות",
+  "pollEnds": "נסגר בעוד {n} ימים"
 }

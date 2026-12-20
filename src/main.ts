@@ -42,6 +42,8 @@ import { Friends } from './core/Friends';
 import { Invites } from './core/Invites';
 import { Activity } from './core/Activity';
 import { Levels } from './core/Levels';
+import { Polls } from './core/Polls';
+import { PollsUI } from './ui/PollsUI';
 import { LevelsUI, LevelRun } from './ui/LevelsUI';
 import { levelHash } from './core/LevelData';
 import { FriendsUI } from './ui/FriendsUI';
@@ -479,6 +481,10 @@ async function boot() {
   document.querySelector('#screen-menu .menu-title, .menu-title')?.appendChild(holEl);
   const weekendUI = new WeekendUI(ui, cfg, weekend, () => lb.uid());
   holEl.after(weekendUI.pill);
+  // polls (created in the admin app)
+  const pollsUI = new PollsUI(ui, new Polls(cloud, save), audio);
+  weekendUI.pill.after(pollsUI.pill);
+  menuHooks.push(() => { pollsUI.refresh().catch(() => {}); });
   weekendUI.onPlay = () => { wantWeekend = true; ui.actions.play(); };
   menuHooks.push(() => { weekendUI.refreshPill(); if (ui.current === 'menu') wantWeekend = false; });
   const refreshHoliday = () => {
@@ -932,7 +938,7 @@ async function boot() {
     if (ui.current === 'menu' && game.state === 'menu') meta.showPending(() => ui.show('menu'));
   });
   cloud.init().then(() => { lb.flush(); inbox.sync(); });
-  cloud.onChange = ((prev) => () => { prev(); inbox.sync(); })(cloud.onChange);
+  cloud.onChange = ((prev) => () => { prev(); inbox.sync(); pollsUI.refresh(true).catch(() => {}); })(cloud.onChange);
   updates.check().then((st) => {
     if (st.available && st.latest?.required) updUI.open('menu');
   });
@@ -990,6 +996,7 @@ async function boot() {
     const screen = ui.current;
     if (screen === 'shabbat') CapApp.exitApp();
     else if (profileUI.closePlayer()) { /* handled */ }
+    else if (pollsUI.close()) { /* handled */ }
     else if (levelsUI.back()) { /* handled */ }
     else if (musicUI.back()) { /* handled */ }
     else if (wheelUI?.back()) { /* handled */ }

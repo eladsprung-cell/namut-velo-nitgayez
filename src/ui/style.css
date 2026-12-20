@@ -803,3 +803,16 @@ body.left-handed .timers { align-items: flex-end; }
 .ed-goal i { font-style: normal; color: #ffd23f; }
 .ed-goal select { flex: 1; }
 .ed-goal input { width: 70px; }
+/* ---- polls */
+.poll-pill { display: flex; width: max-content; max-width: 92vw; margin: 6px auto 0; }
+.poll-pill[hidden] { display: none; }
+.poll-pill.new { animation: pulse 1.6s ease-in-out infinite; }
+.modal.poll-pop { position: fixed; z-index: 80; }
+.poll-panel { width: min(92vw, 380px); display: flex; flex-direction: column; gap: 10px; text-align: center; }
+.poll-opts { display: flex; flex-direction: column; gap: 8px; }
+.poll-res { display: flex; flex-direction: column; gap: 6px; }
+.poll-bar { position: relative; display: flex; justify-content: space-between; align-items: center; padding: 9px 12px; border-radius: 10px; background: rgba(255,255,255,.08); overflow: hidden; font-size: 14px; }
+.poll-bar.mine { box-shadow: 0 0 0 2px #6cf inset; }
+.poll-fill { position: absolute; inset: 0 auto 0 0; background: linear-gradient(90deg, rgba(80,160,255,.55), rgba(80,160,255,.25)); transition: width .8s var(--ease); }
+[dir=rtl] .poll-fill { inset: 0 0 0 auto; }
+.poll-bar span, .poll-bar b { position: relative; }
