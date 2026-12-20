@@ -190,6 +190,53 @@ service cloud.firestore {
         && request.resource.data.at == request.time && request.resource.data.sent == false;
     }
 
+    // Player-made levels (level editor). Publishing needs a real account and a creator who isn't banned.
+    // Anyone signed in reads / plays them; counters (plays, likes) and the best time change in small steps.
+    match /levels/{code} {
+      allow read: if request.auth != null;
+      allow create: if member() && code.size() >= 4 && code.size() <= 8
+        && !exists(/databases/$(database)/documents/bannedCreators/$(request.auth.uid))
+        && request.resource.data.keys().hasOnly(['code', 'name', 'by', 'byName', 'map', 'len', 'data', 'at', 'plays', 'likes', 'best', 'bestBy', 'bestName', 'removed'])
+        && request.resource.data.code == code && request.resource.data.by == request.auth.uid
+        && request.resource.data.name is string && request.resource.data.name.size() <= 24
+        && request.resource.data.byName is string && request.resource.data.byName.size() <= 20
+        && request.resource.data.data is string && request.resource.data.data.size() <= 30000
+        && request.resource.data.at == request.time
+        && request.resource.data.plays == 0 && request.resource.data.likes == 0 && request.resource.data.best == 0
+        && request.resource.data.removed == false;
+      allow update: if request.auth != null && (
+          // one more play
+          (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['plays'])
+            && request.resource.data.plays == resource.data.plays + 1)
+          // one more like, with my like document written in the same batch
+          || (member() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['likes'])
+            && request.resource.data.likes == resource.data.likes + 1
+            && !exists(/databases/$(database)/documents/levels/$(code)/likes/$(request.auth.uid))
+            && existsAfter(/databases/$(database)/documents/levels/$(code)/likes/$(request.auth.uid)))
+          // a better (lower) best time, by me
+          || (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['best', 'bestBy', 'bestName'])
+            && request.resource.data.bestBy == request.auth.uid && request.resource.data.best is int && request.resource.data.best > 3000
+            && (resource.data.best == 0 || request.resource.data.best < resource.data.best)
+            && request.resource.data.bestName is string && request.resource.data.bestName.size() <= 20)
+          || isAdmin());
+      allow delete: if isAdmin() || (request.auth != null && resource.data.by == request.auth.uid);
+      match /likes/{uid} {
+        allow read: if request.auth != null && request.auth.uid == uid;
+        allow create: if member() && request.auth.uid == uid && request.resource.data.keys().hasOnly(['at']) && request.resource.data.at == request.time;
+      }
+    }
+    match /levelReports/{id} {
+      allow read, delete: if isAdmin();
+      allow create: if request.auth != null && id == request.resource.data.code + '_' + request.auth.uid
+        && request.resource.data.keys().hasOnly(['code', 'by', 'reason', 'at'])
+        && request.resource.data.by == request.auth.uid && request.resource.data.reason is string && request.resource.data.reason.size() <= 200
+        && request.resource.data.at == request.time;
+    }
+    match /bannedCreators/{uid} {
+      allow read: if request.auth != null && (request.auth.uid == uid || isAdmin());
+      allow write: if isAdmin();
+    }
+
     match /codes/{code} {
       allow get: if request.auth != null;
       allow create: if member() && code.size() >= 4 && code.size() <= 12

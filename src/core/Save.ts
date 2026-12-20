@@ -59,6 +59,8 @@ export interface SaveData {
   wheel?: { spins: number; last?: { slot: number; type: string; amount: number; id?: string; at: number } };
   /** friends: my friend code and the groups I joined (codes) */
   social?: { code: string; groups: string[]; recs?: { s: number; at: number }[] };
+  /** level editor: local drafts, the layout hash of my last finished test run, codes I published, codes I liked */
+  levels?: { drafts: { id: string; name: string; data: import('./LevelData').LevelData; at: number }[]; tested: string; mine: string[]; liked: string[] };
   /** I joined from an invite: the inviter, my runs when invited, whether I finished the requirements */
   invite?: { by: string; runs0: number; done: boolean };
   /** invite rewards I got as the inviter this month */

@@ -1,4 +1,5 @@
 // Core run loop: player movement, physics, collisions, chaser, scoring, power-ups and boosters.
+import { LevelData, ROW, rowMeters } from '../core/LevelData';
 import * as THREE from 'three';
 import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
@@ -74,6 +75,8 @@ export interface RunGoal {
   items?: { kind: string; count: number };
   bossAtStart?: boolean;
   policeAtStart?: boolean;
+  /** a player-made level: everything on the track is placed from this layout (no random generation) */
+  layout?: LevelData;
   /** time trial: a crash adds these seconds instead of ending the run; no chasers, no boss */
   crashPenalty?: number;
 }
@@ -673,8 +676,11 @@ export class Game {
     this.track.noCoins = wm === 'noCurrency';
     if (wm === 'noCurrency') this.track.odds.box = 0;
     this.showLava(wm === 'lava');
+    const lay = this.goal?.layout;
+    this.env.customTunnels = lay ? lay.rows.filter((r) => r[1] === 'tunnel').map((r) => [rowMeters(r[0]), 3] as [number, number]) : null;
     this.track.reset();
     this.env.reset(this.runSeed);
+    if (lay) this.placeLayout(lay);
     this.recorder.reset();
     this.camX = 0; this.camY = 0;
     this.events.onPowerups([]);
@@ -853,6 +859,22 @@ export class Game {
   }
 
   /** Start a run. tutorial = the guided first run. */
+  /** an editor level: obstacles first (coins / pickups sit on top of buses and ramps), nothing random */
+  private placeLayout(l: LevelData) {
+    this.track.scripted = true;
+    const order = (k: string) => (k === 'bus' || k === 'ramp' ? 0 : ['low', 'high', 'phone'].includes(k) ? 1 : 2);
+    for (const [r] of l.rows.filter((x) => x[1] === 'gate')) this.track.placeGates(rowMeters(r), 40);
+    for (const [r, lane, k] of [...l.cells].sort((a, b) => order(a[2]) - order(b[2]))) {
+      const d = rowMeters(r) + ROW / 2;
+      if (k === 'bus' || k === 'ramp' || k === 'low' || k === 'high' || k === 'phone') this.track.place(k, lane, d);
+      else {
+        const y = this.track.groundHeight(this.track.laneX(lane), d);
+        if (k === 'coins') this.track.coinsAt(lane, d - 1, y, 3);
+        else this.track.addPickup(k, lane, d, y + 1);
+      }
+    }
+  }
+
   /** the runner does a dance (emote): menu preview, after a run */
   dance(move: string, clip = '', seconds = 3.2) { this.runner?.dance(move, clip, seconds); }
 

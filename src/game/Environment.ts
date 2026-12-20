@@ -1982,7 +1982,20 @@ export class Environment {
 
   // ------------------------------------------------------------------ tunnels
   /** Decide where tunnels go, a little ahead of the decorations (whole segments, random gaps). */
+  /** editor levels: these tunnels instead of random ones ([start meter, segments]) */
+  customTunnels: [number, number][] | null = null;
+
   private planTunnels(uptoSeg: number) {
+    if (this.customTunnels) {
+      if (this.nextTunnelSeg >= 0) return;
+      this.nextTunnelSeg = 1;
+      for (const [m, n0] of this.customTunnels) {
+        const start = Math.max(1, Math.round(m / SEG)), n = Math.max(1, Math.min(6, n0));
+        for (let k = 0; k < n; k++) this.tunnelSegs.set(start + k, n === 1 ? 'single' : k === 0 ? 'start' : k === n - 1 ? 'end' : 'mid');
+        this.tunnels.push({ d0: start * SEG, d1: (start + n) * SEG, roof: this.tunnel.roofHeight });
+      }
+      return;
+    }
     const tc = this.cfg.tunnels;
     if (!tc?.enabled || this.map.noTunnels) return;
     const rand = (a: number, b: number) => a + this.tunnelRng() * (b - a);

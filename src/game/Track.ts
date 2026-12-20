@@ -600,6 +600,20 @@ export class Track {
     this.cursor = end + gap;
   }
 
+  /** Editor levels: the two gate arches (blue over lane 0, red over lane 2) with a bus divider in the middle. */
+  placeGates(d: number, length: number) {
+    const o = this.cfg.obstacles;
+    const end = d + 4 + length;
+    let x = d - 2;
+    while (x < end) {
+      const n = Math.max(1, Math.min(o.busConvoyMax + 2, Math.ceil((end - x) / (o.busLength + o.busGap))));
+      x += this.addBus(1, x, n, false) + o.busGap;
+    }
+    this.decor.push({ d, x: this.laneX(0), obj: this.takeGate('blue') });
+    this.decor.push({ d, x: this.laneX(2), obj: this.takeGate('red') });
+    this.gates.push({ d, end, blue: 0, red: 2 });
+  }
+
   private takeGate(kind: 'blue' | 'red') {
     return this.gatePool[kind].pop() ?? this.meshes.gate(kind);
   }
