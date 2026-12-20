@@ -73,10 +73,35 @@ function toast(text: string, bad = false) {
   setTimeout(() => t.classList.add('show'), 10);
   setTimeout(() => { t.classList.remove('show'); setTimeout(() => t.remove(), 300); }, 2600);
 }
+const AUTH_ERR: Record<string, string> = {
+  'auth/invalid-email': 'כתובת המייל לא תקינה. צריך להקליד מייל בשדה "אימייל"',
+  'auth/missing-email': 'צריך להקליד מייל בשדה "אימייל"',
+  'auth/missing-password': 'צריך להקליד סיסמה',
+  'auth/weak-password': 'הסיסמה קצרה מדי (לפחות 6 תווים)',
+  'auth/email-already-in-use': 'כבר יש חשבון עם המייל הזה. לוחצים "התחברות" (או "שכחתי סיסמה")',
+  'auth/invalid-credential': 'המייל או הסיסמה לא נכונים',
+  'auth/wrong-password': 'הסיסמה לא נכונה',
+  'auth/user-not-found': 'אין חשבון עם המייל הזה. לוחצים "יצירת חשבון"',
+  'auth/too-many-requests': 'יותר מדי ניסיונות. מחכים כמה דקות ומנסים שוב',
+  'auth/network-request-failed': 'אין חיבור לאינטרנט',
+  'permission-denied': 'אין הרשאה לפעולה הזו',
+};
+function errText(e: unknown): string {
+  const code = (e as { code?: string })?.code ?? '';
+  if (AUTH_ERR[code]) return AUTH_ERR[code];
+  const m = String((e as Error)?.message ?? e);
+  if (/developer_error|10:/i.test(m)) return 'הכניסה עם Google עוד לא מוגדרת (טביעת SHA-1 ב-Firebase). אפשר בינתיים מייל וסיסמה';
+  if (/cancel/i.test(m)) return 'הכניסה בוטלה';
+  return `שגיאה: ${m}`;
+}
+function need(email: string, pass?: string) {
+  if (!email) throw Object.assign(new Error(''), { code: 'auth/missing-email' });
+  if (pass !== undefined && !pass) throw Object.assign(new Error(''), { code: 'auth/missing-password' });
+}
 async function busy<T>(btn: HTMLElement | null, fn: () => Promise<T>): Promise<T | undefined> {
   btn?.setAttribute('disabled', '');
   try { return await fn(); }
-  catch (e) { console.error(e); toast(`שגיאה: ${(e as Error).message ?? e}`, true); return undefined; }
+  catch (e) { console.error(e); toast(errText(e), true); return undefined; }
   finally { btn?.removeAttribute('disabled'); }
 }
 
@@ -93,17 +118,19 @@ function loginScreen(msg = '') {
       <input id="em" type="email" placeholder="אימייל" autocomplete="username" dir="ltr">
       <input id="pw" type="password" placeholder="סיסמה" autocomplete="current-password" dir="ltr">
       <button class="btn" id="in">התחברות</button>
+      <div class="muted small">חשבון חדש: מקלידים מייל וסיסמה (לפחות 6 תווים) ואז לוחצים "יצירת חשבון"</div>
       <div class="row"><button class="link" id="new">יצירת חשבון</button><button class="link" id="forgot">שכחתי סיסמה</button></div>
     </div>`;
   const em = () => $<HTMLInputElement>('#em').value.trim(), pw = () => $<HTMLInputElement>('#pw').value;
   $('#g')?.addEventListener('click', () => busy($('#g'), googleSignIn));
-  $('#in').addEventListener('click', () => busy($('#in'), () => A.signInWithEmailAndPassword(auth, em(), pw())));
+  $('#in').addEventListener('click', () => busy($('#in'), async () => { need(em(), pw()); await A.signInWithEmailAndPassword(auth, em(), pw()); }));
   $('#new').addEventListener('click', () => busy($('#new'), async () => {
+    need(em(), pw());
     const c = await A.createUserWithEmailAndPassword(auth, em(), pw());
     await A.sendEmailVerification(c.user);
     toast('נשלח מייל אימות. אחרי האימות צריך להתחבר מחדש');
   }));
-  $('#forgot').addEventListener('click', () => busy($('#forgot'), async () => { await A.sendPasswordResetEmail(auth, em()); toast('נשלח מייל לאיפוס סיסמה'); }));
+  $('#forgot').addEventListener('click', () => busy($('#forgot'), async () => { need(em()); await A.sendPasswordResetEmail(auth, em()); toast('נשלח מייל לאיפוס סיסמה'); }));
 }
 
 async function googleSignIn() {
