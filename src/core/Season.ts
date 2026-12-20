@@ -109,6 +109,8 @@ export class Season {
   rewardText(r: SeasonReward, names: { runner: (id: string) => string; board: (id: string) => string }) {
     if (r.type === 'runner') return names.runner(r.id ?? '');
     if (r.type === 'board') return names.board(r.id ?? '');
+    if (r.type === 'rabbi') return t('prize_rabbi');
+    if (r.type === 'cosmetic') return `${t('prize_cosmetic')}${r.id ? ' ✨' : ''}`;
     if (r.type === 'box') return t('mysteryBox');
     if (r.type === 'superBox') return t('superMysteryBox');
     return `${(r.amount ?? 0).toLocaleString()} ${t('prize_' + r.type)}`;

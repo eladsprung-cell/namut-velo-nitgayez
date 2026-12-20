@@ -16,6 +16,8 @@ export interface WheelResult {
   /** runner / police id that was won */
   id?: string;
   name?: string;
+  /** rabbi card / cosmetic: what exactly was won */
+  label?: string;
   /** a runner/police slot when the player already owns them all */
   converted?: boolean;
   /** box / superBox: the opened box, shown by the box opener */
@@ -97,8 +99,11 @@ export class Wheel {
         // opened now; the box opener shows it (not queued on the reward list)
         res.box = this.progress.grant({ type: def.type, amount: 1 }, title, undefined, false);
         break;
-      default:
-        this.eco.grant({ type: def.type, amount: def.amount });
+      default: {
+        const g: { type: typeof def.type; amount: number; src: 'wheel'; label?: string } = { type: def.type, amount: def.amount, src: 'wheel' };
+        this.eco.grant(g as Parameters<Economy['grant']>[0]);
+        res.label = g.label;
+      }
     }
     d.wheel = { spins: (d.wheel?.spins ?? 0) + 1, last: { slot, type: res.type, amount: res.amount, id: res.id, at: Date.now() } };
     d.lifetime.wheelSpins = (d.lifetime.wheelSpins ?? 0) + 1;

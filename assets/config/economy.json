@@ -85,6 +85,16 @@
         "type": "boringUp",
         "amount": 1,
         "weight": 6
+      },
+      {
+        "type": "rabbi",
+        "amount": 1,
+        "weight": 8
+      },
+      {
+        "type": "cosmetic",
+        "amount": 1,
+        "weight": 3
       }
     ]
   },
@@ -135,6 +145,16 @@
         "type": "boringUp",
         "amount": 1,
         "weight": 10
+      },
+      {
+        "type": "rabbi",
+        "amount": 1,
+        "weight": 15
+      },
+      {
+        "type": "cosmetic",
+        "amount": 1,
+        "weight": 8
       }
     ]
   },
@@ -163,6 +183,12 @@
         "amount": 1,
         "weight": 11,
         "color": "#e0a21f"
+      },
+      {
+        "type": "rabbi",
+        "amount": 1,
+        "weight": 6,
+        "color": "#6d597a"
       },
       {
         "type": "skateboards",
@@ -194,6 +220,12 @@
         "amount": 0,
         "weight": 3,
         "color": "#5b6275"
+      },
+      {
+        "type": "cosmetic",
+        "amount": 1,
+        "weight": 3,
+        "color": "#2a9d8f"
       },
       {
         "type": "box",

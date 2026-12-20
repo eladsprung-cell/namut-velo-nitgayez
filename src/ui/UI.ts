@@ -111,6 +111,7 @@ export class UI {
 
   refreshMenu(mapName = '') {
     const d = this.save.data;
+    window.dispatchEvent(new Event('menu-refresh'));
     this.screens.menu.querySelector('#m-coins')!.textContent = String(d.currency);
     this.screens.menu.querySelector('#m-keys')!.textContent = String(d.keys);
     this.screens.menu.querySelector('#m-high')!.textContent = String(d.highScore);

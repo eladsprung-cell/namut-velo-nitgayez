@@ -562,5 +562,6 @@
         "amount": 10
       }
     ]
-  }
+  },
+  "ownedCurrency": 1500
 }

@@ -11,7 +11,7 @@ import { UI } from './UI';
 
 const ICON: Record<string, string> = {
   currency: '📖', jackpot: '💰', keys: '🔑', skateboards: '🛹', headstart: '🚀', scoreBooster: '⭐',
-  box: '🎁', superBox: '💎', boringUp: '😴', runner: '🧑‍🎓', police: '👮', nothing: '😅',
+  box: '🎁', superBox: '💎', boringUp: '😴', runner: '🧑‍🎓', police: '👮', nothing: '😅', rabbi: '🃏', cosmetic: '🎨',
 };
 
 const fmt = (n: number) => n.toLocaleString();
@@ -32,6 +32,8 @@ export class WheelUI {
     if (s.type === 'runner') return t('wh_runner');
     if (s.type === 'police') return t('wh_police');
     if (s.type === 'box') return t('wh_box');
+    if (s.type === 'rabbi') return t('wh_rabbi');
+    if (s.type === 'cosmetic') return t('wh_cosmetic');
     if (s.type === 'superBox') return t('wh_superBox');
     if (s.type === 'jackpot') return fmt(s.amount);
     return s.amount >= 1000 ? `${+(s.amount / 1000).toFixed(1)}K` : `${s.amount}`;
@@ -43,6 +45,8 @@ export class WheelUI {
     if (type === 'runner') return t('wh_runnerLong');
     if (type === 'police') return t('wh_policeLong');
     if (type === 'box') return t('mysteryBox');
+    if (type === 'rabbi') return t('prize_rabbi');
+    if (type === 'cosmetic') return t('prize_cosmetic');
     if (type === 'superBox') return t('superMysteryBox');
     if (type === 'jackpot') return `${t('jackpot')} · ${fmt(amount)} ${t('prize_currency')}`;
     return `${fmt(amount)} ${t('prize_' + type)}`;
@@ -261,7 +265,7 @@ export class WheelUI {
     }
     let rarity: Rarity = res.def.type === 'jackpot' ? 'jackpot' : (res.def.type === 'runner' || res.def.type === 'police' || odds < 0.06) ? 'rare' : 'common';
     let icon = ICON[res.def.type] ?? '🎁';
-    let text = res.type === 'jackpot' ? `${fmt(res.amount)} ${t('prize_currency')}` : this.slotText(res.type, res.amount);
+    let text = res.label ?? (res.type === 'jackpot' ? `${fmt(res.amount)} ${t('prize_currency')}` : this.slotText(res.type, res.amount));
     if (res.id) {
       text = `${res.name}\n${t(res.def.type === 'runner' ? 'wh_newRunner' : 'wh_newPolice')}`;
     } else if (res.converted) {

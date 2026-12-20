@@ -21,6 +21,8 @@ export function prizeIcon(type: Prize['type'] | Reward['type']): string {
     case 'boringUp': return '😴';
     case 'scoreBooster': return '⭐';
     case 'box': case 'superBox': return '🎁';
+    case 'rabbi': return '🃏';
+    case 'cosmetic': return '🎨';
     default: return '📖';
   }
 }
@@ -536,8 +538,8 @@ export class MetaUI {
       body.innerHTML = `
         <div class="muted">${esc(g.title)}</div>
         ${p.type === 'jackpot' ? `<h2 class="gold">${t('jackpot')}</h2>` : `<h2>${t('youGot')}</h2>`}
-        <div class="prize">${prizeIcon(p.type)}</div>
-        <div style="font-size:24px;font-weight:bold">${fmt(p.amount)} ${t('prize_' + p.type)}</div>
+        <div class="prize">${p.icon ?? prizeIcon(p.type)}</div>
+        <div style="font-size:24px;font-weight:bold">${p.label ? esc(p.label) : `${fmt(p.amount)} ${t('prize_' + p.type)}`}</div>
         <button class="btn big" id="rw-ok">${this.rewardQueue.length ? t('next') : t('ok')}</button>`;
       this.audio.play('powerup');
       body.querySelector('#rw-ok')!.addEventListener('click', () => this.nextReward());

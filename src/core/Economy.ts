@@ -29,9 +29,17 @@ export class Economy {
     return true;
   }
 
-  grant(p: { type: Prize['type']; amount: number }) {
+  /** rabbi cards / cosmetics (set by main: Cosmetics). Returns what was won, or currency when nothing is left. */
+  special?: (p: { type: 'rabbi' | 'cosmetic'; src: 'box' | 'wheel' | 'season'; id?: string }) => { label: string; icon: string };
+
+  grant(p: { type: Prize['type']; amount: number; label?: string; icon?: string; src?: 'box' | 'wheel' | 'season'; id?: string }) {
     const d = this.d;
     switch (p.type) {
+      case 'rabbi': case 'cosmetic': {
+        const r = this.special?.({ type: p.type, src: p.src ?? 'box', id: p.id });
+        if (r) { p.label = r.label; p.icon = r.icon; }
+        break;
+      }
       case 'currency': case 'jackpot': d.currency += p.amount; break;
       case 'keys': d.keys += p.amount; break;
       case 'skateboards': d.inventory.skateboards += p.amount; break;
@@ -138,7 +146,7 @@ export class Economy {
       const ok = kind === 'super' ? this.spend('keys', e.superMysteryBox.priceKeys) : this.spend('currency', e.mysteryBox.price);
       if (!ok) return null;
     }
-    const prize = { ...this.rollPrize(kind === 'super' ? e.superMysteryBox.prizes : e.mysteryBox.prizes) };
+    const prize: Prize = { ...this.rollPrize(kind === 'super' ? e.superMysteryBox.prizes : e.mysteryBox.prizes), src: 'box' };
     // the selected runner's perk: more currency from boxes
     const perk = this.cfg.characters.runners.find((r) => r.id === this.save.data.selectedRunner)?.perk;
     if (perk?.type === 'boxCurrency' && (prize.type === 'currency' || prize.type === 'jackpot')) prize.amount = Math.round(prize.amount * (1 + perk.value));

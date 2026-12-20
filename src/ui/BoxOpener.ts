@@ -114,7 +114,7 @@ export class BoxOpener {
   private reveal(item: BoxItem) {
     const rar = this.rarity(item.prize, item.kind);
     const p = item.prize;
-    this.revealPrize(rar, item.kind === 'super', ICON[p.type] ?? '🎁', `${p.amount.toLocaleString()} ${t('prize_' + p.type)}`);
+    this.revealPrize(rar, item.kind === 'super', p.icon ?? ICON[p.type] ?? '🎁', p.label ?? `${p.amount.toLocaleString()} ${t('prize_' + p.type)}`);
   }
 
   /** Show a prize with the box-opening effects but without a box (used by the wheel of fortune). */

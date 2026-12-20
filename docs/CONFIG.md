@@ -375,3 +375,9 @@
 - `how` = איך משיגים: `free` (חינם), `shop` (`price` ב-📖 או `keys` במפתחות), `prestige` (`tier`), `season`, `wheel`, `box`.
 - `rabbis` = כרטיסי רבנים. הרבנים בדיוניים, והאיור שלהם מצויר בקוד. `rarity` = common / rare / legendary, `weights` = הסיכויים, `dupCurrency` = כמה מטבעות מקבלים על כרטיס כפול. אפשר לשנות שמות, ציטוטים, צבע זקן (`beard`), כובע (`hat`: fedora / streimel / kippah), משקפיים (`glasses`) וצבע הרקע (`bg`).
 - `categoryRewards` = פרס חד-פעמי על השלמת קטגוריה בספר האוסף.
+
+## ספר האוסף
+- קטגוריות: דמויות, שוטרים, סקייטבורדים, כרטיסי רבנים, ריקודים, מסגרות, רקעים, תגים.
+- על השלמת קטגוריה מקבלים פרס חד-פעמי (`cosmetics.json` → `categoryRewards`) ותג "📚 <קטגוריה> ✓".
+- כרטיסי רבנים ופריטי עיצוב יוצאים מתיבות הפתעה (`economy.json` → `mysteryBox.prizes` / `superMysteryBox.prizes`, סוגים `rabbi` / `cosmetic`), מגלגל המזל (`wheel.slots`), ומהעונה (`season.json`, `{"type":"cosmetic","id":"f_season"}` או `{"type":"rabbi"}`).
+- `ownedCurrency` = כמה מטבעות מקבלים במקום פריט עיצוב כשכבר יש את כולם.

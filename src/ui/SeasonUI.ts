@@ -45,6 +45,8 @@ export class SeasonUI {
     if (r.type === 'runner') return '🧑‍🎓';
     if (r.type === 'board') return '🛹';
     if (r.type === 'superBox') return '💎';
+    if (r.type === 'rabbi') return '🃏';
+    if (r.type === 'cosmetic') return r.id?.startsWith('f_') ? '🖼️' : r.id?.startsWith('bg_') ? '🌄' : '💃';
     return prizeIcon(r.type);
   }
 

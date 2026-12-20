@@ -19,6 +19,8 @@ export interface CosmeticsConfig {
   dances: DanceDef[];
   rabbis: { name: LocalizedName; weights: Record<Rarity, number>; dupCurrency: Record<Rarity, number>; cards: RabbiCard[] };
   categoryRewards: Record<string, Reward[]>;
+  /** a cosmetic prize when everything of that source is already owned */
+  ownedCurrency?: number;
 }
 export interface PrestigeTier { from: number; id: string; name: LocalizedName; color: string }
 export interface PrestigeConfig {

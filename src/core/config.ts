@@ -149,7 +149,7 @@ export interface MissionsConfig {
   sets: MissionDef[][];
 }
 export interface DuelsConfig { enabled: boolean; codeLength: number; link: string; winReward: Reward; maxRewardsPerDay: number; keep: number }
-export interface Reward { type: 'currency' | 'keys' | 'skateboards' | 'headstart' | 'scoreBooster' | 'box' | 'superBox' | 'boringUp'; amount: number }
+export interface Reward { type: 'currency' | 'keys' | 'skateboards' | 'headstart' | 'scoreBooster' | 'box' | 'superBox' | 'boringUp' | 'rabbi' | 'cosmetic'; amount: number; id?: string }
 export interface AwardDef { id: string; icon: string; stat: string; tiers: number[]; rewards: Reward[] }
 export interface WordsConfig {
   firstLetterAfterMeters: [number, number]; letterGapMeters: [number, number];
@@ -271,7 +271,9 @@ export interface AudioConfig {
   playlist?: { baseUrl: string; maxCachedSongs: number; volume?: number };
 }
 
-export interface Prize { type: 'currency' | 'keys' | 'skateboards' | 'headstart' | 'scoreBooster' | 'jackpot' | 'boringUp'; amount: number; weight: number }
+export interface Prize { type: 'currency' | 'keys' | 'skateboards' | 'headstart' | 'scoreBooster' | 'jackpot' | 'boringUp' | 'rabbi' | 'cosmetic'; amount: number; weight: number;
+  /** rabbi / cosmetic: filled in when granted (what exactly was won) */
+  label?: string; icon?: string; src?: 'box' | 'wheel' | 'season'; id?: string }
 
 export type WheelSlotType = Prize['type'] | 'box' | 'superBox' | 'runner' | 'police' | 'nothing';
 export interface WheelSlot { type: WheelSlotType; amount: number; weight: number; color: string; ownedCurrency?: number }

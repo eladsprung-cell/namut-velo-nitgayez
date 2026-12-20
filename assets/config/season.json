@@ -84,8 +84,8 @@
           "amount": 3
         },
         {
-          "type": "currency",
-          "amount": 1800
+          "type": "rabbi",
+          "amount": 1
         },
         {
           "type": "headstart",
@@ -100,16 +100,17 @@
           "amount": 3
         },
         {
-          "type": "currency",
-          "amount": 2200
+          "type": "cosmetic",
+          "amount": 1,
+          "id": "f_season"
         },
         {
           "type": "skateboards",
           "amount": 2
         },
         {
-          "type": "currency",
-          "amount": 2400
+          "type": "rabbi",
+          "amount": 1
         },
         {
           "type": "superBox",
@@ -124,8 +125,9 @@
           "amount": 1
         },
         {
-          "type": "currency",
-          "amount": 2800
+          "type": "cosmetic",
+          "amount": 1,
+          "id": "bg_season"
         },
         {
           "type": "keys",
@@ -136,8 +138,9 @@
           "amount": 1
         },
         {
-          "type": "currency",
-          "amount": 3100
+          "type": "cosmetic",
+          "amount": 1,
+          "id": "d_season"
         },
         {
           "type": "skateboards",
@@ -222,8 +225,8 @@
           "amount": 3
         },
         {
-          "type": "currency",
-          "amount": 2000
+          "type": "rabbi",
+          "amount": 1
         },
         {
           "type": "headstart",
@@ -238,16 +241,17 @@
           "amount": 3
         },
         {
-          "type": "currency",
-          "amount": 2400
+          "type": "cosmetic",
+          "amount": 1,
+          "id": "f_season"
         },
         {
           "type": "skateboards",
           "amount": 2
         },
         {
-          "type": "currency",
-          "amount": 2600
+          "type": "rabbi",
+          "amount": 1
         },
         {
           "type": "superBox",
@@ -262,8 +266,9 @@
           "amount": 1
         },
         {
-          "type": "currency",
-          "amount": 3000
+          "type": "cosmetic",
+          "amount": 1,
+          "id": "bg_season"
         },
         {
           "type": "keys",
@@ -274,8 +279,9 @@
           "amount": 1
         },
         {
-          "type": "currency",
-          "amount": 3300
+          "type": "cosmetic",
+          "amount": 1,
+          "id": "d_season"
         },
         {
           "type": "skateboards",

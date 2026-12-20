@@ -16,6 +16,7 @@ import { APP_NAME, L, loadConfigs, setLang, t } from './core/config';
 import { pickLanguage } from './ui/LanguagePicker';
 import { Cosmetics, Prestige } from './core/Cosmetics';
 import { ProfileUI } from './ui/ProfileUI';
+import { CollectionUI } from './ui/CollectionUI';
 import { Buzz } from './core/Haptics';
 import { Input } from './core/Input';
 import { AudioManager } from './core/Audio';
@@ -84,6 +85,22 @@ async function boot() {
   const cal = new Calendar(cfg.events);
   const progress = new Progress(cfg, save, eco, cal, t);
   const cosmetics = new Cosmetics(cfg, save, eco);
+  // rabbi cards and cosmetics won from boxes, the wheel and the season
+  eco.special = ({ type, src, id }) => {
+    if (type === 'rabbi') {
+      const r = cosmetics.drawRabbi();
+      return { icon: '🃏', label: `${t('prize_rabbi')}: ${L(r.card.name)}${r.dup ? ` · ${t('col_dup').replace('{n}', String(r.currency))}` : ''}` };
+    }
+    const item = id ? cosmetics.find(id) : cosmetics.randomUnowned(src);
+    if (!item || cosmetics.owns(item.id)) {
+      const c = cfg.cosmetics.ownedCurrency ?? 1500;
+      save.data.currency += c;
+      return { icon: '📖', label: `${c.toLocaleString()} ${t('prize_currency')}` };
+    }
+    cosmetics.give(item.id);
+    const kind = cosmetics.kindOf(item.id);
+    return { icon: kind === 'frame' ? '🖼️' : kind === 'bg' ? '🌄' : '💃', label: `${t(kind === 'frame' ? 'col_frame' : kind === 'bg' ? 'col_bg' : 'col_dance')}: ${L(item.name)}` };
+  };
   const prestige = new Prestige(cfg, save);
   const season = new Season(cfg.season, save, cal);
   const holidays = new Holidays(cfg.holidays, cal, save);
@@ -226,7 +243,7 @@ async function boot() {
         } else if (reward.type === 'board' && reward.id) {
           if (!d.ownedBoards.includes(reward.id)) d.ownedBoards.push(reward.id);
           ui.banner(`🎉 ${t('seasonUnlocked')}`, L(cfg.boards.boards.find((x) => x.id === reward.id)?.name ?? { he: '', en: '' }));
-        } else progress.grant({ type: reward.type as 'currency', amount: reward.amount ?? 1 }, title);
+        } else progress.grant({ type: reward.type as 'currency', amount: reward.amount ?? 1, id: reward.id }, title);
       }
       // a run during a holiday: the holiday's reward, once
       const hol = holidays.current();
@@ -560,6 +577,17 @@ async function boot() {
     const c = profileUI.myCard();
     return { pl: c.pl ?? 0, frame: c.frame ?? 'f_none', bg: c.bg ?? 'bg_default', badges: c.badges ?? [], dance: c.dance ?? 'd_victory' };
   };
+  // ---- collection book (menu → 📚)
+  const collectionUI = new CollectionUI(ui, cfg, save, cosmetics, eco, progress, audio, (k, id) => season.isExclusive(k, id), () => ui.show('menu'));
+  {
+    const side = document.querySelector('#menu .menu-side:not(.side-b)')!;
+    const b = ui.el(`<button class="btn small gray side-btn" id="mx-collection">📚<span class="badge" id="mx-col-badge" hidden>!</span></button>`);
+    side.appendChild(b);
+    b.addEventListener('click', () => { audio.play('button'); collectionUI.open(); });
+    const paint = () => { (b.querySelector('#mx-col-badge') as HTMLElement).hidden = collectionUI.claimable() === 0; };
+    paint();
+    window.addEventListener('menu-refresh', paint);
+  }
   {
     const side = document.querySelector('#menu .menu-side.side-b')!;
     const b = ui.el(`<button class="btn small gray side-btn" id="mx-profile">👤</button>`);

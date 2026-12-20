@@ -346,8 +346,9 @@ export class Progress {
       const kind = box ?? (r.type === 'superBox' ? 'super' : 'normal');
       g = { title, prize: this.eco.openBox(kind, false)!, box: kind };
     } else {
-      this.eco.grant({ type: r.type, amount: r.amount });
-      g = { title, prize: { type: r.type, amount: r.amount, weight: 0 } };
+      const p: Prize = { type: r.type, amount: r.amount, weight: 0, id: r.id, src: r.type === 'cosmetic' && r.id ? 'season' : undefined };
+      this.eco.grant(p);
+      g = { title, prize: p };
     }
     if (queue) this.pending.push(g);
     return g;
