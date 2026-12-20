@@ -105,6 +105,8 @@ export interface GameEvents {
   onWeekLetter(): string | null;
   /** tutorial: what to show (null = hide) */
   onTutorial?(v: TutorialView | null): void;
+  /** a short vibration (crash, stumble, power-up pickup, caught) */
+  onHaptic?(kind: 'crash' | 'stumble' | 'powerup' | 'caught'): void;
   /** the opening scene: speech bubbles at screen positions (0..1), null when it ends */
   onIntro?(bubbles: { who: 'runner' | 'staff'; text: string; x: number; y: number }[] | null): void;
   /** tutorial finished (or skipped) */
@@ -1016,7 +1018,7 @@ export class Game {
   private activate(type: PowerType, fromPickup = true) {
     const total = this.duration(type);
     this.timers.set(type, { type, left: total, total });
-    if (fromPickup) this.stats.powerups++;
+    if (fromPickup) { this.stats.powerups++; this.events.onHaptic?.('powerup'); }
     this.events.onToast(t('fx_' + type));
     this.audio.play('powerup');
     this.particles.burst(this.x, this.y + 1, this.playerD, POWER_COLORS[type] ?? '#ffffff', 30, this.speed);
@@ -1677,6 +1679,7 @@ export class Game {
     if (this.tutorial) { this.tutorial.fail(); return; }
     this.stumbleCooldown = 0.6;
     this.stats.stumbles++;
+    this.events.onHaptic?.('stumble');
     this.audio.play('stumble');
     if (this.goal) this.slowT = this.cfg.story.stumbleSlow.seconds;
     if (this.stumbleTimer > 0) { this.crash(null); return; }
@@ -1686,6 +1689,7 @@ export class Game {
   }
 
   private crash(o: Obstacle | null) {
+    this.events.onHaptic?.('crash');
     if (this.tutorial && !this.timers.has('protekzia')) { this.tutorial.fail(); return; }
     // a skateboard (פרוטקציה) absorbs one crash
     if (this.timers.has('protekzia')) {
@@ -1721,6 +1725,7 @@ export class Game {
     this.audio.play('crash');
     this.boss?.stop();
     this.state = 'caught';
+    this.events.onHaptic?.('caught');
     this.caughtTimer = 0;
     this.timers.clear();
     this.board.visible = false;

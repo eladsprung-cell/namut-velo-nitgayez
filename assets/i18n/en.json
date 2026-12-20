@@ -552,5 +552,8 @@
   "dn_won": "🎉 You won! This run's earnings doubled to {n} 📖",
   "dn_lost": "😬 You lost this run's {n} 📖. Maybe next time…",
   "intro_skip": "Skip",
-  "tut_reward": "Well done! You got {n} 📖 for finishing the tutorial"
+  "tut_reward": "Well done! You got {n} 📖 for finishing the tutorial",
+  "st_leftHanded": "Left-handed (mirror buttons)",
+  "st_vibration": "Vibration",
+  "st_swipeSens": "Swipe sensitivity"
 }

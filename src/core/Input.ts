@@ -67,5 +67,7 @@ export class Input {
   }
 
   on(fn: (a: InputAction) => void) { this.listeners.push(fn); }
+  /** Settings → swipe sensitivity (1..10, 5 = default): shorter swipes count when higher */
+  setSensitivity(base: number, v: number) { this.swipeMin = Math.max(8, base * Math.pow(2, (5 - v) / 4)); }
   private emit(a: InputAction) { for (const l of this.listeners) l(a); }
 }

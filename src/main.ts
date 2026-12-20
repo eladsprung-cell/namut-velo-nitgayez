@@ -14,6 +14,7 @@ import { MusicUI } from './ui/MusicUI';
 import { App as CapApp } from '@capacitor/app';
 import { APP_NAME, L, loadConfigs, setLang, t } from './core/config';
 import { pickLanguage } from './ui/LanguagePicker';
+import { Buzz } from './core/Haptics';
 import { Input } from './core/Input';
 import { AudioManager } from './core/Audio';
 import { SaveManager } from './core/Save';
@@ -92,6 +93,10 @@ async function boot() {
   document.documentElement.style.setProperty('--weekly', cfg.game.letters.weeklyColor);
   let ui!: UI;
   let updUI!: UpdatesUI;
+  // vibrations (Settings → vibration)
+  const buzz = new Buzz(cfg.game.haptics);
+  buzz.on = save.data.settings.vibration !== false;
+  document.body.classList.toggle('left-handed', !!save.data.settings.leftHanded);
   const game = new Game(document.getElementById('game')!, cfg, audio, save, {
     onHud: (s, c, m) => ui.hud(s, c, m),
     onPowerups: (list) => ui.hudTimers(list),
@@ -113,6 +118,7 @@ async function boot() {
     onWeekLetter: () => progress.collectWeekLetter(),
     onTutorial: (v) => ui.tutorial(v),
     onIntro: (b) => ui.intro(b),
+    onHaptic: (k) => buzz.play(k),
     onBoss: (e, reward) => {
       if (e === 'warn') ui.banner(`⚠️ ${t('bossComing')}`, t('bossFight'));
       if (e === 'won') {
@@ -775,7 +781,39 @@ async function boot() {
   consumeLaunchScreen().then((screen) => { if (screen === 'updates') updUI.open('menu'); });
 
   const input = new Input(document.body, cfg.game.input.swipeMinDistance, cfg.game.input.doubleTapMs);
+  input.setSensitivity(cfg.game.input.swipeMinDistance, save.data.settings.swipeSens ?? 5);
   input.on((a) => game.handleInput(a));
+  {
+    // Settings: left-handed mode, swipe sensitivity, vibration
+    const st = save.data.settings;
+    const panel = document.querySelector('#settings .panel')!;
+    const rows = ui.el(`<div class="st-more">
+        <div class="toggle-row"><span>${t('st_leftHanded')}</span><button class="btn small" id="st-left"></button></div>
+        <div class="toggle-row"><span>${t('st_vibration')}</span><button class="btn small" id="st-vib"></button></div>
+        <div class="toggle-row st-sens"><span>${t('st_swipeSens')}</span><span class="sens"><input type="range" min="1" max="10" step="1" id="st-sens"><b id="st-sens-v"></b></span></div>
+      </div>`);
+    panel.insertBefore(rows, panel.querySelector('#st-notif')!.closest('.toggle-row'));
+    const left = rows.querySelector('#st-left') as HTMLButtonElement;
+    const vib = rows.querySelector('#st-vib') as HTMLButtonElement;
+    const sens = rows.querySelector('#st-sens') as HTMLInputElement;
+    const paint = () => {
+      left.textContent = st.leftHanded ? t('on') : t('off'); left.classList.toggle('gray', !st.leftHanded);
+      const v = st.vibration !== false;
+      vib.textContent = v ? t('on') : t('off'); vib.classList.toggle('gray', !v);
+      sens.value = String(st.swipeSens ?? 5);
+      (rows.querySelector('#st-sens-v') as HTMLElement).textContent = sens.value;
+    };
+    left.addEventListener('click', () => { st.leftHanded = !st.leftHanded; document.body.classList.toggle('left-handed', st.leftHanded); save.save(false); paint(); });
+    vib.addEventListener('click', () => { st.vibration = st.vibration === false; buzz.on = st.vibration; if (st.vibration) buzz.play('powerup'); save.save(false); paint(); });
+    // the slider must not be taken as a swipe
+    for (const ev of ['pointerdown', 'pointermove', 'pointerup']) sens.addEventListener(ev, (e) => e.stopPropagation());
+    sens.addEventListener('input', () => {
+      st.swipeSens = Number(sens.value);
+      input.setSensitivity(cfg.game.input.swipeMinDistance, st.swipeSens);
+      save.save(false); paint();
+    });
+    paint();
+  }
 
   const pauseIfRunning = () => {
     if (game.state === 'running' || (game.state === 'paused' && ui.counting)) { ui.cancelCountdown(); game.pause(); ui.show('pause'); }

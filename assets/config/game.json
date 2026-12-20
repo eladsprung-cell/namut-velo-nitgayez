@@ -683,5 +683,22 @@
     },
     "bossStartMeters": 80,
     "policeCloseSeconds": 600
+  },
+  "haptics": {
+    "_doc": "Vibrations (Settings → vibration), in milliseconds: [vibrate, pause, vibrate, ...]. crash = hitting an obstacle, stumble = a stumble, powerup = picking up a power-up, caught = caught by the chasers. swipeSensitivity: the slider in Settings (1-10, default 5); the swipe length is input.swipeMinDistance × 2^((5 - value) / 4).",
+    "crash": [
+      90
+    ],
+    "stumble": [
+      35
+    ],
+    "powerup": [
+      20
+    ],
+    "caught": [
+      70,
+      60,
+      180
+    ]
   }
 }

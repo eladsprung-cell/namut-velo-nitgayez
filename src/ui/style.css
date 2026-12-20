@@ -652,3 +652,13 @@ h1, h2, .bo-amount, .score { font-weight: 800; letter-spacing: .2px; }
 .intro-bubble.staff::after { border-top-color: #ffe3e0; }
 @keyframes intro-pop { from { transform: translate(-50%, -100%) scale(.3); opacity: 0; } }
 body.in-intro #hud > :not(.intro) { visibility: hidden; }
+
+/* ---- settings: left-handed / sensitivity */
+.st-more { display: flex; flex-direction: column; gap: 14px; }
+.st-sens .sens { display: flex; align-items: center; gap: 8px; }
+.st-sens input[type=range] { width: 130px; accent-color: #ffc62e; }
+.st-sens b { min-width: 20px; text-align: center; }
+body.left-handed #hud .hud-top, body.left-handed #hud .hud-bottom { flex-direction: row-reverse; }
+body.left-handed #hud .hud-top .hud-col { align-items: flex-start !important; }
+body.left-handed #hud .hud-top .hud-col:first-child { align-items: flex-end !important; }
+body.left-handed .timers { align-items: flex-end; }

@@ -58,6 +58,7 @@ export interface GameConfig {
   };
   render: { maxPixelRatio: number; viewDistance: number; fogStart: number; antialias: boolean };
   input: { swipeMinDistance: number; doubleTapMs: number };
+  haptics?: import('./Haptics').HapticsConfig;
   powerups: {
     spawnOddsPerRow: number; minMetersBetween: number; weights: Record<string, number>;
     durations: Record<string, { base: number; perLevel: number }>; maxLevel: number;
