@@ -19,6 +19,8 @@ const ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; // no 0/O, 1/I
 export class Friends {
   /** last published numbers (to skip needless writes) */
   private published = '';
+  /** more public card fields (מחזור level, frame, background, badges, dance) */
+  cardExtra?: () => { pl: number; frame: string; bg: string; badges: string[]; dance: string };
 
   constructor(private cfg: FriendsConfig, private cloud: Cloud, private save: SaveManager, private cal: Calendar,
     private lb: Leaderboard) {}
@@ -81,9 +83,10 @@ export class Friends {
     const d = this.save.data;
     const week = this.cal.weekId();
     const weekScore = this.lb.myWeekScore();
+    const extra = this.cardExtra?.() ?? {};
     const card = {
       name: this.lb.name(uid) || '?', best: Math.floor(d.highScore), week, weekScore: Math.floor(weekScore),
-      runner: d.selectedRunner.slice(0, 32),
+      runner: d.selectedRunner.slice(0, 32), ...extra,
     };
     const key = JSON.stringify(card);
     if (!force && key === this.published) return;

@@ -25,6 +25,8 @@ import story from '../../assets/config/story.json';
 import leaderboard from '../../assets/config/leaderboard.json';
 import missions from '../../assets/config/missions.json';
 import weekend from '../../assets/config/weekend.json';
+import cosmetics from '../../assets/config/cosmetics.json';
+import prestige from '../../assets/config/prestige.json';
 
 // ------------------------------------------------------------------ setup
 type Json = any; // config files are free-form JSON
@@ -44,6 +46,8 @@ const FILES: Record<string, { label: string; base: Json }> = {
   story: { label: '📖 מצב סיפור', base: story },
   leaderboard: { label: '🏆 טבלאות וחברים', base: leaderboard },
   weekend: { label: '🌋 מצבי סופ"ש', base: weekend },
+  cosmetics: { label: '🎨 מסגרות, רקעים, ריקודים, כרטיסי רבנים', base: cosmetics },
+  prestige: { label: '♻️ מחזור', base: prestige },
 };
 const clone = <T>(x: T): T => JSON.parse(JSON.stringify(x));
 const esc = (s: unknown) => String(s ?? '').replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
@@ -381,6 +385,12 @@ function pageGameplay(main: HTMLElement) {
   s.appendChild(field('weekend', ['forceActive'], 'להפעיל עכשיו (גם לא בסופ"ש)'));
   s.appendChild(field('weekend', ['rotation'], 'סדר הסבב'));
   s.appendChild(field('weekend', ['purimMode'], 'מצב בפורים'));
+  s.appendChild(field('prestige', ['enabled'], 'מחזור פעיל'));
+  s.appendChild(field('prestige', ['baseScore'], 'מחזור – שיא נדרש למחזור 1'));
+  s.appendChild(field('prestige', ['scorePerLevel'], 'מחזור – תוספת שיא לכל מחזור'));
+  s.appendChild(field('prestige', ['runsPerLevel'], 'מחזור – ריצות לכל מחזור'));
+  s.appendChild(field('prestige', ['currencyBonusPerLevel'], 'מחזור – בונוס לכל מחזור (0.05 = 5%)'));
+  s.appendChild(field('prestige', ['currencyBonusMax'], 'מחזור – בונוס מקסימלי (0.5 = 50%)'));
   s.appendChild(field('economy', ['doubleOrNothing', 'enabled'], 'כפול או כלום פעיל'));
   s.appendChild(field('economy', ['doubleOrNothing', 'winChance'], 'כפול או כלום – סיכוי לזכות (0.4 = 40%)'));
   s.appendChild(field('economy', ['doubleOrNothing', 'minCurrency'], 'כפול או כלום – מינימום מטבעות'));

@@ -15,6 +15,7 @@ import { App as CapApp } from '@capacitor/app';
 import { APP_NAME, L, loadConfigs, setLang, t } from './core/config';
 import { pickLanguage } from './ui/LanguagePicker';
 import { Cosmetics, Prestige } from './core/Cosmetics';
+import { ProfileUI } from './ui/ProfileUI';
 import { Buzz } from './core/Haptics';
 import { Input } from './core/Input';
 import { AudioManager } from './core/Audio';
@@ -539,6 +540,33 @@ async function boot() {
   }
   // friends & groups (menu → 👥)
   const friends = new Friends(cfg.leaderboard.friends, cloud, save, cal, lb);
+  // ---- profile (menu → 👤): card, statistics, מחזור
+  const earnedBadges = () => {
+    const out: string[] = [];
+    for (const [id, n] of Object.entries(save.data.awardsClaimed)) if (n > 0) out.push(`aw:${id}:${n}`);
+    for (const c of cosmetics.d.catDone) out.push(`col:${c}`);
+    return out;
+  };
+  const applyAura = () => game.setAura(prestige.tier()?.color ?? null);
+  applyAura();
+  const profileUI = new ProfileUI(ui, cfg, save, cosmetics, prestige, audio, {
+    name: () => lb.name(cloud.info().uid) || save.data.nickname || '?',
+    earnedBadges,
+    changed: () => { friends.publish().catch(() => {}); },
+    prestiged: () => { applyAura(); ui.refreshMenu(); },
+    back: () => ui.show('menu'),
+  });
+  friends.cardExtra = () => {
+    const c = profileUI.myCard();
+    return { pl: c.pl ?? 0, frame: c.frame ?? 'f_none', bg: c.bg ?? 'bg_default', badges: c.badges ?? [], dance: c.dance ?? 'd_victory' };
+  };
+  {
+    const side = document.querySelector('#menu .menu-side.side-b')!;
+    const b = ui.el(`<button class="btn small gray side-btn" id="mx-profile">👤</button>`);
+    side.insertBefore(b, side.firstChild);
+    b.addEventListener('click', () => { audio.play('button'); profileUI.open(); });
+  }
+
   const friendsUI = new FriendsUI(ui, friends, audio, () => account.open('friends'), () => updates.status.latest?.apkUrl ?? '');
   if (friends.enabled) {
     const side = document.querySelector('#menu .side-b')!;
@@ -849,7 +877,7 @@ async function boot() {
     else if (game.state === 'running' || ui.counting) pauseIfRunning();
     else if (game.state === 'paused') resumeWithCountdown();
     else if (screen === 'shop') { shop['close'](); }
-    else if (screen === 'maps') ui.show('menu');
+    else if (screen === 'maps' || screen === 'profile' || screen === 'collection') ui.show('menu');
     else if (account.back()) { /* handled */ }
     else if (screen === 'revive') ui.actions.skipRevive();
     else if (screen === 'updates' || screen === 'settings' || screen === 'notif') {

@@ -3,6 +3,7 @@
 import { AllConfigs, LocalizedName, Reward } from './config';
 import { Economy } from './Economy';
 import { SaveManager } from './Save';
+import { POWERUPS } from '../game/powerups';
 
 export type CosHow = 'free' | 'shop' | 'prestige' | 'season' | 'wheel' | 'box' | 'award';
 interface CosBase { id: string; name: LocalizedName; how: CosHow; price?: number; keys?: number; tier?: number }
@@ -124,7 +125,7 @@ export class Prestige {
     const d = this.save.data;
     const n = this.level + 1;
     const max = this.cfg.game.powerups.maxLevel;
-    const ups = Object.values(d.upgrades);
+    const ups = POWERUPS.map((k) => d.upgrades[k] ?? 1);
     const upsMaxed = ups.filter((v) => v >= max).length;
     const score = this.p.baseScore + this.p.scorePerLevel * (n - 1);
     const runs = this.p.runsPerLevel * n;
