@@ -29,6 +29,23 @@ service cloud.firestore {
     // Weekly leaderboard: leaderboards/{week}/scores/{uid}, week = date of that week's Sunday (Israel).
     // Signed-in players (guests too) can read. Each player writes only their own row, the score can only
     // go up (or stay, to change the nickname), and only for the current week.
+    // weekend mode leaderboard: weekendLb/{start date or purim-YYYY}/scores/{uid}
+    match /weekendLb/{key}/scores/{uid} {
+      allow read: if request.auth != null;
+      allow create, update: if request.auth != null && request.auth.uid == uid
+        && isWeekendKey(key)
+        && request.resource.data.keys().hasOnly(['name', 'score', 'runner', 'mode', 'updatedAt'])
+        && request.resource.data.name is string
+        && request.resource.data.name.size() > 0 && request.resource.data.name.size() <= 20
+        && request.resource.data.score is int
+        && request.resource.data.score > 0 && request.resource.data.score <= 50000000
+        && request.resource.data.runner is string && request.resource.data.runner.size() <= 32
+        && request.resource.data.mode is string && request.resource.data.mode.size() <= 32
+        && request.resource.data.updatedAt == request.time
+        && (resource == null || request.resource.data.score >= resource.data.score)
+        && notBanned();
+      allow delete: if isAdmin();
+    }
     match /leaderboards/{week}/scores/{uid} {
       allow read: if request.auth != null;
       allow create, update: if request.auth != null && request.auth.uid == uid
@@ -239,6 +256,13 @@ service cloud.firestore {
         && exists(/databases/$(database)/documents/admins/$(request.auth.token.email.lower()));
     }
 
+    // a weekend window starts on this date (it may be written up to 4 days later), or Purim of this year
+    function isWeekendKey(key) {
+      return (key.matches('^purim-[0-9]{4}$') && int(key.split('-')[1]) == request.time.year())
+        || (key.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
+          && request.time > timestamp.date(int(key.split('-')[0]), int(key.split('-')[1]), int(key.split('-')[2])) - duration.value(1, 'd')
+          && request.time < timestamp.date(int(key.split('-')[0]), int(key.split('-')[1]), int(key.split('-')[2])) + duration.value(4, 'd'));
+    }
     function isCurrentWeek(week) {
       let p = week.split('-');
       let start = timestamp.date(int(p[0]), int(p[1]), int(p[2]));

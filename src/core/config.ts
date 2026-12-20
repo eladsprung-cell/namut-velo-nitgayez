@@ -52,7 +52,7 @@ export interface GameConfig {
   camera: {
     height: number; distance: number; lookAhead: number; fov: number; followSmoothing: number;
     /** while flying: the camera goes up above the runner and looks down at the ground (see docs/CONFIG.md) */
-    flight?: { above: number; behind: number; lookAhead: number; ceilingGap: number; minAbove: number; blendSeconds: number };
+    flight?: { above: number; behind: number; lookAhead: number; fovAdd?: number; ceilingGap: number; minAbove: number; blendSeconds: number };
   };
   render: { maxPixelRatio: number; viewDistance: number; fogStart: number; antialias: boolean };
   input: { swipeMinDistance: number; doubleTapMs: number };

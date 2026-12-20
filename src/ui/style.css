@@ -608,3 +608,10 @@ h1, h2, .bo-amount, .score { font-weight: 800; letter-spacing: .2px; }
 .shop .tabs{overflow-x:auto;scrollbar-width:none}
 .shop .tabs::-webkit-scrollbar{display:none}
 .shop .tab{flex:0 0 auto;padding:8px 11px;overflow:visible}
+/* weekend mode */
+.weekend-pill { margin-top: 8px; border: none; color: #fff; font-family: var(--font); cursor: pointer; pointer-events: auto; font-size: 15px; max-width: 80vw; background: linear-gradient(90deg, #ff3d00, #ffb300); box-shadow: 0 0 14px rgba(255, 90, 0, .55); animation: holGlow 2s ease-in-out infinite; }
+.weekend-pill[hidden] { display: none; }
+#weekend .wk-icon { font-size: 54px; line-height: 1; }
+#weekend .wk-info { display: flex; flex-direction: column; gap: 4px; margin: 10px 0; }
+#weekend .wk-info .row { display: flex; justify-content: space-between; }
+#weekend .wk-lbh { margin: 12px 0 6px; }

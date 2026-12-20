@@ -530,5 +530,15 @@
   "gateBlue": "🔵 Safe gate",
   "gateRed": "🔴 Risky gate – grab it all!",
   "lavaTouched": "🔥 You touched the floor!",
-  "lavaSaved": "🛹 The skateboard saved you from the lava!"
+  "lavaSaved": "🛹 The skateboard saved you from the lava!",
+  "wkTitle": "Weekend mode",
+  "wkPurim": "Purim mode",
+  "wkEnds": "Ends in",
+  "wkMyBest": "My weekend best",
+  "wkReward": "Reward for playing",
+  "wkRewardGot": "Received",
+  "wkPlay": "Play this mode",
+  "wkBoard": "Weekend leaderboard",
+  "wkEmpty": "Nobody played yet. Be the first!",
+  "wkRewardToast": "Weekend mode reward"
 }

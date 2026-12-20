@@ -1533,7 +1533,7 @@ export class Game {
       const w = this.cfg.lanes.width * 3 + 1.5;
       this.lavaPlane = new THREE.Mesh(new THREE.PlaneGeometry(w, 400), new THREE.MeshBasicMaterial({ map: this.lavaTex }));
       this.lavaPlane.rotation.x = -Math.PI / 2;
-      this.lavaPlane.position.set(0, 0.02, -190);
+      this.lavaPlane.position.set(0, 0.07, -190);
       this.lavaPlane.renderOrder = -1;
       this.scene.add(this.lavaPlane);
     }
@@ -1879,8 +1879,11 @@ export class Game {
         const top = this.env.lowestCeiling() - fc.ceilingGap;
         const fy = Math.max(this.y + 2, Math.min(this.y + fc.above, top));
         px += (this.x * 0.6 - px) * w; py += (fy - py) * w; pz += (fc.behind - pz) * w;
-        lx += (this.x * 0.6 - lx) * w; ly += (0 - ly) * w; lz += (-fc.lookAhead - lz) * w;
+        lx += (this.x * 0.4 - lx) * w; ly += (0 - ly) * w; lz += (-fc.lookAhead - lz) * w;
       }
+      // a wider view while flying (zoomed out)
+      const fov = this.cfg.camera.fov + (fc.fovAdd ?? 0) * w;
+      if (Math.abs(this.camera.fov - fov) > 0.01) { this.camera.fov = fov; this.camera.updateProjectionMatrix(); }
     }
     if (this.shake.t > 0) {
       this.shake.t -= dt;

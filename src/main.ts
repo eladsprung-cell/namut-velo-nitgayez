@@ -40,6 +40,8 @@ import { Story, StoryLevel } from './core/Story';
 import { StoryUI, GoalBar } from './ui/StoryUI';
 import { Trials } from './core/Trials';
 import { TrialsUI } from './ui/TrialsUI';
+import { Weekend, WeekendNow } from './core/Weekend';
+import { WeekendUI } from './ui/WeekendUI';
 import { Deals } from './core/Deals';
 import { Reminders } from './core/Reminders';
 import { AdminInbox } from './core/AdminInbox';
@@ -79,6 +81,9 @@ async function boot() {
   const progress = new Progress(cfg, save, eco, cal, t);
   const season = new Season(cfg.season, save, cal);
   const holidays = new Holidays(cfg.holidays, cal, save);
+  /** the weekend mode of the current run (null = a normal run); wantWeekend = the next play() is a weekend run */
+  let weekendRun: WeekendNow | null = null;
+  let wantWeekend = false;
   const dayTime = new DayTime(cfg.game.dayNight, cal, save);
 
   // word letter colors for the screens (same as on the track)
@@ -185,8 +190,9 @@ async function boot() {
     pendingResult = null;
     {
       const d = save.data;
-      const isNewHigh = r.score > d.highScore;
-      d.highScore = Math.max(d.highScore, r.score);
+      const wkRun = weekendRun;
+      const isNewHigh = !wkRun && r.score > d.highScore;
+      if (!wkRun) d.highScore = Math.max(d.highScore, r.score);
       d.currency += r.currency;
       progress.commitRun({ stats: r.stats, score: r.score, distance: r.distance });
       // season tiers reached in this run: their rewards (exclusive items go straight to the collection)
@@ -212,12 +218,17 @@ async function boot() {
       d.totalRuns++;
       reminders.played();
       save.save();
-      lb.report(r.score).then(() => friends.publish()).catch(() => {});
+      if (wkRun) {
+        // its own leaderboard + the reward for playing (once per weekend)
+        lb.uid().then((uid) => weekend.finished(wkRun, r.score, d.selectedRunner, lb.name(uid)))
+          .then((rw) => { for (const x of rw) progress.grant(x, `${wkRun.mode.icon} ${t('wkRewardToast')}`); })
+          .catch(() => {});
+      } else lb.report(r.score).then(() => friends.publish()).catch(() => {});
       const data = game.recorder.encode();
       const tut = game.inTutorial;
       lastRun = tut ? null : { seed: game.runSeed, map: game.mapId, score: r.score, dist: r.distance, data, runner: d.selectedRunner };
       // a challenge run is on someone else's track: not my ghost for today
-      if (!duelRun && !tut) ghosts.upload({ seed: game.runSeed, map: game.mapId, score: r.score, dist: r.distance, data }, d.selectedRunner).catch(() => {});
+      if (!duelRun && !tut && !wkRun) ghosts.upload({ seed: game.runSeed, map: game.mapId, score: r.score, dist: r.distance, data }, d.selectedRunner).catch(() => {});
       ui.showGameOver(r, isNewHigh);
       duelsUI.refreshOver();
       // rewards earned during the run (mission sets, daily word, boxes), then maybe the notification prompt
@@ -243,6 +254,7 @@ async function boot() {
     ui.cancelCountdown();
     goalBar?.show(false);
     if (reloadWhenIdle) { location.reload(); return; }
+    wantWeekend = false;
     ui.clearOffers(); game.toMenu(); ui.show('menu'); audio.playMusic('menu');
     checkBlock();
   };
@@ -300,7 +312,12 @@ async function boot() {
       game.goal = null;
       goalRun = null;
       goalBar.show(false);
-      const duel = activeDuel;
+      // a weekend-mode run (from its screen, or "again" after one)
+      const wkNow = wantWeekend ? weekend.current() : null;
+      weekendRun = wkNow;
+      game.weekendMode = wkNow?.mode.id ?? null;
+      game.lavaCfg = cfg.weekend.lava;
+      const duel = wkNow ? null : activeDuel;
       activeDuel = null;
       duelRun = duel;
       // a challenge: the challenger's map and seed; otherwise back to my own map
@@ -314,12 +331,12 @@ async function boot() {
       // the guided first run: a new player, or asked for again in Settings
       const fl = save.data.flags;
       // the daily shared track: everyone runs the same track on each map today (friend ghosts can match)
-      game.runSeed = duel ? duel.seed : hashString(`${cal.dateKey()}|${game.mapId}`);
-      game.start(!duel && (!!fl.tutorialReplay || (!fl.tutorialDone && save.data.totalRuns === 0)));
+      game.runSeed = duel ? duel.seed : wkNow ? hashString(`weekend|${wkNow.key}|${game.mapId}`) : hashString(`${cal.dateKey()}|${game.mapId}`);
+      game.start(!duel && !wkNow && (!!fl.tutorialReplay || (!fl.tutorialDone && save.data.totalRuns === 0)));
       if (duel) {
         // the challenger's ghost runs next to me
         game.setGhost({ name: duel.name, runner: cfg.characters.runners.find((r) => r.id === duel.runner) ?? cfg.characters.runners[0], data: duel.data, recordDist: duel.dist });
-      } else if (!game.inTutorial) {
+      } else if (!game.inTutorial && !wkNow) {
         // a friend's ghost (arrives a moment after the start; the ghost's clock is the run's clock)
         const runId = ++ghostRunId;
         ghosts.choose(game.runSeed, game.mapId).then((g) => {
@@ -367,6 +384,7 @@ async function boot() {
     updUI.open('menu');
   }, () => updates.check());
   const cloud = new Cloud(cloudCfg, save);
+  const weekend = new Weekend(cfg.weekend, cal, save, holidays, cloud);
   // Progress was replaced (newer cloud copy / switched account): reload so every screen shows it,
   // but never in the middle of a run.
   cloud.onProgressReplaced = () => {
@@ -390,6 +408,10 @@ async function boot() {
   // holiday banner on the main menu
   const holEl = ui.el(`<button class="pill holiday-pill" id="m-holiday" hidden></button>`);
   document.querySelector('#screen-menu .menu-title, .menu-title')?.appendChild(holEl);
+  const weekendUI = new WeekendUI(ui, cfg, weekend, () => lb.uid());
+  holEl.after(weekendUI.pill);
+  weekendUI.onPlay = () => { wantWeekend = true; ui.actions.play(); };
+  menuHooks.push(() => { weekendUI.refreshPill(); if (ui.current === 'menu') wantWeekend = false; });
   const refreshHoliday = () => {
     const id = holidays.current();
     holEl.hidden = !id;
@@ -442,6 +464,7 @@ async function boot() {
         ${sel('police', 'שוטרים מהר', [['off', 'כבוי'], ['on', `x${cfg.game.police.debugSpeedup}`]], f.debugPoliceFast ? 'on' : 'off')}
         ${sel('holiday', 'חג', [['auto', 'אוטומטי'], ['none', 'בלי חג'], ...HOLIDAY_IDS.map((h) => [h, `${cfg.holidays.holidays[h].emoji} ${L(cfg.holidays.holidays[h].name)}`] as [string, string])], dbg.holiday ?? 'auto')}
         ${sel('time', 'שעה ביום', [['auto', 'אוטומטי'], ['morning', 'בוקר'], ['afternoon', 'צהריים'], ['sunset', 'שקיעה'], ['night', 'לילה']], dbg.time ?? 'auto')}
+        ${sel('weekend', 'מצב סופ"ש', [['auto', 'אוטומטי'], ...cfg.weekend.modes.map((m) => [m.id, `${m.icon} ${L(m.name)}`] as [string, string])], dbg.weekend ?? 'auto')}
         ${sel('rain', 'גשם', [['auto', 'אוטומטי'], ['on', 'יורד'], ['off', 'בלי']], dbg.rain ?? 'auto')}
         <button class="btn small" id="dbg-claim">איפוס פרס החג</button>
         <button class="btn" id="dbg-close">סגור</button>
@@ -457,6 +480,7 @@ async function boot() {
         applyMods();
         game.applySky();
         refreshHoliday();
+        weekendUI.refreshPill();
       }));
       p.querySelector('#dbg-claim')!.addEventListener('click', () => { save.data.holidayRewards = []; save.save(false); refreshHoliday(); ui.toast('✓'); });
       p.querySelector('#dbg-close')!.addEventListener('click', () => p.remove());
@@ -758,6 +782,7 @@ async function boot() {
     else if (seasonUI.back()) { /* handled */ }
     else if (storyUI.back()) { /* handled */ }
     else if (trialsUI.back()) { /* handled */ }
+    else if (weekendUI.back()) { /* handled */ }
     else if (screen === 'duelResult') (document.querySelector('#dr-ok') as HTMLElement).click();
     else if (game.state === 'running' || ui.counting) pauseIfRunning();
     else if (game.state === 'paused') resumeWithCountdown();
