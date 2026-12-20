@@ -15,7 +15,7 @@ import { App as CapApp } from '@capacitor/app';
 import { APP_NAME, L, loadConfigs, setLang, t } from './core/config';
 import { pickLanguage } from './ui/LanguagePicker';
 import { Cosmetics, Prestige } from './core/Cosmetics';
-import { ProfileUI } from './ui/ProfileUI';
+import { ProfileUI, prestigeBadge } from './ui/ProfileUI';
 import { CollectionUI } from './ui/CollectionUI';
 import { Buzz } from './core/Haptics';
 import { Input } from './core/Input';
@@ -590,6 +590,16 @@ async function boot() {
     prestiged: () => { applyAura(); ui.refreshMenu(); },
     back: () => ui.show('menu'),
   });
+  // tapping a name on a leaderboard: that player's card (mine: my profile)
+  const openPlayer = async (uid: string, base: { name: string; runner: string; pl?: number; best?: number }) => {
+    if (uid === cloud.info().uid) { profileUI.open(); return; }
+    audio.play('button');
+    profileUI.showPlayer({ ...base });
+    if (!friends.canUse()) return;
+    const p = await friends.profile(uid).catch(() => null);
+    if (p) profileUI.updatePlayer({ ...base, ...(p as object), name: String(p.name ?? base.name), best: Math.max(Number(p.best ?? 0), base.best ?? 0) });
+  };
+  meta.onPlayer = openPlayer;
   friends.cardExtra = () => {
     const c = profileUI.myCard();
     return { pl: c.pl ?? 0, frame: c.frame ?? 'f_none', bg: c.bg ?? 'bg_default', badges: c.badges ?? [], dance: c.dance ?? 'd_victory' };
@@ -613,6 +623,8 @@ async function boot() {
   }
 
   const friendsUI = new FriendsUI(ui, friends, audio, () => account.open('friends'), () => updates.status.latest?.apkUrl ?? '', invites);
+  friendsUI.onPlayer = openPlayer;
+  friendsUI.badge = (pl) => prestigeBadge(cfg, pl);
   if (friends.enabled) {
     const side = document.querySelector('#menu .side-b')!;
     const b = ui.el(`<button class="btn small gray side-btn" id="mx-friends">👥</button>`);
@@ -909,6 +921,7 @@ async function boot() {
   CapApp.addListener('backButton', () => {
     const screen = ui.current;
     if (screen === 'shabbat') CapApp.exitApp();
+    else if (profileUI.closePlayer()) { /* handled */ }
     else if (musicUI.back()) { /* handled */ }
     else if (wheelUI?.back()) { /* handled */ }
     else if (meta.back()) { /* handled */ }

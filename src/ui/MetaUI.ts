@@ -1,5 +1,6 @@
 // Screens for missions, awards, the daily word, the weekly leaderboard, the Shabbat block,
 // reward pop-ups, plus the extra buttons on the main menu and the info on the pause screen.
+import { prestigeBadge } from './ProfileUI';
 import type { ChallengeKind } from '../core/Challenges';
 import { AllConfigs, L, Prize, Reward, t } from '../core/config';
 import { Calendar } from '../core/Calendar';
@@ -417,6 +418,8 @@ export class MetaUI {
   /** the leaderboard tab: everyone (this week) or my friends */
   private lbTab: 'global' | 'friends' = 'global';
   /** friends' scores for the Friends tab (set by main when friends are enabled) */
+  /** tapping a name on a leaderboard */
+  onPlayer?: (uid: string, card: { name: string; runner: string; pl?: number; best?: number }) => void;
   friendsSource: { board: () => Promise<FriendRow[]>; canUse: () => boolean; signIn: () => void; manage: () => void; me: () => FriendRow } | null = null;
 
   async openLeaderboard(force = false) {
@@ -440,8 +443,10 @@ export class MetaUI {
       v.rows.forEach((r, i) => {
         const me = r.uid === uid;
         const medal = i === 0 ? '🥇' : i === 1 ? '🥈' : i === 2 ? '🥉' : String(i + 1);
-        list.appendChild(this.ui.el(`<div class="lb-row${me ? ' me' : ''}"><span class="rank">${medal}</span>
-          <span class="nm">${esc(r.name)}${me ? ` (${t('you')})` : ''}</span><b>${fmt(r.score)}</b></div>`));
+        const el = this.ui.el(`<div class="lb-row tap${me ? ' me' : ''}"><span class="rank">${medal}</span>
+          <span class="nm">${esc(r.name)} ${prestigeBadge(this.cfg, r.pl)}${me ? ` (${t('you')})` : ''}</span><b>${fmt(r.score)}</b></div>`);
+        el.addEventListener('click', () => this.onPlayer?.(r.uid, { name: r.name, runner: r.runner, pl: r.pl, best: r.score }));
+        list.appendChild(el);
       });
       mine.textContent = v.myRank ? `${t('yourRank')}: ${v.myRank} · ${fmt(v.myScore)}` : t('playToRank');
     } catch (e) {
@@ -452,6 +457,11 @@ export class MetaUI {
     }
   }
 
+  private tapRow(r: FriendRow, el: HTMLElement) {
+    el.addEventListener('click', () => this.onPlayer?.(r.uid, { name: r.name, runner: r.runner, pl: r.pl, best: r.best }));
+    return el;
+  }
+
   /** Friends tab: each friend's best score, character and this week's score (guests see only themselves). */
   private async openFriendsBoard() {
     const fs = this.friendsSource!;
@@ -459,8 +469,8 @@ export class MetaUI {
     const list = s.querySelector('#lb-list') as HTMLElement;
     const mine = s.querySelector('#lb-mine') as HTMLElement;
     const runnerName = (id: string) => L(this.cfg.characters.runners.find((r) => r.id === id)?.name) || '';
-    const row = (r: FriendRow, i: number) => this.ui.el(`<div class="lb-row fr-row${r.me ? ' me' : ''}"><span class="rank">${r.best > 0 ? i + 1 : '-'}</span>
-      <span class="nm">${esc(r.name)}${r.me && r.name !== t('you') ? ` (${t('you')})` : ''}<small class="muted">🏃 ${esc(runnerName(r.runner))} · 📅 ${fmt(r.week)}</small></span><b>⭐ ${fmt(r.best)}</b></div>`);
+    const row = (r: FriendRow, i: number) => this.tapRow(r, this.ui.el(`<div class="lb-row tap fr-row${r.me ? ' me' : ''}"><span class="rank">${r.best > 0 ? i + 1 : '-'}</span>
+      <span class="nm">${esc(r.name)} ${prestigeBadge(this.cfg, r.pl)}${r.me && r.name !== t('you') ? ` (${t('you')})` : ''}<small class="muted">🏃 ${esc(runnerName(r.runner))} · 📅 ${fmt(r.week)}</small></span><b>⭐ ${fmt(r.best)}</b></div>`));
     mine.innerHTML = '';
     if (!fs.canUse()) {
       list.innerHTML = '';

@@ -11,7 +11,7 @@ import { Cloud, CloudError } from './Cloud';
 import { SaveManager } from './Save';
 import { Leaderboard } from './Leaderboard';
 
-export interface FriendRow { uid: string; name: string; best: number; week: number; runner: string; me: boolean }
+export interface FriendRow { uid: string; name: string; best: number; week: number; runner: string; me: boolean; pl?: number }
 export interface GroupInfo { code: string; name: string; owner: boolean }
 
 const ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; // no 0/O, 1/I
@@ -142,7 +142,7 @@ export class Friends {
       const x = d.data();
       out.push({
         uid: d.id, name: String(x.name ?? '?'), best: Number(x.best ?? 0),
-        week: x.week === week ? Number(x.weekScore ?? 0) : 0, runner: String(x.runner ?? ''), me: d.id === me,
+        week: x.week === week ? Number(x.weekScore ?? 0) : 0, runner: String(x.runner ?? ''), me: d.id === me, pl: Number(x.pl ?? 0),
       });
     }
     // I'm always on my own list, even before my card was saved
@@ -150,6 +150,13 @@ export class Friends {
       out.push({ uid: me, name: this.lb.name(me), best: this.save.data.highScore, week: this.lb.myWeekScore(), runner: this.save.data.selectedRunner, me: true });
     }
     return out;
+  }
+
+  /** someone's public card (null: no card, e.g. a guest) */
+  async profile(uid: string): Promise<Record<string, unknown> | null> {
+    const { fs, db } = await this.cloud.firestore();
+    const d = await fs.getDoc(fs.doc(db, 'profiles', uid)).catch(() => null);
+    return d?.exists() ? d.data() : null;
   }
 
   // ---------------------------------------------------------------- groups

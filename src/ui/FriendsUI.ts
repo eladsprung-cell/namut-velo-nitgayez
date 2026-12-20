@@ -15,6 +15,9 @@ export class FriendsUI {
   private s: HTMLElement;
   private tab: 'friends' | 'groups' | 'invited' = 'friends';
   private invRows: InvitedRow[] = [];
+  /** tapping a name */
+  onPlayer?: (uid: string, card: { name: string; runner: string; pl?: number; best?: number }) => void;
+  badge: (pl?: number) => string = () => '';
   private mode: 'week' | 'best' = 'week';
   private group = '';
   private groupNames = new Map<string, { name: string; owner: boolean }>();
@@ -266,10 +269,15 @@ export class FriendsUI {
     const key = (r: FriendRow) => (this.mode === 'week' ? r.week : r.best);
     const rows = [...this.rows].sort((a, b) => key(b) - key(a) || a.name.localeCompare(b.name));
     list.innerHTML = rows.map((r, i) => `
-      <div class="lb-row${r.me ? ' me' : ''}"><span class="rank">${key(r) > 0 ? i + 1 : '-'}</span>
-        <span class="nm">${esc(r.name)}${r.me ? ` (${t('you')})` : ''}</span><b>${fmt(key(r))}</b>
+      <div class="lb-row tap${r.me ? ' me' : ''}" data-uid="${esc(r.uid)}"><span class="rank">${key(r) > 0 ? i + 1 : '-'}</span>
+        <span class="nm">${esc(r.name)} ${this.badge(r.pl)}${r.me ? ` (${t('you')})` : ''}</span><b>${fmt(key(r))}</b>
         ${this.tab === 'friends' && !r.me ? `<button class="btn tiny gray fr-x" data-rm="${esc(r.uid)}" title="${t('removeFriend')}">✕</button>` : ''}</div>`).join('')
       + (this.tab === 'friends' && rows.length <= 1 ? `<div class="muted fr-empty">${t('noFriendsYet')}</div>` : '');
+    list.querySelectorAll<HTMLElement>('[data-uid]').forEach((el) => el.addEventListener('click', (e) => {
+      if ((e.target as HTMLElement).closest('[data-rm]')) return;
+      const r = this.rows.find((x) => x.uid === el.dataset.uid);
+      if (r) this.onPlayer?.(r.uid, { name: r.name, runner: r.runner, pl: r.pl, best: r.best });
+    }));
     list.querySelectorAll<HTMLButtonElement>('[data-rm]').forEach((b) => b.addEventListener('click', async () => {
       const r = this.rows.find((x) => x.uid === b.dataset.rm);
       if (!r || !window.confirm(t('removeFriendConfirm').replace('{name}', r.name))) return;

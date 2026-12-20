@@ -109,6 +109,26 @@ export class ProfileUI {
     this.s.querySelectorAll<HTMLButtonElement>('.tab').forEach((b) => b.addEventListener('click', () => { this.audio.play('button'); this.tab = b.dataset.tab as Tab; this.render(); }));
   }
 
+  private pop?: HTMLElement;
+  /** Another player's card (tapping a name on a leaderboard). Returns the popup's footer, for actions. */
+  showPlayer(p: PublicCard): HTMLElement {
+    if (!this.pop) {
+      this.pop = this.ui.el(`<div class="modal pc-pop" hidden><div class="panel pc-pop-panel">
+        <div class="pc-slot"></div><div class="pc-foot"></div><button class="btn gray" data-close>${t('close')}</button></div></div>`);
+      document.body.appendChild(this.pop);
+      for (const ev of ['pointerdown', 'touchstart']) this.pop.addEventListener(ev, (e) => e.stopPropagation());
+      this.pop.addEventListener('click', (e) => { if (e.target === this.pop || (e.target as HTMLElement).closest('[data-close]')) this.closePlayer(); });
+    }
+    this.pop.querySelector('.pc-slot')!.innerHTML = profileCardHtml(this.cfg, this.cos, p);
+    const foot = this.pop.querySelector('.pc-foot') as HTMLElement;
+    foot.innerHTML = '';
+    this.pop.hidden = false;
+    return foot;
+  }
+  /** update the open card (after the full profile loaded) */
+  updatePlayer(p: PublicCard) { if (this.pop && !this.pop.hidden) this.pop.querySelector('.pc-slot')!.innerHTML = profileCardHtml(this.cfg, this.cos, p); }
+  closePlayer(): boolean { if (!this.pop || this.pop.hidden) return false; this.pop.hidden = true; return true; }
+
   open(tab: Tab = 'card') {
     this.tab = tab;
     this.render();

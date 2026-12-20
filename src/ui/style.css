@@ -730,3 +730,8 @@ body.left-handed .timers { align-items: flex-end; }
 .col-big img { transform: none; }
 .col-quote { font-size: 17px; font-style: italic; line-height: 1.4; margin: 0; }
 .fr-inv-info { font-size: 13px; line-height: 1.5; padding: 8px 10px; border-radius: 10px; background: rgba(255,255,255,.07); margin-bottom: 6px; }
+.modal.pc-pop { position: fixed; z-index: 80; }
+.pc-pop-panel { width: min(92vw, 380px); display: flex; flex-direction: column; gap: 10px; }
+.pc-foot:empty { display: none; }
+.lb-row.tap { cursor: pointer; }
+.lb-row.tap:active { filter: brightness(1.25); }

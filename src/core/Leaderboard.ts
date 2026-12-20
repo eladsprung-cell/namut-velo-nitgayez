@@ -5,7 +5,7 @@ import { Calendar } from './Calendar';
 import { Cloud } from './Cloud';
 import { SaveManager } from './Save';
 
-export interface LbRow { uid: string; name: string; score: number; runner: string }
+export interface LbRow { uid: string; name: string; score: number; runner: string; pl?: number }
 export interface LbView { week: string; rows: LbRow[]; myRank: number | null; myScore: number; resetsAt: number }
 
 export class Leaderboard {
@@ -59,7 +59,7 @@ export class Leaderboard {
     await fs.runTransaction(db, async (tx) => {
       const cur = await tx.get(ref);
       const best = Math.max(score, cur.exists() ? (cur.data().score as number) : 0);
-      tx.set(ref, { name: this.name(uid), score: best, runner: this.save.data.selectedRunner, updatedAt: fs.serverTimestamp() });
+      tx.set(ref, { name: this.name(uid), score: best, runner: this.save.data.selectedRunner, pl: Math.max(0, Math.min(999, Math.floor(this.save.data.prestige?.level ?? 0))), updatedAt: fs.serverTimestamp() });
     });
   }
 
@@ -78,7 +78,7 @@ export class Leaderboard {
     const { fs, db, uid } = await this.cloud.firestore();
     const col = fs.collection(db, this.cfg.collection, this.week(), 'scores');
     const snap = await fs.getDocs(fs.query(col, fs.orderBy('score', 'desc'), fs.limit(this.cfg.topCount)));
-    const rows: LbRow[] = snap.docs.map((d) => ({ uid: d.id, name: String(d.data().name ?? ''), score: Number(d.data().score ?? 0), runner: String(d.data().runner ?? '') }));
+    const rows: LbRow[] = snap.docs.map((d) => ({ uid: d.id, name: String(d.data().name ?? ''), score: Number(d.data().score ?? 0), runner: String(d.data().runner ?? ''), pl: Number(d.data().pl ?? 0) }));
     const myScore = this.best().score;
     let myRank: number | null = null;
     const idx = rows.findIndex((r) => r.uid === uid);
