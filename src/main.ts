@@ -46,6 +46,7 @@ import { Polls } from './core/Polls';
 import { PollsUI } from './ui/PollsUI';
 import { Year } from './core/Year';
 import { YearUI } from './ui/YearUI';
+import { Widget } from './core/Widget';
 import { LevelsUI, LevelRun } from './ui/LevelsUI';
 import { levelHash } from './core/LevelData';
 import { FriendsUI } from './ui/FriendsUI';
@@ -501,6 +502,10 @@ async function boot() {
   });
   pollsUI.pill.after(yearUI.pill);
   menuHooks.push(() => { if (!game.inTutorial) yearUI.refresh(); });
+  // home screen widget: today's missions + login streak (updated at start, after runs, and when the app closes)
+  const widget = new Widget(progress, save, cal);
+  menuHooks.push(() => widget.push());
+  setTimeout(() => widget.push(), 3000);
   weekendUI.onPlay = () => { wantWeekend = true; ui.actions.play(); };
   menuHooks.push(() => { weekendUI.refreshPill(); if (ui.current === 'menu') wantWeekend = false; });
   const refreshHoliday = () => {
@@ -998,7 +1003,7 @@ async function boot() {
   const pauseIfRunning = () => {
     if (game.state === 'running' || (game.state === 'paused' && ui.counting)) { ui.cancelCountdown(); game.pause(); ui.show('pause'); }
   };
-  document.addEventListener('visibilitychange', () => { if (document.hidden) pauseIfRunning(); });
+  document.addEventListener('visibilitychange', () => { if (document.hidden) { pauseIfRunning(); widget.push(); } });
   CapApp.addListener('pause', pauseIfRunning).catch(() => {});
   // invite / challenge links (the join web page opens nvln://join?f=CODE / ?g=CODE / ?c=ID)
   CapApp.addListener('appUrlOpen', (e) => handleLink(e.url)).catch(() => {});
@@ -1038,7 +1043,7 @@ async function boot() {
     else CapApp.exitApp();
   }).catch(() => {});
 
-  if (import.meta.env.DEV) Object.assign(window as any, { game, cloud, save, cal, progress, lb, meta, checkBlock, wheelUI, eco, duels, duelsUI, season, seasonUI, story, storyUI, trials, trialsUI, inbox, shop, ui, doubleUI, year, yearUI });
+  if (import.meta.env.DEV) Object.assign(window as any, { game, cloud, save, cal, progress, lb, meta, checkBlock, wheelUI, eco, duels, duelsUI, season, seasonUI, story, storyUI, trials, trialsUI, inbox, shop, ui, doubleUI, year, yearUI, widget });
   // missions are checked twice a second during a run (toast as soon as one is done)
   let missionTimer = 0;
   const loop = () => {

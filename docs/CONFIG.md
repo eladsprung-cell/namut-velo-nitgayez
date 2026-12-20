@@ -415,3 +415,7 @@ How it counts: at the start of each year the lifetime counters are saved as a ba
 
 - Levels: `levels/{code}` (public share codes). Admin app → 🛠️ שלבים: find by code, see reports, remove / restore a level, ban / unban a creator (`bannedCreators/{uid}`).
 - Polls: admin app → 🗳️ סקרים: create (question + 2–6 options, Hebrew and English, end date), live results, close now, delete.
+
+## Home screen widget (Android)
+
+Two sizes: small (2×2: login streak, missions done today, ▶ play) and medium (4×2: today's 3 daily missions with progress bars, streak, ▶ play). The game sends the data when it goes to the background, when returning to the menu and at start; the widget redraws every 3 hours and, on a new day (Israel time), shows "new missions are waiting" instead of yesterday's. Needs the native APK (nativeVersion 9+).

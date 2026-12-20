@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/w_root"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:orientation="vertical"
+    android:gravity="center"
+    android:padding="10dp"
+    android:layoutDirection="rtl"
+    android:background="@drawable/widget_bg">
+    <TextView android:id="@+id/w_streak" android:layout_width="wrap_content" android:layout_height="wrap_content"
+        android:text="🔥 0" android:textColor="#FFFFD34D" android:textSize="24sp" android:textStyle="bold" />
+    <TextView android:id="@+id/w_title" android:layout_width="wrap_content" android:layout_height="wrap_content"
+        android:text="משימות היום" android:textColor="#FFFFFFFF" android:textSize="13sp" android:textStyle="bold" android:maxLines="1" />
+    <TextView android:id="@+id/w_status" android:layout_width="wrap_content" android:layout_height="wrap_content"
+        android:text="" android:textColor="#FFC9D4FF" android:textSize="12sp" android:gravity="center" android:maxLines="2" />
+    <TextView android:id="@+id/w_play" android:layout_width="wrap_content" android:layout_height="wrap_content"
+        android:layout_marginTop="6dp" android:paddingLeft="18dp" android:paddingRight="18dp" android:paddingTop="6dp" android:paddingBottom="6dp"
+        android:background="@drawable/widget_btn" android:text="▶ שחק" android:textColor="#FFFFFFFF" android:textSize="15sp" android:textStyle="bold" />
+</LinearLayout>

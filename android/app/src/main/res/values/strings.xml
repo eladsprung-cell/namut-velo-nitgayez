@@ -4,4 +4,8 @@
     <string name="title_activity_main">נמות ולא נתגייז</string>
     <string name="package_name">com.namutvelonitgayez.game</string>
     <string name="custom_url_scheme">com.namutvelonitgayez.game</string>
+    <string name="widget_small_desc">רצף התחברות ומשימות היום</string>
+    <string name="widget_medium_desc">משימות היום עם התקדמות, רצף התחברות וכפתור שחק</string>
+    <string name="widget_small_label">נמות ולא נתגייז – קטן</string>
+    <string name="widget_medium_label">נמות ולא נתגייז – משימות</string>
 </resources>

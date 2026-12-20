@@ -749,5 +749,9 @@
   "yr_titles": "Your titles",
   "yr_outro": "Happy new year! End of {y}",
   "yr_outroValue": "Never give up 💪",
-  "yr_outroSub": "See you next year on the track"
+  "yr_outroSub": "See you next year on the track",
+  "wg_title": "Today's missions",
+  "wg_play": "Play",
+  "wg_done": "Done",
+  "wg_newDay": "New missions are waiting! 🎯"
 }
