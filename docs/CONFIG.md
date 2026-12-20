@@ -381,3 +381,10 @@
 - על השלמת קטגוריה מקבלים פרס חד-פעמי (`cosmetics.json` → `categoryRewards`) ותג "📚 <קטגוריה> ✓".
 - כרטיסי רבנים ופריטי עיצוב יוצאים מתיבות הפתעה (`economy.json` → `mysteryBox.prizes` / `superMysteryBox.prizes`, סוגים `rabbi` / `cosmetic`), מגלגל המזל (`wheel.slots`), ומהעונה (`season.json`, `{"type":"cosmetic","id":"f_season"}` או `{"type":"rabbi"}`).
 - `ownedCurrency` = כמה מטבעות מקבלים במקום פריט עיצוב כשכבר יש את כולם.
+
+## הזמנות (`leaderboard.json` → `invites`)
+- `newPlayerMaxRuns` – שחקן נחשב "חדש" אם שיחק לכל היותר מספר כזה של ריצות כשהוסיף חבר מהזמנה.
+- `minRuns` – כמה ריצות השחקן החדש צריך לשחק אחרי ההזמנה (וגם לסיים את ההדרכה) כדי שההזמנה תיחשב.
+- `rewardNew` – הפרס לשחקן החדש. `rewardInviter` – הפרס למזמין.
+- `monthlyLimit` – כמה פרסי הזמנה המזמין יכול לקבל בחודש. הזמנות מעבר לזה מופיעות ברשימה בלי פרס.
+- נתונים: `invites/{uid של השחקן החדש}` ב-Firestore.
