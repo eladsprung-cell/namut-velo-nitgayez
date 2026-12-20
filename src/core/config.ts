@@ -168,13 +168,17 @@ export interface EventsConfig {
   shabbat: { enabled: boolean; holidays?: boolean; lat: number; lon: number; candleLightingMinutes: number; havdalahMinutes: number; extraBlocked: { from: string; to: string }[] };
   days: DayEvent[];
 }
-export interface LeaderboardConfig { collection: string; topCount: number; cacheSeconds: number; maxPlausibleScore: number; nameMaxLength: number; friends: FriendsConfig; duels: DuelsConfig }
+export interface LeaderboardConfig { collection: string; topCount: number; cacheSeconds: number; maxPlausibleScore: number; nameMaxLength: number; friends: FriendsConfig; duels: DuelsConfig; invites: InvitesConfig }
 
 export interface FriendsConfig {
   enabled: boolean; requireAccount: boolean; codeLength: number; maxFriends: number; maxGroups: number;
   maxGroupMembers: number; groupNameMaxLength: number; inviteFriendText: LocalizedName; inviteGroupText: LocalizedName;
   /** the web page that opens the game from an invite / challenge link (?f= friend, ?g= group, ?c= challenge) */
   inviteLink?: string;
+}
+
+export interface InvitesConfig {
+  enabled: boolean; newPlayerMaxRuns: number; minRuns: number; rewardNew: Reward; rewardInviter: Reward; monthlyLimit: number;
 }
 
 export interface LocalizedName { he: string; en: string }

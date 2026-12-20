@@ -729,3 +729,4 @@ body.left-handed .timers { align-items: flex-end; }
 .col-big .col-pic, .col-big > * { transform: scale(1.6); }
 .col-big img { transform: none; }
 .col-quote { font-size: 17px; font-style: italic; line-height: 1.4; margin: 0; }
+.fr-inv-info { font-size: 13px; line-height: 1.5; padding: 8px 10px; border-radius: 10px; background: rgba(255,255,255,.07); margin-bottom: 6px; }

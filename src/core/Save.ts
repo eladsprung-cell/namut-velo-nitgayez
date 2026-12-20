@@ -59,6 +59,10 @@ export interface SaveData {
   wheel?: { spins: number; last?: { slot: number; type: string; amount: number; id?: string; at: number } };
   /** friends: my friend code and the groups I joined (codes) */
   social?: { code: string; groups: string[] };
+  /** I joined from an invite: the inviter, my runs when invited, whether I finished the requirements */
+  invite?: { by: string; runs0: number; done: boolean };
+  /** invite rewards I got as the inviter this month */
+  inviteRewards?: { month: string; n: number };
   /** friend ghosts: my best scores already uploaded (today / all time), and the ghost I picked ('' = automatic, 'off') */
   ghost?: { day: string; dayScore: number; best: number; pick: string };
   /** WhatsApp challenges: ids I sent, challenges I played, reward keys already paid, rewards today */

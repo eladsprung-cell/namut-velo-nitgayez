@@ -633,5 +633,15 @@
   "col_howGet": "How to get",
   "col_rarity_common": "★ Common",
   "col_rarity_rare": "★★ Rare",
-  "col_rarity_legendary": "★★★ Legendary"
+  "col_rarity_legendary": "★★★ Legendary",
+  "invitedTab": "Invites",
+  "invitedInfo": "Invite a new friend with your code or link. Once they finish the tutorial and {runs} runs, they get {new} and you get {me}.",
+  "invitedMonth": "Rewards this month: {n}/{max}",
+  "invitedWaiting": "Still playing",
+  "invitedDone": "Reward on its way",
+  "invitedPaid": "Rewarded",
+  "invitedCapped": "Monthly limit reached",
+  "invitedNone": "You haven't invited a new player yet",
+  "inviteRewardNew": "Invite welcome reward",
+  "inviteRewardInviter": "You invited {name}!"
 }

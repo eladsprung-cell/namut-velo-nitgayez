@@ -141,6 +141,26 @@ service cloud.firestore {
     }
 
     // Friend code -> uid. Read one code at a time (no listing); made once by its owner, never changed.
+    // Invites: invites/{newUid}. The new player creates it (once) and later marks it done;
+    // the inviter reads his invites and marks done ones paid.
+    match /invites/{nid} {
+      allow get: if request.auth != null && (request.auth.uid == nid || resource.data.by == request.auth.uid);
+      allow list: if request.auth != null && resource.data.by == request.auth.uid;
+      allow create: if member() && request.auth.uid == nid
+        && request.resource.data.keys().hasOnly(['by', 'at', 'done', 'paid'])
+        && request.resource.data.by is string && request.resource.data.by != nid
+        && request.resource.data.at == request.time
+        && request.resource.data.done == false && request.resource.data.paid == false;
+      allow update: if member() && (
+          (request.auth.uid == nid && resource.data.done == false
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['done', 'doneAt'])
+            && request.resource.data.done == true && request.resource.data.doneAt == request.time)
+          || (request.auth.uid == resource.data.by && resource.data.done == true && resource.data.paid == false
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['paid', 'paidAt', 'capped'])
+            && request.resource.data.paid == true && request.resource.data.paidAt == request.time
+            && request.resource.data.capped is bool));
+    }
+
     match /codes/{code} {
       allow get: if request.auth != null;
       allow create: if member() && code.size() >= 4 && code.size() <= 12

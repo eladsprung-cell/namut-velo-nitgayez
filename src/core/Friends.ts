@@ -20,6 +20,8 @@ export class Friends {
   /** last published numbers (to skip needless writes) */
   private published = '';
   /** more public card fields (מחזור level, frame, background, badges, dance) */
+  /** after adding a friend (invites: a new player who joined from an invite) */
+  afterAdd?: (fid: string) => Promise<void>;
   cardExtra?: () => { pl: number; frame: string; bg: string; badges: string[]; dance: string };
 
   constructor(private cfg: FriendsConfig, private cloud: Cloud, private save: SaveManager, private cal: Calendar,
@@ -109,6 +111,7 @@ export class Friends {
     batch.set(fs.doc(db, 'profiles', uid, 'friends', fid), { since: fs.serverTimestamp() });
     batch.set(fs.doc(db, 'profiles', fid, 'friends', uid), { since: fs.serverTimestamp() });
     await batch.commit();
+    await this.afterAdd?.(fid).catch(() => {});
     const p = await fs.getDoc(fs.doc(db, 'profiles', fid));
     return p.exists() ? String(p.data().name ?? '') : '';
   }

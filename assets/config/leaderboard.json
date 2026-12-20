@@ -25,6 +25,15 @@
       "en": "Join the group \"{name}\" in 'Namut Velo Nitgayez'! 🏆\nGroup code: {code}\nTap the link to join:"
     }
   },
+  "invites": {
+    "_doc": "Invite rewards. A NEW player (played at most newPlayerMaxRuns runs) who adds a friend with an invite code/link counts as invited. Once he finishes the tutorial and plays minRuns more runs, he gets rewardNew and the inviter gets rewardInviter (at most monthlyLimit rewards a month for the inviter). Reward types: currency / keys / skateboards / headstart / scoreBooster / box / superBox.",
+    "enabled": true,
+    "newPlayerMaxRuns": 3,
+    "minRuns": 5,
+    "rewardNew": { "type": "currency", "amount": 2000 },
+    "rewardInviter": { "type": "superBox", "amount": 1 },
+    "monthlyLimit": 10
+  },
   "duels": {
     "_doc": "WhatsApp challenges (game over -> 'אתגר חבר'). A friend who opens the link (or types the code) runs exactly the same track with the challenger's ghost. codeLength = letters in a challenge code, link = the web page that opens the game (?c=CODE), winReward = what the winner gets (currency / keys / skateboards / headstart / scoreBooster / box / superBox), maxRewardsPerDay = at most this many challenge rewards a day (against farming), keep = how many challenges are kept in the list.",
     "enabled": true,

@@ -633,5 +633,15 @@
   "col_howGet": "איך משיגים",
   "col_rarity_common": "★ רגיל",
   "col_rarity_rare": "★★ נדיר",
-  "col_rarity_legendary": "★★★ אגדי"
+  "col_rarity_legendary": "★★★ אגדי",
+  "invitedTab": "הזמנות",
+  "invitedInfo": "הזמן חבר חדש עם הקוד או הקישור שלך. אחרי שהוא מסיים את ההדרכה ו-{runs} ריצות, הוא מקבל {new} ואתה מקבל {me}.",
+  "invitedMonth": "פרסים החודש: {n}/{max}",
+  "invitedWaiting": "עוד משחק",
+  "invitedDone": "הפרס בדרך",
+  "invitedPaid": "קיבלת פרס",
+  "invitedCapped": "הגעת למקסימום החודשי",
+  "invitedNone": "עוד לא הזמנת אף שחקן חדש",
+  "inviteRewardNew": "פרס הצטרפות מהזמנה",
+  "inviteRewardInviter": "הזמנת את {name}!"
 }

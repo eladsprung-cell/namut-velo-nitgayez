@@ -5,13 +5,16 @@ import { CloudError } from '../core/Cloud';
 import { Friends, FriendRow } from '../core/Friends';
 import { AudioManager } from '../core/Audio';
 import { UI } from './UI';
+import { Invites, InvitedRow } from '../core/Invites';
+import { rewardText, prizeIcon } from './MetaUI';
 
 const esc = (s: string) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 const fmt = (n: number) => Math.floor(n).toLocaleString();
 
 export class FriendsUI {
   private s: HTMLElement;
-  private tab: 'friends' | 'groups' = 'friends';
+  private tab: 'friends' | 'groups' | 'invited' = 'friends';
+  private invRows: InvitedRow[] = [];
   private mode: 'week' | 'best' = 'week';
   private group = '';
   private groupNames = new Map<string, { name: string; owner: boolean }>();
@@ -19,7 +22,7 @@ export class FriendsUI {
   private busy = false;
 
   constructor(private ui: UI, private friends: Friends, private audio: AudioManager,
-    private signIn: () => void, private downloadUrl: () => string) {
+    private signIn: () => void, private downloadUrl: () => string, private invites?: Invites) {
     this.s = ui.add('friends', `
       <div class="screen dim" id="friends">
         <div class="panel tall">
@@ -27,6 +30,7 @@ export class FriendsUI {
           <div class="tabs seg">
             <button class="tab" data-ft="friends">👥 ${t('friendsTab')}</button>
             <button class="tab" data-ft="groups">🏫 ${t('groupsTab')}</button>
+            ${invites?.enabled ? `<button class="tab" data-ft="invited">🎁 ${t('invitedTab')}</button>` : ''}
           </div>
           <div class="fr-guest" id="fr-guest">
             <div>${t('friendsNeedAccount')}</div>
@@ -55,6 +59,10 @@ export class FriendsUI {
                 <button class="btn tiny danger-link" id="fr-leave">${t('leaveGroup')}</button>
               </div>
             </div>
+            <div id="fr-tab-invited" class="fr-col">
+              <div class="fr-inv-info" id="fr-inv-info"></div>
+              <div class="scroll-list lb-list" id="fr-inv-list"></div>
+            </div>
             <div class="tabs seg small" id="fr-mode">
               <button class="tab" data-m="week">📅 ${t('thisWeek')}</button>
               <button class="tab" data-m="best">⭐ ${t('allTimeBest')}</button>
@@ -70,7 +78,7 @@ export class FriendsUI {
     s.querySelector('#fr-back')!.addEventListener('click', () => this.ui.show('menu'));
     s.querySelector('#fr-signin')!.addEventListener('click', () => this.signIn());
     s.querySelectorAll<HTMLButtonElement>('[data-ft]').forEach((b) => b.addEventListener('click', () => {
-      this.audio.play('button'); this.tab = b.dataset.ft as 'friends' | 'groups'; this.render(); this.load();
+      this.audio.play('button'); this.tab = b.dataset.ft as 'friends' | 'groups' | 'invited'; this.render(); this.load();
     }));
     s.querySelectorAll<HTMLButtonElement>('[data-m]').forEach((b) => b.addEventListener('click', () => {
       this.audio.play('button'); this.mode = b.dataset.m as 'week' | 'best'; this.render();
@@ -185,7 +193,10 @@ export class FriendsUI {
     const tab = this.tab;
     try {
       msg.textContent = t('loading'); msg.classList.add('muted');
-      if (tab === 'friends') {
+      if (tab === 'invited') {
+        await this.friends.myCode();
+        this.invRows = this.invites ? await this.invites.list() : [];
+      } else if (tab === 'friends') {
         const code = await this.friends.myCode();
         (this.s.querySelector('#fr-mycode') as HTMLElement).textContent = code;
         this.rows = await this.friends.friendsBoard();
@@ -209,6 +220,20 @@ export class FriendsUI {
     this.render();
   }
 
+  private renderInvited() {
+    const inv = this.invites!, c = inv.config, m = inv.monthCount();
+    (this.s.querySelector('#fr-inv-info') as HTMLElement).innerHTML = t('invitedInfo')
+      .replace('{runs}', String(c.minRuns))
+      .replace('{new}', `${prizeIcon(c.rewardNew.type)} ${esc(rewardText(c.rewardNew))}`)
+      .replace('{me}', `${prizeIcon(c.rewardInviter.type)} ${esc(rewardText(c.rewardInviter))}`)
+      + `<div class="muted small">${t('invitedMonth').replace('{n}', String(m.n)).replace('{max}', String(m.max))}</div>`;
+    const st = (r: InvitedRow) => r.paid ? (r.capped ? `<span class="muted">${t('invitedCapped')}</span>` : `✅ ${t('invitedPaid')}`)
+      : r.done ? `🎁 ${t('invitedDone')}` : `⏳ ${t('invitedWaiting')}`;
+    (this.s.querySelector('#fr-inv-list') as HTMLElement).innerHTML = this.invRows.length
+      ? this.invRows.map((r) => `<div class="lb-row"><span class="nm">${esc(r.name)}</span><span class="small">${st(r)}</span></div>`).join('')
+      : `<div class="muted fr-empty">${t('invitedNone')}</div>`;
+  }
+
   private render() {
     const s = this.s;
     const can = this.friends.canUse();
@@ -218,6 +243,8 @@ export class FriendsUI {
     s.querySelectorAll<HTMLElement>('[data-m]').forEach((b) => b.classList.toggle('active', b.dataset.m === this.mode));
     (s.querySelector('#fr-tab-friends') as HTMLElement).hidden = this.tab !== 'friends';
     (s.querySelector('#fr-tab-groups') as HTMLElement).hidden = this.tab !== 'groups';
+    (s.querySelector('#fr-tab-invited') as HTMLElement).hidden = this.tab !== 'invited';
+    if (this.tab === 'invited' && this.invites) this.renderInvited();
     if (!can) return;
     // groups: chips + the "new" (join / create) panel or the selected group's header
     const codes = this.friends.groups();
@@ -231,7 +258,7 @@ export class FriendsUI {
     (s.querySelector('#fr-gnew') as HTMLElement).hidden = !showNew;
     (s.querySelector('#fr-ghead') as HTMLElement).hidden = showNew;
     (s.querySelector('#fr-gcode') as HTMLElement).textContent = showNew ? '' : this.group;
-    const boardHidden = this.tab === 'groups' && showNew;
+    const boardHidden = (this.tab === 'groups' && showNew) || this.tab === 'invited';
     (s.querySelector('#fr-mode') as HTMLElement).hidden = boardHidden;
     // the board
     const list = s.querySelector('#fr-list') as HTMLElement;

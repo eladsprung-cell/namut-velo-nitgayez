@@ -38,6 +38,7 @@ import { Progress } from './core/Progress';
 import { Leaderboard } from './core/Leaderboard';
 import { MetaUI, prizeIcon, rewardText } from './ui/MetaUI';
 import { Friends } from './core/Friends';
+import { Invites } from './core/Invites';
 import { FriendsUI } from './ui/FriendsUI';
 import { NamePicker, loadNames } from './core/Names';
 import { guessQuality, lowerQuality, setQuality } from './game/Quality';
@@ -263,6 +264,9 @@ async function boot() {
           .then((rw) => { for (const x of rw) progress.grant(x, `${wkRun.mode.icon} ${t('wkRewardToast')}`); })
           .catch(() => {});
       } else lb.report(r.score).then(() => friends.publish()).catch(() => {});
+      if (!tutNow() && friends.canUse()) invites.afterRun()
+        .then((rw) => { for (const x of rw) progress.grant(x, `🎁 ${t('inviteRewardNew')}`); if (rw.length) save.save(); })
+        .catch(() => {});
       const data = game.recorder.encode();
       const tut = game.inTutorial;
       lastRun = tut ? null : { seed: game.runSeed, map: game.mapId, score: r.score, dist: r.distance, data, runner: d.selectedRunner };
@@ -557,6 +561,19 @@ async function boot() {
   }
   // friends & groups (menu → 👥)
   const friends = new Friends(cfg.leaderboard.friends, cloud, save, cal, lb);
+  // invites: a new player who joined from an invite, and his inviter, both get a reward
+  const invites = new Invites(cfg.leaderboard.invites, cloud, save, cal);
+  friends.afterAdd = (fid) => invites.maybeRecord(fid);
+  let invCheckedAt = 0;
+  const collectInvites = () => {
+    if (!invites.enabled || !friends.canUse() || Date.now() - invCheckedAt < 5 * 60e3) return;
+    invCheckedAt = Date.now();
+    invites.collect().then(({ rewards, names }) => {
+      rewards.forEach((x, i) => progress.grant(x, `🎁 ${t('inviteRewardInviter').replace('{name}', names[i] || '?')}`));
+      if (rewards.length) { save.save(); meta.showPending(() => {}); }
+    }).catch(() => {});
+  };
+  menuHooks.push(collectInvites);
   // ---- profile (menu → 👤): card, statistics, מחזור
   const earnedBadges = () => {
     const out: string[] = [];
@@ -595,7 +612,7 @@ async function boot() {
     b.addEventListener('click', () => { audio.play('button'); profileUI.open(); });
   }
 
-  const friendsUI = new FriendsUI(ui, friends, audio, () => account.open('friends'), () => updates.status.latest?.apkUrl ?? '');
+  const friendsUI = new FriendsUI(ui, friends, audio, () => account.open('friends'), () => updates.status.latest?.apkUrl ?? '', invites);
   if (friends.enabled) {
     const side = document.querySelector('#menu .side-b')!;
     const b = ui.el(`<button class="btn small gray side-btn" id="mx-friends">👥</button>`);
