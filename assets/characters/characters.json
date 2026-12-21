@@ -74,8 +74,8 @@
     {
       "id": "student_a",
       "name": {
-        "he": "תלמיד א'",
-        "en": "Student A"
+        "he": "חמשוש",
+        "en": "Hamshush"
       },
       "model": "runners/student_a.glb",
       "scale": 1,
@@ -92,8 +92,8 @@
     {
       "id": "student_b",
       "name": {
-        "he": "תלמיד ב'",
-        "en": "Student B"
+        "he": "שישיסט",
+        "en": "Shishist"
       },
       "model": "runners/student_b.glb",
       "scale": 1,
@@ -110,8 +110,8 @@
     {
       "id": "student_c",
       "name": {
-        "he": "תלמיד ג'",
-        "en": "Student C"
+        "he": "שביעיסט",
+        "en": "Shviist"
       },
       "model": "runners/student_c.glb",
       "scale": 1,
@@ -128,8 +128,8 @@
     {
       "id": "student_d",
       "name": {
-        "he": "תלמיד ד' (מיוחד)",
-        "en": "Student D (special)"
+        "he": "שמיניסט",
+        "en": "Shminist"
       },
       "model": "runners/student_d.glb",
       "scale": 1,
@@ -160,8 +160,8 @@
     {
       "id": "staff_a",
       "name": {
-        "he": "איש הנהלה",
-        "en": "Staff Member"
+        "he": "אוהד בן שושן",
+        "en": "Ohad Ben Shushan"
       },
       "model": "chasers/staff_a.glb",
       "scale": 1.08,
@@ -181,8 +181,8 @@
     {
       "id": "police_1",
       "name": {
-        "he": "שוטר",
-        "en": "Police officer"
+        "he": "אביחי מאור",
+        "en": "Avichai Maor"
       },
       "model": "police/police_1.glb",
       "scale": 1.05,
@@ -200,8 +200,8 @@
     {
       "id": "police_2",
       "name": {
-        "he": "שוטרת",
-        "en": "Policewoman"
+        "he": "עמיאל זלוטניק",
+        "en": "Amiel Zlotnik"
       },
       "model": "police/police_2.glb",
       "scale": 1.0,
@@ -219,8 +219,8 @@
     {
       "id": "police_3",
       "name": {
-        "he": "שוטר סיור",
-        "en": "Patrol officer"
+        "he": "בועז קוטנר",
+        "en": "Boaz Kutner"
       },
       "model": "police/police_3.glb",
       "scale": 1.08,
@@ -234,6 +234,18 @@
         "cap": "#0a1426",
         "badge": "#e8c252"
       }
+    },
+    {
+      "id": "police_4",
+      "name": {
+        "he": "צור עמיחי טחובר",
+        "en": "Tzur Amichai Tachover"
+      },
+      "model": "police/police_4.glb",
+      "scale": 1.0,
+      "rotationY": 180,
+      "price": 6000,
+      "placeholder": { "uniform": "#1f2a40", "shirt": "#5f5a3a", "pants": "#5d7ea3", "skin": "#e6b49a", "cap": "#0f1f3a", "badge": "#e8c252" }
     }
   ],
   "dog": {

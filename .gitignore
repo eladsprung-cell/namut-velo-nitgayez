@@ -11,3 +11,4 @@ android/capacitor-cordova-android-plugins/
 *.apk
 firebase-debug.log
 firestore-debug.log
+__pycache__/

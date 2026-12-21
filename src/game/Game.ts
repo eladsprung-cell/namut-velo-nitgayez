@@ -325,6 +325,26 @@ export class Game {
     this.board.visible = false;
   }
 
+  // ---------------------------------------------------------------- voice lines
+  /** seconds until each speaker (character id) says their line again */
+  private voiceT = new Map<string, number>();
+
+  /** Everyone on screen says their line every few seconds (spread out so they take turns). */
+  private tickVoices(dt: number) {
+    const v = this.all.audio.voices;
+    if (!v?.enabled) return;
+    const ids: string[] = [this.save.data.selectedRunner];
+    if (this.chaser?.root.visible) ids.push(this.all.characters.chasers[0].id);
+    for (const o of this.officers) if (!ids.includes(o.skin)) ids.push(o.skin);
+    ids.forEach((id, i) => {
+      let t = this.voiceT.get(id);
+      if (t === undefined) t = 1 + i * 1.3; // first line soon, then every everySeconds
+      t -= dt;
+      if (t <= 0) t = this.audio.voice(id) ? v.everySeconds : 0.4;
+      this.voiceT.set(id, t);
+    });
+  }
+
   // ---------------------------------------------------------------- police officers
   /** officers chasing in this run (characters are reused between runs, per skin) */
   private officers: { c: Character; shadow: THREE.Mesh; skin: string }[] = [];
@@ -628,6 +648,7 @@ export class Game {
   checkFps() { this.fps = { active: true, frames: 0, time: 0 }; }
 
   private resetRun() {
+    this.voiceT.clear();
     this.lane = this.prevLane = 1;
     this.x = 0; this.y = 0; this.vy = 0;
     this.grounded = true; this.rolling = false; this.dropRoll = false; this.pogo = false;
@@ -1636,6 +1657,7 @@ export class Game {
     }
     this.events.onHud(Math.floor(this.score), this.currency, this.multiplier);
     if (this.goal && this.state === 'running') this.tickGoal(dt);
+    this.tickVoices(dt);
   }
 
   /** Lava mode: touching the floor ends the run (a skateboard saves you once: you bounce back up). */
@@ -1784,6 +1806,7 @@ export class Game {
     this.stats.caughtBy = ['staff', ...this.officers.map((o) => 'police:' + o.skin), ...(this.boss?.active ? ['boss'] : []), ...(this.dog && this.officers.length ? ['dog'] : [])];
     this.boss?.stop();
     this.state = 'caught';
+    this.audio.stopVoices();
     this.events.onHaptic?.('caught');
     this.caughtTimer = 0;
     this.timers.clear();

@@ -273,6 +273,8 @@ export interface AudioConfig {
   volume: { sfx: number; music: number };
   /** downloaded background-music playlist (see core/Music.ts) */
   playlist?: { baseUrl: string; maxCachedSongs: number; volume?: number };
+  /** character voice lines during a run: files in assets/audio/voices/, one per character id */
+  voices?: { enabled: boolean; everySeconds: number; volume: number; files: Record<string, string> };
 }
 
 export interface Prize { type: 'currency' | 'keys' | 'skateboards' | 'headstart' | 'scoreBooster' | 'jackpot' | 'boringUp' | 'rabbi' | 'cosmetic'; amount: number; weight: number;

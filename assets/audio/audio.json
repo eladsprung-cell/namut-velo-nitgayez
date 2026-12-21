@@ -19,6 +19,22 @@
     "sfx": 0.8,
     "music": 0.5
   },
+  "voices": {
+    "_doc": "Character voice lines during a run, one file per character id in assets/audio/voices/ (made by tools/voices/make_voices.py; a real recording with the same name works too). Everyone on screen says their line every everySeconds, one at a time.",
+    "enabled": true,
+    "everySeconds": 5,
+    "volume": 1.0,
+    "files": {
+      "student_a": "student_a.mp3",
+      "student_b": "student_b.mp3",
+      "student_c": "student_c.mp3",
+      "student_d": "student_d.mp3",
+      "staff_a": "staff_a.mp3",
+      "police_1": "police_1.mp3",
+      "police_2": "police_2.mp3",
+      "police_4": "police_4.mp3"
+    }
+  },
   "playlist": {
     "baseUrl": "https://github.com/eladsprung-cell/namut-velo-nitgayez-releases/releases/download/music/",
     "maxCachedSongs": 40

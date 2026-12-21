@@ -48,6 +48,32 @@ export class AudioManager {
     c.play().catch(() => {});
   }
 
+  private voices = new Map<string, HTMLAudioElement>();
+  private speaking?: HTMLAudioElement;
+
+  /** voice line of a character (by id); false when it has none. One line at a time. */
+  voice(id: string): boolean {
+    const v = this.cfg.voices;
+    const file = v?.enabled ? v.files[id] : undefined;
+    if (!file) return false;
+    let a = this.voices.get(id);
+    if (!a) {
+      a = new Audio();
+      a.preload = 'auto';
+      a.src = assetUrl('audio/voices/' + file);
+      this.voices.set(id, a);
+    }
+    if (!this.sfxOn) return true;
+    if (this.speaking && !this.speaking.paused && !this.speaking.ended) return false; // someone is talking: try again soon
+    a.currentTime = 0;
+    a.volume = v!.volume;
+    a.play().catch(() => {});
+    this.speaking = a;
+    return true;
+  }
+
+  stopVoices() { this.speaking?.pause(); this.speaking = undefined; }
+
   /** the downloaded playlist (null when not configured) - the music player screen uses it */
   get player() { return this.playlist; }
 
