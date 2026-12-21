@@ -85,3 +85,9 @@ a{color:#8fb5ff}
 .pbar>div{position:absolute;inset:0 0 0 auto;background:rgba(80,160,255,.35)}
 .pbar span,.pbar b{position:relative}
 .pq-opt input{flex:1;min-width:0}
+
+.plist{display:flex;flex-direction:column;gap:4px;margin:8px 0}
+.prow{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:9px 10px;border:1px solid var(--line);border-radius:12px;cursor:pointer}
+.prow:active,.prow.busy{opacity:.6}
+.prow .pn{opacity:.5;min-width:24px}
+.prow .pnm{flex:1;min-width:90px}

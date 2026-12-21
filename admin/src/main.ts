@@ -561,6 +561,56 @@ function pagePlayers(main: HTMLElement) {
   });
   $('button', row).addEventListener('click', run);
   input.addEventListener('keydown', (e) => { if (e.key === 'Enter') run(); });
+  playersList(main);
+}
+
+/** All players (everyone with a cloud save), sorted, 30 at a time. Tap a row to open the player's card. */
+const LIST_SORTS: [string, string][] = [['savedAt', '🕒 פעילים לאחרונה'], ['data.highScore', '🏆 שיא הכי גבוה'], ['data.totalRuns', '🏃 הכי הרבה ריצות'], ['data.currency', '📖 הכי הרבה הגעת לתפילה']];
+function playersList(main: HTMLElement) {
+  const s = section(main, '📋 רשימת שחקנים', 'כל השחקנים שיש להם שמירה בענן. לחיצה על שחקן פותחת את הכרטיס שלו (פרסים, איפוס שיא, חסימה).');
+  const bar = html(`<div class="search"><select class="ls">${LIST_SORTS.map(([k, l]) => `<option value="${k}">${l}</option>`).join('')}</select><span class="muted small lc"></span></div>`);
+  const list = html('<div class="plist"></div>');
+  const more = html('<button class="btn gray small">טען עוד</button>');
+  s.append(bar, list, more);
+  const sel = $<HTMLSelectElement>('.ls', bar);
+  let last: F.QueryDocumentSnapshot | null = null;
+  let count = 0;
+  const load = () => busy(more as HTMLButtonElement, async () => {
+    const parts: F.QueryConstraint[] = [F.orderBy(sel.value, 'desc'), F.limit(30)];
+    if (last) parts.push(F.startAfter(last));
+    const snap = await F.getDocs(F.query(F.collection(db, 'users'), ...parts));
+    if (!snap.empty) last = snap.docs[snap.docs.length - 1];
+    more.hidden = snap.size < 30;
+    if (!count && snap.empty) list.innerHTML = '<div class="muted">אין שחקנים</div>';
+    // names: public profile (signed-in players), else this week's board, else the save's nickname
+    const names = await Promise.all(snap.docs.map(async (d) => {
+      const p = await F.getDoc(F.doc(db, 'profiles', d.id)).catch(() => null);
+      if (p?.exists() && p.data().name) return String(p.data().name);
+      const w = await F.getDoc(F.doc(db, 'leaderboards', cal.weekId(), 'scores', d.id)).catch(() => null);
+      return String(w?.data()?.name ?? (d.data().data?.nickname || 'אורח'));
+    }));
+    snap.docs.forEach((doc, i) => {
+      const x: Json = doc.data().data ?? {};
+      count++;
+      const r = html(`<div class="prow"><span class="pn">${count}.</span><b class="pnm">${esc(names[i])}</b>
+        <span>🏆 ${(x.highScore ?? 0).toLocaleString()}</span><span>🏃 ${x.totalRuns ?? 0}</span>
+        <span class="muted small">${doc.data().savedAt ? new Date(doc.data().savedAt).toLocaleDateString('he-IL') : ''}</span></div>`);
+      const wrap = html('<div></div>');
+      wrap.appendChild(r);
+      r.addEventListener('click', async () => {
+        const open = wrap.querySelector('.player');
+        if (open) { open.remove(); return; }
+        r.classList.add('busy');
+        try { wrap.appendChild(await playerCard(doc.id)); } finally { r.classList.remove('busy'); }
+      });
+      list.appendChild(wrap);
+    });
+    $('.lc', bar).textContent = `${count} מוצגים`;
+  });
+  const reset = () => { last = null; count = 0; list.innerHTML = ''; load(); };
+  sel.addEventListener('change', reset);
+  more.addEventListener('click', load);
+  reset();
 }
 
 async function playerCard(uid: string): Promise<HTMLElement> {
