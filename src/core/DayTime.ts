@@ -20,6 +20,8 @@ export interface DayNightLook {
 }
 export interface DayNightConfig {
   enabled: boolean;
+  /** brightness of the soft light that follows the runner at night (outdoors) */
+  runnerLight?: number;
   morning: DayNightLook; sunset: DayNightLook; night: DayNightLook; rain: DayNightLook;
   /** seconds of the smooth change when the time of day moves on (or the setting changes) */
   blendSeconds: number;

@@ -394,6 +394,18 @@ service cloud.firestore {
         && request.time < start + duration.value(7, 'd') + duration.value(4, 'h');
     }
 
+    // Crash reports from the game (shown in the admin app). One per error per day per player; no edits.
+    match /crashes/{id} {
+      allow read, delete: if isAdmin();
+      allow create: if request.auth != null && id.matches('[a-z0-9]{1,13}_[0-9-]{10}_' + request.auth.uid)
+        && request.resource.data.keys().hasOnly(['sig', 'msg', 'stack', 'src', 'state', 'map', 'ver', 'dev', 'uid', 'at'])
+        && request.resource.data.uid == request.auth.uid && request.resource.data.at == request.time
+        && request.resource.data.msg is string && request.resource.data.msg.size() <= 300
+        && request.resource.data.stack is string && request.resource.data.stack.size() <= 1500
+        && request.resource.data.dev is string && request.resource.data.dev.size() <= 200
+        && request.resource.data.sig is string && request.resource.data.sig.size() <= 13;
+    }
+
     // Everything else is closed.
     match /{document=**} {
       allow read, write: if false;

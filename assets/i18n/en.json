@@ -753,5 +753,11 @@
   "wg_title": "Today's missions",
   "wg_play": "Play",
   "wg_done": "Done",
-  "wg_newDay": "New missions are waiting! 🎯"
+  "wg_newDay": "New missions are waiting! 🎯",
+  "sh_button": "Share on WhatsApp",
+  "sh_text": "I got caught after {score} points in Namut VeLo Nitgayez 😅 Can you beat me?",
+  "sh_caught": "Caught!",
+  "sh_best": "Best:",
+  "sh_beat": "Can you beat me?",
+  "friendsWeekNote": "You and your friends this week. Resets on Sunday."
 }

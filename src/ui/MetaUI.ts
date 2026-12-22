@@ -462,15 +462,17 @@ export class MetaUI {
     return el;
   }
 
-  /** Friends tab: each friend's best score, character and this week's score (guests see only themselves). */
+  /** Friends tab: a weekly board of me and my friends (ranked by this week's score, which resets on
+   *  Sunday like the global board); the all-time best is shown small (guests see only themselves). */
   private async openFriendsBoard() {
     const fs = this.friendsSource!;
     const s = this.screen('lb');
     const list = s.querySelector('#lb-list') as HTMLElement;
     const mine = s.querySelector('#lb-mine') as HTMLElement;
     const runnerName = (id: string) => L(this.cfg.characters.runners.find((r) => r.id === id)?.name) || '';
-    const row = (r: FriendRow, i: number) => this.tapRow(r, this.ui.el(`<div class="lb-row tap fr-row${r.me ? ' me' : ''}"><span class="rank">${r.best > 0 ? i + 1 : '-'}</span>
-      <span class="nm">${esc(r.name)} ${prestigeBadge(this.cfg, r.pl)}${r.me && r.name !== t('you') ? ` (${t('you')})` : ''}<small class="muted">🏃 ${esc(runnerName(r.runner))} · 📅 ${fmt(r.week)}</small></span><b>⭐ ${fmt(r.best)}</b></div>`));
+    const medal = (i: number) => ['🥇', '🥈', '🥉'][i] ?? String(i + 1);
+    const row = (r: FriendRow, i: number) => this.tapRow(r, this.ui.el(`<div class="lb-row tap fr-row${r.me ? ' me' : ''}"><span class="rank">${r.week > 0 ? medal(i) : '-'}</span>
+      <span class="nm">${esc(r.name)} ${prestigeBadge(this.cfg, r.pl)}${r.me && r.name !== t('you') ? ` (${t('you')})` : ''}<small class="muted">🏃 ${esc(runnerName(r.runner))} · ⭐ ${fmt(r.best)}</small></span><b>📅 ${fmt(r.week)}</b></div>`));
     mine.innerHTML = '';
     if (!fs.canUse()) {
       list.innerHTML = '';
@@ -482,9 +484,10 @@ export class MetaUI {
     }
     list.innerHTML = `<div class="muted">${t('loading')}</div>`;
     try {
-      const rows = (await fs.board()).sort((a, b) => b.best - a.best || a.name.localeCompare(b.name));
+      const rows = (await fs.board()).sort((a, b) => b.week - a.week || b.best - a.best || a.name.localeCompare(b.name));
       if (this.lbTab !== 'friends') return;
       list.innerHTML = '';
+      list.appendChild(this.ui.el(`<div class="muted fr-week-note">📅 ${t('friendsWeekNote')}</div>`));
       rows.forEach((r, i) => list.appendChild(row(r, i)));
       if (rows.length <= 1) list.appendChild(this.ui.el(`<div class="muted fr-empty">${t('noFriendsYet')}</div>`));
       const m = this.ui.el(`<button class="btn small gray">👥 ${t('manageFriends')}</button>`);

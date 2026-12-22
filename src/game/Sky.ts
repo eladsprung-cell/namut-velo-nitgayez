@@ -120,6 +120,8 @@ export class SkyFx {
 
   get state() { return this.cur; }
   get raining() { return this.rainW > 0.02 && !this.indoor; }
+  /** how much of the night shows on this map now (0 indoors: the halls keep their own light) */
+  get nightOut() { return this.indoor ? 0 : this.cur.night; }
 
   /**
    * Per frame. Writes the effective base light into `b` (the tunnel lighting works from it) and returns true

@@ -29,7 +29,7 @@ export interface GameConfig {
     platformUnit?: number;
     /** barriers inside one pattern (slalom, the ground route under a bus train) are at least this many seconds apart */
     minBarrierSpacingSeconds?: number;
-    rampLength: number; lowBarrierHeight: number; lowBarrierDepth: number;
+    rampLength: number; lowBarrierHeight: number; /** share of barriers in the map's own look (0..1) */ themedShare?: number; lowBarrierDepth: number;
     /** 'פלאפון מוחרם' table: odds per row (in a free lane), not before afterMeters, HUD gone for seconds */
     phone?: { oddsPerRow: number; afterMeters: number; seconds: number };
     highBarrierGap: number; highBarrierTop: number; highBarrierDepth: number;

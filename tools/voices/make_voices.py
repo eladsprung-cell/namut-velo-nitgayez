@@ -133,6 +133,8 @@ def line(cid):
             return read(w)
     if cid == "student_b":  # Shishist: "סדאם"
         return say(["sad'am"], base=150, peak=1.3)
+    if cid == "police_3":  # Boaz Kutner: "I'm gay and it's okay" (in English, upbeat)
+        return say(["'ajm", "g'ej", "end", "'it", "s", "ok'ej"], base=115, peak=1.4, rate=1.05)
     if cid == "student_c":  # Shviist: "סטלה"
         return say(["st'ela"], base=145, peak=1.3)
     if cid == "student_d":  # Shminist: "סדר ערב, סדר ערב"
@@ -142,7 +144,7 @@ def line(cid):
 
 # kids sound younger: raise their pitch (and speed) a little after synthesis
 PITCH = {"student_a": 1.32, "student_b": 1.18, "student_c": 1.15, "student_d": 1.1}
-LINES = ["police_1", "police_2", "staff_a", "police_4", "student_a", "student_b", "student_c", "student_d"]
+LINES = ["police_1", "police_2", "police_3", "staff_a", "police_4", "student_a", "student_b", "student_c", "student_d"]
 
 
 def write(cid):

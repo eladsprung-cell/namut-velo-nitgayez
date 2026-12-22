@@ -259,10 +259,10 @@ function paintSaveBar() {
 }
 
 // ------------------------------------------------------------------ shell / navigation
-type Page = 'prices' | 'odds' | 'gameplay' | 'deals' | 'players' | 'levels' | 'polls' | 'push' | 'versions' | 'admins' | 'log';
+type Page = 'prices' | 'odds' | 'gameplay' | 'deals' | 'players' | 'levels' | 'polls' | 'push' | 'versions' | 'crashes' | 'admins' | 'log';
 const PAGES: [Page, string][] = [
   ['prices', '💰 מחירים'], ['odds', '🎲 סיכויים'], ['gameplay', '🎉 אירועים והגדרות'], ['deals', '🔥 מבצעים'],
-  ['players', '👤 שחקנים'], ['levels', '🛠️ שלבים'], ['polls', '🗳️ סקרים'], ['push', '📣 התראות'], ['versions', '📦 גרסאות'], ['admins', '🛡️ מנהלים'], ['log', '📜 יומן'],
+  ['players', '👤 שחקנים'], ['levels', '🛠️ שלבים'], ['polls', '🗳️ סקרים'], ['push', '📣 התראות'], ['versions', '📦 גרסאות'], ['crashes', '💥 קריסות'], ['admins', '🛡️ מנהלים'], ['log', '📜 יומן'],
 ];
 let page: Page = 'prices';
 let rerender: () => void = () => {};
@@ -447,7 +447,7 @@ function tree(parent: HTMLElement, file: string, p: (string | number)[], v: Json
 const PAGE_FN: Record<Page, (main: HTMLElement) => void> = {
   prices: pagePrices, odds: pageOdds, gameplay: pageGameplay,
   deals: (m) => pageDeals(m), players: (m) => pagePlayers(m), levels: (m) => pageLevels(m), polls: (m) => pagePolls(m), push: (m) => pagePush(m),
-  versions: (m) => pageVersions(m), admins: (m) => pageAdmins(m), log: (m) => pageLog(m),
+  versions: (m) => pageVersions(m), crashes: (m) => pageCrashes(m), admins: (m) => pageAdmins(m), log: (m) => pageLog(m),
 };
 
 // ------------------------------------------------------------------ daily deals
@@ -886,6 +886,31 @@ function pageVersions(main: HTMLElement) {
         <div class="small">${esc(x.notesHe)}</div><div class="muted small">${when(x.publishedAt)}${x.apkUrl ? ` · <a href="${esc(x.apkUrl)}" target="_blank">APK</a>` : ''}</div></div>`));
     });
     if (snap.empty) s.appendChild(html('<div class="muted">אין עדיין</div>'));
+  }).catch((e) => s.appendChild(html(`<div class="muted">שגיאה: ${esc(e.message)}</div>`)));
+}
+
+function pageCrashes(main: HTMLElement) {
+  const s = section(main, '💥 קריסות', 'שגיאות מהטלפונים של השחקנים, מקובצות לפי סוג. כל שחקן מדווח על כל שגיאה פעם ביום לכל היותר. "סגירה" מוחקת את הדיווחים של אותה שגיאה.');
+  F.getDocs(F.query(F.collection(db, 'crashes'), F.orderBy('at', 'desc'), F.limit(500))).then((snap) => {
+    if (snap.empty) { s.appendChild(html('<div class="muted">אין קריסות 🎉</div>')); return; }
+    const by = new Map<string, Json[]>();
+    snap.forEach((d) => { const x: Json = { ...d.data(), _id: d.id }; by.set(x.sig, [...(by.get(x.sig) ?? []), x]); });
+    for (const [sig, list] of [...by.entries()].sort((a, b) => b[1].length - a[1].length)) {
+      const x = list[0];
+      const players = new Set(list.map((r) => r.uid)).size;
+      const vers = [...new Set(list.map((r) => r.ver))].slice(0, 4).join(', ');
+      const c = html(`<div class="item"><div><b dir="ltr" style="word-break:break-word">${esc(x.msg)}</b></div>
+        <div class="small"><span class="tag red">${list.length} דיווחים</span> <span class="tag">${players} שחקנים</span> <span class="muted" dir="ltr">${esc(vers)}</span></div>
+        <div class="muted small">אחרון: ${when(x.at)} · מסך: ${esc(x.state)} · מפה: ${esc(x.map)}</div>
+        <details><summary class="small">פרטים</summary><pre dir="ltr" style="white-space:pre-wrap;font-size:11px">${esc(x.src)}\n${esc(x.stack)}\n\n${esc(x.dev)}</pre></details>
+        <button class="btn small gray">סגירה</button></div>`);
+      $('button', c).addEventListener('click', (e) => busy(e.target as HTMLButtonElement, async () => {
+        for (const r of list) await F.deleteDoc(F.doc(db, 'crashes', r._id));
+        await log('closeCrash', { sig, msg: String(x.msg).slice(0, 100) });
+        toast('נסגר'); rerender();
+      }));
+      s.appendChild(c);
+    }
   }).catch((e) => s.appendChild(html(`<div class="muted">שגיאה: ${esc(e.message)}</div>`)));
 }
 

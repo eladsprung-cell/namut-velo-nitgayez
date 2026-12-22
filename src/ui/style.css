@@ -404,6 +404,7 @@ h1, h2, .bo-amount, .score { font-weight: 800; letter-spacing: .2px; }
 .tabs.seg.small .tab { padding: 6px 8px; font-size: 14px; }
 .fr-x { padding: 2px 8px; min-width: 0; }
 .fr-empty { padding: 10px; text-align: center; }
+.fr-week-note { padding: 4px 10px 8px; text-align: center; font-size: 0.85em; }
 #friends .lb-list { flex: 1; min-height: 80px; }
 /* short screens: a tighter side column so it never reaches the play button */
 @media (max-height: 720px) {

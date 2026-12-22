@@ -731,7 +731,172 @@ export class MeshFactory {
     shadows(p, true, true);
     return bake(p, { cast: true, receive: true });
   }
-  low() { return this.fromPool('low', () => this.lowTemplate.clone()); }
+  /**
+   * Jump-over barrier. alt = this map's own look (same size and hit box as the barricade):
+   * a pile of seforim, rubbish bins, suitcases, market crates, a concrete barrier, barrels, a mattress.
+   */
+  low(alt = false) {
+    if (alt) {
+      const key = 'low_' + this.style;
+      return this.fromPool(key, () => {
+        let t = this.themed.get(key);
+        if (!t) { t = this.buildLowAlt(this.style); this.themed.set(key, t); }
+        return t.clone();
+      });
+    }
+    return this.fromPool('low', () => this.lowTemplate.clone());
+  }
+  /** Roll-under barrier in this map's look: a banner on two poles (the dorm: a washing line). */
+  highAlt() {
+    const key = 'high_' + this.style;
+    return this.fromPool(key, () => {
+      let t = this.themed.get(key);
+      if (!t) { t = this.buildHighAlt(this.style); this.themed.set(key, t); }
+      return t.clone();
+    });
+  }
+
+  private buildLowAlt(style: string): THREE.Group {
+    const o = this.cfg.obstacles;
+    const W = this.cfg.lanes.width * 0.9, H = o.lowBarrierHeight;
+    const p = new THREE.Group();
+    const box = (w: number, h: number, d: number, m: THREE.Material, x: number, y: number, z = 0) => {
+      const b = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); b.position.set(x, y, z); p.add(b); return b;
+    };
+    const r = (() => { let v = 7; return () => ((v = (v * 16807) % 2147483647) / 2147483647); })();
+    if (style === 'yeshiva') {
+      // a wall of seforim: stacked books in leather colours with gold spines
+      const cols = ['#5a1e14', '#1f3a5a', '#2d4a24', '#3b2414', '#6b4a12', '#401a3a'];
+      const gold = flat('#c9a030', 0.35, 0.85);
+      let y = 0;
+      while (y < H - 0.05) {
+        const h = 0.16 + r() * 0.06;
+        let x = -W / 2;
+        while (x < W / 2 - 0.1) {
+          const w = Math.min(W / 2 - x, 0.25 + r() * 0.2);
+          box(w - 0.02, h - 0.01, 0.34, flat(cols[Math.floor(r() * cols.length)], 0.7), x + w / 2, y + h / 2);
+          box(w - 0.06, 0.025, 0.005, gold, x + w / 2, y + h / 2, 0.172);
+          x += w;
+        }
+        y += h;
+      }
+    } else if (style === 'efrat') {
+      // municipal rubbish bins (green, with lids and wheels)
+      const green = flat('#2f6b3a', 0.55), dark = flat('#1d3f24', 0.6), tyre = flat('#151515', 0.9);
+      for (const sx of [-1, 1]) {
+        const x = sx * W / 4;
+        box(W / 2 - 0.08, H - 0.12, 0.6, green, x, (H - 0.12) / 2 + 0.06);
+        box(W / 2 - 0.02, 0.07, 0.66, dark, x, H - 0.03);
+        for (const wx of [-1, 1]) { const w = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 0.06, 12), tyre); w.rotation.z = Math.PI / 2; w.position.set(x + wx * (W / 4 - 0.12), 0.08, -0.25); p.add(w); }
+      }
+    } else if (style === 'bus') {
+      // a pile of suitcases and backpacks
+      const cols = ['#b2342b', '#2a5d8f', '#3d3d3d', '#d39b2a', '#5b7d3a'];
+      const handle = flat('#202020', 0.6);
+      const bags: [number, number, number, number][] = [[-W / 3, 0.36, W / 3 - 0.04, 0.72], [0, 0.31, W / 3 - 0.06, 0.62], [W / 3, 0.38, W / 3 - 0.04, 0.76], [-W / 6, 0.86, W / 2.4, 0.28], [W / 5, 0.9, W / 3, 0.2]];
+      bags.forEach(([x, y, w, h], i) => {
+        const g = new THREE.Mesh(new RoundedBoxGeometry(w, h, 0.32, 2, 0.04), flat(cols[i % cols.length], 0.5));
+        g.position.set(x, y, 0); p.add(g);
+        box(0.18, 0.04, 0.05, handle, x, y + h / 2 + 0.02);
+      });
+    } else if (style === 'market') {
+      // wooden produce crates full of oranges and tomatoes
+      const wood = mat({ map: woodTex('#a8743c', 3, 'crate'), rough: 0.8 });
+      const fruit = [flat('#f08a1c', 0.5), flat('#d6291f', 0.45), flat('#7fb23a', 0.5)];
+      const ball = new THREE.SphereGeometry(0.075, 8, 6);
+      for (let row = 0; row < 2; row++) for (const sx of [-1, 0, 1]) {
+        if (row === 1 && sx === 0) continue;
+        const cw = W / 3 - 0.04, ch = H / 2 - 0.03, x = sx * W / 3 + (row ? sx * -0.05 : 0), y = row * H / 2;
+        box(cw, ch * 0.18, 0.46, wood, x, y + ch * 0.09);
+        box(cw, ch * 0.18, 0.46, wood, x, y + ch * 0.55);
+        for (const cx of [-1, 1]) box(0.05, ch, 0.46, wood, x + cx * (cw / 2 - 0.025), y + ch / 2);
+        const fm = fruit[(row * 3 + sx + 3) % 3];
+        for (let k = 0; k < 6; k++) { const f = new THREE.Mesh(ball, fm); f.position.set(x - cw / 2 + 0.1 + (k % 3) * (cw - 0.2) / 2, y + ch - 0.02, (k < 3 ? -0.1 : 0.1)); p.add(f); }
+      }
+    } else if (style === 'newyork') {
+      // a concrete jersey barrier with yellow and black stripes
+      const sh = new THREE.Shape();
+      sh.moveTo(-0.32, 0); sh.lineTo(0.32, 0); sh.lineTo(0.12, 0.3); sh.lineTo(0.08, H); sh.lineTo(-0.08, H); sh.lineTo(-0.12, 0.3); sh.closePath();
+      const geo = new THREE.ExtrudeGeometry(sh, { depth: W, bevelEnabled: false });
+      geo.rotateY(Math.PI / 2); geo.translate(-W / 2, 0, 0);
+      const concrete = mat({ map: stoneTex('#b9b4aa', 2, 'jersey'), rough: 0.9 });
+      const c = new THREE.Mesh(geo, concrete); p.add(c);
+      const stripe = canvasTexture(256, 32, (ctx) => { for (let i = 0; i < 12; i++) { ctx.fillStyle = i % 2 ? '#111' : '#f2c40f'; ctx.beginPath(); ctx.moveTo(i * 24, 0); ctx.lineTo(i * 24 + 24, 0); ctx.lineTo(i * 24, 32); ctx.lineTo(i * 24 - 24, 32); ctx.fill(); } });
+      box(W - 0.02, 0.14, 0.01, mat({ map: stripe, rough: 0.6 }), 0, H - 0.25, 0.115);
+    } else if (style === 'dungeon') {
+      // old wooden barrels with iron hoops
+      const wood = mat({ map: woodTex('#6b4422', 6, 'barrel'), rough: 0.8 });
+      const iron = flat('#2b2b2e', 0.5, 0.7);
+      for (const sx of [-1, 1]) {
+        const x = sx * W / 4;
+        const b = new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.3, H - 0.02, 14), wood); b.position.set(x, (H - 0.02) / 2, 0); p.add(b);
+        for (const y of [0.12, H / 2, H - 0.14]) { const h = new THREE.Mesh(new THREE.TorusGeometry(y === H / 2 ? 0.345 : 0.315, 0.02, 4, 16), iron); h.rotation.x = Math.PI / 2; h.position.set(x, y, 0); p.add(h); }
+      }
+    } else {
+      // the dorm: a mattress on its side, with a pillow and a laundry basket
+      const mattress = mat({ map: dormMattressTex(), rough: 0.9 });
+      const m = new THREE.Mesh(new RoundedBoxGeometry(W - 0.05, H - 0.05, 0.24, 2, 0.06), mattress); m.position.set(0, (H - 0.05) / 2, 0); p.add(m);
+      const pillow = new THREE.Mesh(new RoundedBoxGeometry(0.6, 0.18, 0.4, 2, 0.08), flat('#f2f2f2', 0.9)); pillow.position.set(-0.3, 0.09, 0.32); p.add(pillow);
+      box(0.4, 0.34, 0.34, flat('#4f8bd6', 0.6), 0.5, 0.17, 0.34);
+    }
+    shadows(p, true, false);
+    return bake(p, { cast: true });
+  }
+
+  private buildHighAlt(style: string): THREE.Group {
+    const o = this.cfg.obstacles;
+    const hw = this.cfg.lanes.width * 0.46, gap = o.highBarrierGap, top = o.highBarrierTop;
+    const p = new THREE.Group();
+    const pole = style === 'dungeon' ? mat({ map: woodTex('#4f2e14', 2, 'beam'), rough: 0.8 }) : flat(style === 'yeshiva' ? '#c9a24a' : '#7d848b', 0.35, 0.8);
+    for (const sx of [-1, 1]) {
+      const c = new THREE.Mesh(style === 'dungeon' ? new THREE.BoxGeometry(0.2, top, 0.2) : new THREE.CylinderGeometry(0.05, 0.06, top, 10), pole);
+      c.position.set(sx * hw, top / 2, 0); p.add(c);
+    }
+    if (style === 'dorm') {
+      // a washing line full of clothes (the hit box is the same: roll under it)
+      const line = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, hw * 2, 4), flat('#dddddd', 0.6)); line.rotation.z = Math.PI / 2; line.position.set(0, top - 0.15, 0); p.add(line);
+      const cols = ['#ffffff', '#3d6fb6', '#d84a3a', '#f2c94c', '#2f2f2f', '#6aa84f'];
+      let x = -hw + 0.12, i = 0;
+      while (x < hw - 0.25) {
+        const shirt = i % 3 !== 2;
+        const w = shirt ? 0.42 : 0.3, h = shirt ? 0.55 : 0.75;
+        const c = new THREE.Mesh(new THREE.BoxGeometry(w, h, 0.03), flat(cols[i % cols.length], 0.85));
+        c.position.set(x + w / 2, top - 0.15 - h / 2, 0); c.rotation.z = (i % 2 ? 1 : -1) * 0.04; p.add(c);
+        if (shirt) for (const sx of [-1, 1]) { const sl = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.2, 0.03), flat(cols[i % cols.length], 0.85)); sl.position.set(x + w / 2 + sx * (w / 2 + 0.05), top - 0.27, 0); sl.rotation.z = sx * -0.6; p.add(sl); }
+        x += w + 0.12; i++;
+      }
+      // the lowest piece must stay above the roll gap
+      const low = gap + 0.25;
+      p.children.forEach((ch) => { if (ch.position.y < low && ch !== p.children[0] && ch !== p.children[1]) ch.position.y = low; });
+    } else {
+      const TEXT: Record<string, [string, string, string]> = {
+        yeshiva: ['שיעור כללי הערב', '#1f3a5a', '#f3e6c4'],
+        efrat: ['ברוכים הבאים לאפרת', '#2f6b3a', '#ffffff'],
+        bus: ['תחנה מרכזית ירושלים', '#d62828', '#ffffff'],
+        market: ['מבצע! 3 ב־10 ₪', '#f2c40f', '#b00000'],
+        newyork: ['NEW YORK · ניו יורק', '#111111', '#f2c40f'],
+        dungeon: ['זהירות! מרתף', '#3a2414', '#ffcf6a'],
+      };
+      const [text, bg, fg] = TEXT[style] ?? TEXT.yeshiva;
+      const tex = canvasTexture(1024, 256, (ctx) => {
+        ctx.fillStyle = bg; ctx.fillRect(0, 0, 1024, 256);
+        ctx.strokeStyle = fg; ctx.lineWidth = 10; ctx.strokeRect(18, 18, 988, 220);
+        hebrewText(ctx, text, 512, 132, text.length > 14 ? 92 : 112, fg);
+      });
+      const bannerH = Math.min(1.0, top - gap - 0.35);
+      const face = mat({ map: tex, rough: 0.8, emissive: '#ffffff', emissiveMap: tex, emissiveIntensity: 0.08 });
+      const edge = flat(bg, 0.8);
+      const b = new THREE.Mesh(new THREE.BoxGeometry(hw * 2 - 0.1, bannerH, 0.04), [edge, edge, edge, edge, face, face]);
+      b.position.set(0, top - bannerH / 2 - 0.15, 0);
+      b.userData.keep = true;
+      p.add(b);
+      const bar = new THREE.Mesh(new THREE.BoxGeometry(hw * 2 + 0.1, 0.08, 0.08), pole);
+      bar.position.set(0, top - 0.1, 0); p.add(bar);
+    }
+    shadows(p, true, false);
+    return bake(p, { cast: true });
+  }
+
   /** Shtender with a name on its plate. */
   high(name?: string) {
     const obj = this.fromPool('high', () => this.highTemplate.clone());

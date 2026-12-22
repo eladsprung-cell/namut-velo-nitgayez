@@ -210,6 +210,7 @@ export class Game {
   private sun: THREE.DirectionalLight;
   /** a warm light that follows the runner inside tunnels (Medium/High; always in the scene so shaders don't recompile) */
   private tunnelLight: THREE.PointLight | null = null;
+  private nightLight: THREE.PointLight | null = null;
   /** the map's normal lighting (tunnels dim it) */
   private baseLight = { hemi: 1, sun: 1, env: 1, exposure: 1, fog: new THREE.Color() };
   private tunnelF = -1;
@@ -256,6 +257,9 @@ export class Game {
     if (Q.detail >= 1) {
       this.tunnelLight = new THREE.PointLight('#ffd9a0', 0, this.cfg.tunnels.lightDistance, 1.6);
       this.scene.add(this.tunnelLight);
+      // at night (outdoors) a soft light follows the runner, so the characters stay easy to see
+      this.nightLight = new THREE.PointLight('#cfdcff', 0, 16, 1.4);
+      this.scene.add(this.nightLight);
     }
     if (Q.envMap) {
       // soft studio reflections for metal and glass (computed once)
@@ -1733,6 +1737,11 @@ export class Game {
       this.tunnelLight.intensity = f * tc.lightIntensity * (0.7 + 0.3 * Math.cos(ph * Math.PI * 2));
       this.tunnelLight.position.set(this.x * 0.5, th.roofHeight - 1.4, -2.5);
     }
+    if (this.nightLight) {
+      const n = (this.sky?.nightOut ?? 0) * (1 - f);
+      this.nightLight.intensity = n * (this.cfg.dayNight.runnerLight ?? 0);
+      this.nightLight.position.set(this.x * 0.7, this.y + 3.2, 2.2);
+    }
     this.env.exitMat.opacity = f * tc.exitGlow;
     this.env.shadeMat.opacity = (1 - f) * tc.shadeOpacity;
     if (Math.abs(f - this.tunnelF) < 0.002) return;
@@ -1821,6 +1830,19 @@ export class Game {
   }
 
   get revivesThisRun() { return this.revives; }
+
+  /** A copy of the picture on screen now (for the share image). Renders a frame first: the canvas
+   *  isn't kept between frames. */
+  snapshot(): HTMLCanvasElement | null {
+    try {
+      if (this.composer) this.composer.render(); else this.renderer.render(this.scene, this.camera);
+      const src = this.renderer.domElement;
+      const c = document.createElement('canvas');
+      c.width = src.width; c.height = src.height;
+      c.getContext('2d')!.drawImage(src, 0, 0);
+      return c;
+    } catch { return null; }
+  }
 
   /** Continue after being caught (paid with keys by the caller). */
   revive(invulnSeconds: number, clearDistance: number) {

@@ -2,6 +2,8 @@ import '@fontsource-variable/rubik';
 import { Ghosts } from './core/Ghosts';
 import { Duels, type Duel } from './core/Duels';
 import { DoubleUI } from './ui/DoubleUI';
+import { CrashReports } from './core/CrashReports';
+import { ShareScore } from './ui/ShareScore';
 import { DuelsUI } from './ui/DuelsUI';
 import { Season } from './core/Season';
 import { Holidays, HOLIDAY_IDS } from './core/Holidays';
@@ -285,6 +287,7 @@ async function boot() {
       ui.showGameOver(r, isNewHigh);
       showOverDance(!tut);
       duelsUI.refreshOver();
+      shareScore.refresh();
       doubleUI?.newRun(tut ? 0 : r.currency);
       // rewards earned during the run (mission sets, daily word, boxes), then maybe the notification prompt
       const after = () => meta.showPending(() => {
@@ -458,6 +461,8 @@ async function boot() {
     updUI.open('menu');
   }, () => updates.check());
   const cloud = new Cloud(cloudCfg, save);
+  // crash reports from players' phones (admin app → 💥 קריסות)
+  const crashes = new CrashReports(cloud, () => ({ state: game.state, map: game.mapId }));
   const weekend = new Weekend(cfg.weekend, cal, save, holidays, cloud);
   // Progress was replaced (newer cloud copy / switched account): reload so every screen shows it,
   // but never in the middle of a run.
@@ -901,6 +906,14 @@ async function boot() {
     reward: (rewards, title, done) => { for (const r of rewards) progress.grant(r, title); save.save(); meta.showPending(done); },
     lastRun: () => lastRun,
   });
+  const shareScore = new ShareScore(ui, audio, {
+    snapshot: () => game.snapshot(),
+    result: () => lastRun ? {
+      score: lastRun.score, best: save.data.highScore, isNew: lastRun.score >= save.data.highScore && lastRun.score > 0,
+      runner: L(cfg.characters.runners.find((x) => x.id === lastRun!.runner)?.name ?? { he: '', en: '' }),
+    } : null,
+    downloadUrl: () => updates.status.latest?.apkUrl ?? '',
+  });
   linkHandlers.challenge = (id) => { if (duels.enabled) duelsUI.openCode(Duels.clean(id)); };
   linkHandlers.level = (code) => levelsUI.openCode(code);
   if (duels.enabled) {
@@ -958,7 +971,7 @@ async function boot() {
     else if (g.amount && g.amount > 0) progress.grant({ type: g.type as 'currency', amount: Math.min(g.amount, 1000000) }, title);
     if (ui.current === 'menu' && game.state === 'menu') meta.showPending(() => ui.show('menu'));
   });
-  cloud.init().then(() => { lb.flush(); inbox.sync(); });
+  cloud.init().then(() => { lb.flush(); inbox.sync(); crashes.flush(); });
   cloud.onChange = ((prev) => () => { prev(); if (cloud.sync === 'synced') { inbox.sync(); pollsUI.refresh(true).catch(() => {}); } })(cloud.onChange);
   updates.check().then((st) => {
     if (st.available && st.latest?.required) updUI.open('menu');

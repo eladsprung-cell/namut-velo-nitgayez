@@ -758,8 +758,20 @@ export class Track {
     this.addObstacle({
       kind, lane, x: this.laneX(lane), d0: d - depth / 2, d1: d + depth / 2, halfW: this.cfg.lanes.width * 0.45,
       y0: kind === 'low' ? 0 : o.highBarrierGap, y1: kind === 'low' ? o.lowBarrierHeight : o.highBarrierTop,
-      moving: false, speed: 0, objs: [kind === 'low' ? this.meshes.low() : this.meshes.high(this.names?.next())], offsets: [depth / 2],
+      moving: false, speed: 0, objs: [this.barrierMesh(kind, lane, d)], offsets: [depth / 2],
     });
+  }
+
+  /**
+   * About a third of the barriers use the map's own look (same hit box). Chosen from the position, not the
+   * track's random numbers, so a seed still builds exactly the same track (ghosts, challenges).
+   * The tutorial keeps the classic barricade and shtender its hints show.
+   */
+  private barrierMesh(kind: 'low' | 'high', lane: number, d: number) {
+    const h = Math.abs(Math.sin(Math.floor(d * 3.1) * 12.9898 + lane * 78.233) * 43758.5453) % 1;
+    const alt = !this.scripted && h < (this.cfg.obstacles.themedShare ?? 0.35);
+    if (kind === 'low') return this.meshes.low(alt);
+    return alt ? this.meshes.highAlt() : this.meshes.high(this.names?.next());
   }
 
   private addPhone(lane: number, d: number) {

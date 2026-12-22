@@ -40,6 +40,7 @@
     "minBarrierSpacingSeconds": 0.95,
     "rampLength": 7,
     "lowBarrierHeight": 1.0,
+    "themedShare": 0.35,
     "lowBarrierDepth": 0.4,
     "phone": {
       "_doc": "'פלאפון מוחרם': a staff table with a confiscated phone, in a free lane between rows. Touching it is NOT a crash or a stumble: the phone is taken for 'seconds' (score, currency and timers disappear from the screen, and the magnet 'עשית עבירה' ends). Jump over it or change lanes. oddsPerRow = chance after each row, afterMeters = not before this distance.",
@@ -593,6 +594,7 @@
   "dayNight": {
     "_doc": "Day/night by the real time in Israel (sunrise/sunset of Jerusalem) + winter rain. morning/sunset/night/rain are looks mixed over the map's own (afternoon) light: sun = sun color, sunMul = sun brightness (x), hemi + hemiMix = sky light tint, hemiMul = sky light brightness (x), envMul / exposureMul = reflections / overall brightness (x), sky + skyMix = the sky color, fog + fogMix = the fog color, glowBoost = lamps, lit windows and headlights stronger (0 = as usual), stars = stars and moon (0..1). Indoor maps change only through the windows; the boarding school stays at night. blendSeconds = how smoothly the light changes. rainCfg: months = rain months (12, 1, 2), chance = chance of rain in each 3-hour block, drops = drops by graphics level, wetRoughness = how shiny the wet floor is (lower = shinier; not on Low), thunderEvery = seconds between thunders [min, max], flash = lightning brightness, fogFar = the fog comes closer in the rain (x). Settings → Day/night: Automatic / Day / Night. Testing: Settings → tap the version 7 times → Debug → time of day / rain.",
     "enabled": true,
+    "runnerLight": 45,
     "blendSeconds": 3,
     "morning": {
       "sun": "#ffd9b0",
@@ -629,7 +631,7 @@
       "sunMul": 0.16,
       "hemi": "#3a4f8c",
       "hemiMix": 0.75,
-      "hemiMul": 0.38,
+      "hemiMul": 0.5,
       "envMul": 0.35,
       "exposureMul": 0.88,
       "sky": "#0b1430",
