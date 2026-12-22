@@ -338,7 +338,7 @@ export class Game {
     const v = this.all.audio.voices;
     if (!v?.enabled) return;
     const ids: string[] = [this.save.data.selectedRunner];
-    if (this.chaser?.root.visible) ids.push(this.all.characters.chasers[0].id);
+    if (this.chaser?.root.visible || this.boss?.fighting) ids.push(this.all.characters.chasers[0].id); // the boss is Ohad too
     for (const o of this.officers) if (!ids.includes(o.skin)) ids.push(o.skin);
     ids.forEach((id, i) => {
       let t = this.voiceT.get(id);
@@ -1638,6 +1638,8 @@ export class Game {
     else if (this.policeShowT > 0 && this.headstartLeft <= 0) target = hz?.enabled ? hz.distance : pol.showDistance; // the new officer stays close
     const cd = target - this.chaserDist;
     this.chaserDist += Math.sign(cd) * Math.min(Math.abs(cd), ch.moveSpeed * dt * (cd < 0 ? 3 : 1) * (this.headstartLeft > 0 ? 4 : 1));
+    // Ohad is ahead as the boss: behind, he only comes back from far away once the boss moment ends
+    if (this.boss?.active) this.chaserDist = Math.max(this.chaserDist, c.chaser.farDistance);
 
     // rolling on the ground kicks up a little dust
     if (this.rolling && this.grounded && Math.random() < dt * 25) this.particles.landDust(this.x, this.y, this.playerD - 0.3, 0.25, this.dustColor);
@@ -2018,7 +2020,8 @@ export class Game {
     const gy = (x: number, z: number) => caught ? this.track.groundHeight(x, this.playerD - z) : 0;
     this.chaser.root.position.set(this.chaserX, gy(this.chaserX, this.chaserDist), this.chaserDist);
     this.chaserShadow.position.set(this.chaserX, gy(this.chaserX, this.chaserDist) + 0.02, this.chaserDist);
-    this.chaser.root.visible = this.chaserShadow.visible = this.chaserDist < cam.distance + 2;
+    // during the boss moment Ohad has run ahead to block the track: he isn't behind the runner too
+    this.chaser.root.visible = this.chaserShadow.visible = this.chaserDist < cam.distance + 2 && !(this.boss?.active && !caught);
     const form = this.cfg.police.formation;
     this.officers.forEach((o, i) => {
       let x: number, z: number;

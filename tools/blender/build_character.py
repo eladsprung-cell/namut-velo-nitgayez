@@ -742,6 +742,9 @@ def build_actions(rig, chaser=False):
     n = 20
     acts.append(make_action(rig, "run", [(f, run_pose(f / n, chaser)) for f in range(0, n + 1, 2 if STYLE.get("run") == "pant" else 5)], cyclic=True))
 
+    if STYLE.get("kind") == "boss":
+        return acts + boss_actions(rig)
+
     if chaser:
         # caught: lunges and grabs forward with both hands, then holds (1 s)
         grab = dict(upperarm_L=(1.5, 0, -0.15), upperarm_R=(1.5, 0, 0.15), forearm_L=(0.25, 0, 0),
@@ -809,6 +812,47 @@ def build_actions(rig, chaser=False):
     return acts
 
 
+def boss_actions(rig):
+    """Ohad as the boss (he faces the runner): block, throw, defeated."""
+    acts = []
+    # block: wide stance, arms spread to fill the lane, swaying side to side and puffing (1 s loop)
+    blk = []
+    for i, f in enumerate((0, 8, 15, 23, 30)):
+        k = math.sin(i / 4 * 2 * math.pi)
+        blk.append((f, dict(thigh_L=(0.35, 0, -0.32), shin_L=(-0.6, 0, 0), thigh_R=(0.35, 0, 0.32), shin_R=(-0.6, 0, 0),
+                            upperarm_L=(-0.2, 0, 0.95 + 0.12 * k), upperarm_R=(-0.2, 0, -0.95 + 0.12 * k),
+                            forearm_L=(0.35, 0, 0), forearm_R=(0.35, 0, 0),
+                            spine=(0.2, 0, 0.1 * k), hips=(0, 0, -0.06 * k), head=(-0.25, 0, -0.08 * k),
+                            lift=-0.12 + 0.02 * abs(k), lean=0.06 * k)))
+    acts.append(make_action(rig, "block", blk, cyclic=True))
+
+    # throw: wind up with the right arm high behind, hurl it forward, follow through (0.5 s)
+    stance = dict(thigh_L=(0.45, 0, -0.2), shin_L=(-0.5, 0, 0), thigh_R=(-0.1, 0, 0.2), shin_R=(-0.3, 0, 0), lift=-0.06)
+    acts.append(make_action(rig, "throw", [
+        (0, dict(stance, upperarm_L=(0.4, 0, 0.1), upperarm_R=(0.4, 0, -0.1), forearm_L=(0.8, 0, 0), forearm_R=(0.8, 0, 0))),
+        (5, dict(stance, upperarm_R=(-2.6, 0, 0.35), forearm_R=(1.4, 0, 0), upperarm_L=(0.9, 0, 0.1), forearm_L=(0.4, 0, 0),
+                 spine=(-0.25, -0.35, 0), head=(0.1, 0.2, 0))),
+        (9, dict(stance, upperarm_R=(1.4, 0, 0.1), forearm_R=(0.1, 0, 0), upperarm_L=(-0.3, 0, 0.2), forearm_L=(0.6, 0, 0),
+                 spine=(0.5, 0.3, 0), head=(-0.35, -0.1, 0), lift=-0.1)),
+        (15, dict(stance, upperarm_R=(0.6, 0, -0.1), forearm_R=(0.6, 0, 0), upperarm_L=(0.2, 0, 0.1), forearm_L=(0.6, 0, 0),
+                  spine=(0.25, 0.1, 0))),
+    ]))
+
+    # defeated: staggers back, drops to sit on the floor, leans back on his hands panting (1.3 s, holds)
+    sit = dict(thigh_L=(1.45, 0, -0.25), shin_L=(-0.9, 0, 0), thigh_R=(1.45, 0, 0.25), shin_R=(-0.9, 0, 0),
+               spine=(-0.45, 0, 0), head=(-0.55, 0, 0), upperarm_L=(-0.75, 0, 0.0), upperarm_R=(-0.75, 0, 0.0),
+               forearm_L=(0.15, 0, 0), forearm_R=(0.15, 0, 0), lift=-0.78)
+    acts.append(make_action(rig, "defeated", [
+        (0, standing()),
+        (6, dict(spine=(-0.4, 0, 0.1), head=(0.3, 0, 0), upperarm_L=(-0.4, 0, 1.1), upperarm_R=(-0.4, 0, -1.1),
+                 thigh_L=(-0.2, 0, 0), thigh_R=(0.3, 0, 0), shin_R=(-0.4, 0, 0), lift=0.02)),
+        (16, sit),
+        (28, dict(sit, spine=(-0.5, 0, 0), head=(-0.7, 0, 0))),
+        (40, dict(sit, spine=(-0.42, 0, 0), head=(-0.5, 0, 0))),
+    ]))
+    return acts
+
+
 # ---------------------------------------------------------------- main
 LETTUCE_GLB = os.path.join(os.path.dirname(os.path.abspath(__file__)), "realistic", "props", "retro_lettuce.glb")
 GLB_PROPS = []  # (path, size, center, bone): textured props imported after the body is built
@@ -864,6 +908,7 @@ def build(char_id):
     STYLE["posture"] = {k.replace("_L", ".L").replace("_R", ".R"): v for k, v in spec.get("posture", {}).items()}
     STYLE["energy"] = spec.get("run_energy", 1.0)
     STYLE["run"] = spec.get("run_style")
+    STYLE["kind"] = spec.get("kind")
     ARM_SHIFT["dx"] = (spec.get("width", 1.0) - 1.0) * 0.23
     build_body(spec)
     body = make_mesh(char_id)

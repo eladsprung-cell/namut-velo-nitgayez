@@ -291,7 +291,7 @@
   },
   "boss": {
     "id": "ben_shushan",
-    "name": { "he": "בן שושן", "en": "Ben Shushan" },
+    "name": { "he": "אוהד בן שושן", "en": "Ohad Ben Shushan" },
     "model": "boss/boss.glb",
     "scale": 1.7,
     "rotationY": 180,

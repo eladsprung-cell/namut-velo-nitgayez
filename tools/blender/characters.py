@@ -254,3 +254,7 @@ CHARACTERS = {
         },
     },
 }
+
+# The boss moment: the same Ohad Ben Shushan, running ahead to block the track (clips run, block, throw, defeated).
+# The game shows him bigger (characters.json -> boss.scale).
+CHARACTERS["boss"] = dict(CHARACTERS["staff_a"], folder="boss", kind="boss")
