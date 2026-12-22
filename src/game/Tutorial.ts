@@ -123,6 +123,9 @@ export class Tutorial {
     this.shownFor += dt;
     if (this.retryTimer > 0) { this.retryTimer -= dt; if (this.retryTimer <= 0) this.view(s.id, '', false); }
     const pd = this.h.playerD();
+    // got past the step without the move it asks for (e.g. jumped over the board step's barrier):
+    // show it again rather than staying in slow motion on an empty track
+    if (!this.done && pd > this.target + 1) { this.again(); return; }
     if (!this.done && this.obstacleD - pd < this.cfg.slowAt) {
       this.h.setTimeScale(this.cfg.slowScale);
       this.view(s.id, s.gesture, true);
@@ -138,6 +141,13 @@ export class Tutorial {
     if (s.id === 'board') this.h.giveBoard();
     this.h.setTimeScale(1);
     this.h.show({ step: 'good', text: this.h.text('tut_good'), gesture: '', slow: false, index: this.i + 1, total: STEPS.length });
+  }
+
+  private again() {
+    this.h.setTimeScale(1);
+    this.placeStep(this.cfg.stepGap * 0.7);
+    this.retryTimer = 1.2;
+    this.h.show({ step: 'retry', text: this.h.text('tut_retry'), gesture: '', slow: false, index: this.i, total: STEPS.length });
   }
 
   /** The player crashed: clear the way and try this step again. */

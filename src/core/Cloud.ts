@@ -63,14 +63,26 @@ export class Cloud {
   onProgressReplaced: () => void = () => location.reload();
   resolveConflict: ConflictResolver = async () => true;
 
-  constructor(private cfg: CloudConfig, private save: SaveManager) {}
+  constructor(private cfg: CloudConfig, private save: SaveManager) {
+    if (typeof window !== 'undefined') window.addEventListener('online', () => { this.retryAt = 0; this.retryWait = 0; this.init(true); });
+  }
 
-  /** Start Firebase, sign in (guest if needed) and sync. Safe to call more than once. */
-  init(): Promise<void> {
+  /** after a failed start: no new try before this time (ms), so being offline doesn't retry non-stop */
+  private retryAt = 0;
+  private retryWait = 0;
+
+  /**
+   * Start Firebase, sign in (guest if needed) and sync. Safe to call more than once.
+   * After a failure the next try waits (5 s, doubling up to 2 min); force = try now (app resumed, back online).
+   */
+  init(force = false): Promise<void> {
     if (!this.ready) {
-      this.ready = this.start().catch((e) => {
+      if (!force && Date.now() < this.retryAt) return Promise.resolve();
+      this.ready = this.start().then(() => { this.retryWait = 0; this.retryAt = 0; }).catch((e) => {
         console.warn('cloud init failed', e);
-        this.ready = null; // retry next time
+        this.ready = null; // retry later
+        this.retryWait = Math.min(120_000, this.retryWait ? this.retryWait * 2 : 5_000);
+        this.retryAt = Date.now() + this.retryWait;
         this.setSync(isOffline(e) ? 'offline' : 'error');
       });
     }
@@ -370,7 +382,7 @@ export class Cloud {
         v: 1,
         savedAt: this.save.data.savedAt,
         updatedAt: this.fb.fs.serverTimestamp(),
-        data: this.save.progress(),
+        data: firestoreSafe(this.save.progress()),
       });
       this.setSync('synced');
     } catch (e) {
@@ -384,6 +396,17 @@ export class Cloud {
     this.sync = s;
     this.onChange();
   }
+}
+
+/** Firestore refuses a whole document over one empty field name or an undefined value: drop those. */
+function firestoreSafe<T>(v: T): T {
+  if (Array.isArray(v)) return v.map((x) => firestoreSafe(x)).filter((x) => x !== undefined) as unknown as T;
+  if (v && typeof v === 'object' && Object.getPrototypeOf(v) === Object.prototype) {
+    const o: Record<string, unknown> = {};
+    for (const [k, x] of Object.entries(v)) if (k !== '' && x !== undefined) o[k] = firestoreSafe(x);
+    return o as T;
+  }
+  return v;
 }
 
 function summary(d: Partial<SaveData>): ProgressSummary {

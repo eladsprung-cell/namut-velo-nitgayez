@@ -959,7 +959,7 @@ async function boot() {
     if (ui.current === 'menu' && game.state === 'menu') meta.showPending(() => ui.show('menu'));
   });
   cloud.init().then(() => { lb.flush(); inbox.sync(); });
-  cloud.onChange = ((prev) => () => { prev(); inbox.sync(); pollsUI.refresh(true).catch(() => {}); })(cloud.onChange);
+  cloud.onChange = ((prev) => () => { prev(); if (cloud.sync === 'synced') { inbox.sync(); pollsUI.refresh(true).catch(() => {}); } })(cloud.onChange);
   updates.check().then((st) => {
     if (st.available && st.latest?.required) updUI.open('menu');
   });
@@ -1011,7 +1011,7 @@ async function boot() {
   (window as any).__openLink = handleLink; // dev: test links in the browser
   CapApp.addListener('resume', () => {
     updUI.onResume();
-    if (game.state !== 'running') { updates.check(); cloud.init(); checkBlock(); inbox.sync(); }
+    if (game.state !== 'running') { updates.check(); cloud.init(true); checkBlock(); inbox.sync(); }
   }).catch(() => {});
   CapApp.addListener('backButton', () => {
     const screen = ui.current;

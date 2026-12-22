@@ -36,6 +36,8 @@ export interface Pickup { kind: string; d: number; x: number; y: number; active:
 type LaneUse = 'free' | 'low' | 'high' | 'bus' | 'ramp';
 
 const MAX_COINS = 400;
+/** coins / pickups this many meters behind the runner are no longer drawn */
+const PASSED_HIDE = 1.5;
 
 export class Track {
   obstacles: Obstacle[] = [];
@@ -211,8 +213,11 @@ export class Track {
       dc.obj.position.set(dc.x, 0, -(dc.d - playerD));
     }
     this.spin += dt * 3;
+    // things already passed are not drawn: between the runner and the camera they fill the screen
+    const passed = playerD - PASSED_HIDE;
     for (const pk of this.pickups) {
       if (!pk.obj.parent) this.group.add(pk.obj);
+      pk.obj.visible = pk.d >= passed || !!pk.pulled;
       pk.obj.position.set(pk.x, pk.y + Math.sin(this.spin * 1.3 + pk.d) * 0.08, -(pk.d - playerD));
       const item = pk.obj.getObjectByName('item');
       // letters only turn a little, so they stay readable
@@ -221,7 +226,7 @@ export class Track {
     let n = 0;
     const maxD = playerD + this.cfg.render.viewDistance;
     for (const c of this.coins) {
-      if (!c.active || c.d > maxD) continue;
+      if (!c.active || c.d > maxD || (c.d < passed && !c.pulled)) continue;
       if (n >= MAX_COINS) break;
       this.tmp.position.set(c.x, c.y, -(c.d - playerD));
       this.tmp.rotation.set(0, this.spin + c.d * 0.3, 0);

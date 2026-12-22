@@ -27,9 +27,11 @@ export class Trials {
     const d = this.save.data;
     if (!d.trials) d.trials = { day: '', today: {}, best: {}, ghost: {}, pbDay: {}, played: {}, checked: '' };
     const s = d.trials;
+    delete s.played['']; // older saves: an empty key here made every cloud save fail on the first day
     if (s.day !== this.cal.dateKey()) {
       // a new day: yesterday's distances wait for the rank check; today's bests / ghosts start over
-      s.played = { [s.day]: Object.keys(s.today).map(Number) };
+      // (a brand-new save has no yesterday: an empty key would make Firestore refuse the whole save)
+      s.played = s.day ? { [s.day]: Object.keys(s.today).map(Number) } : {};
       s.day = this.cal.dateKey(); s.today = {}; s.ghost = {};
     }
     return s;

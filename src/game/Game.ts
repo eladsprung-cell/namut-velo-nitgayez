@@ -1836,6 +1836,7 @@ export class Game {
     this.chaserDist = this.cfg.chaser.farDistance;
     this.runner.play('run');
     this.chaser.play('run');
+    for (const o of this.officers) o.c.play('run'); // they were left in the 'caught' pose
     this.audio.playMusic('run');
     this.clock.getDelta();
   }

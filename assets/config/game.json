@@ -65,7 +65,7 @@
     "speed": 11,
     "firstStepAt": 32,
     "stepGap": 42,
-    "slowAt": 7.5,
+    "slowAt": 5,
     "slowScale": 0.12,
     "infoSeconds": 3.2,
     "doneSeconds": 2.6,
