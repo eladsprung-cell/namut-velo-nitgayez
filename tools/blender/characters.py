@@ -258,3 +258,34 @@ CHARACTERS = {
 # The boss moment: the same Ohad Ben Shushan, running ahead to block the track (clips run, block, throw, defeated).
 # The game shows him bigger (characters.json -> boss.scale).
 CHARACTERS["boss"] = dict(CHARACTERS["staff_a"], folder="boss", kind="boss")
+
+# The season reward runner "חתן העונה": a proud champion in the season colours (gold and navy),
+# with a gold medal and a red sash.
+CHARACTERS["season_runner"] = {
+    "folder": "runners",
+    "kind": "runner",
+    "height": 1.0,
+    "hair_style": "quiff",
+    "mouth": "smirk",
+    "kippah": True,
+    "kippah_size": 0.09,
+    "tzitzit": True,
+    "medal": True,
+    "posture": {"head": (-0.1, 0, 0), "spine": (-0.06, 0, 0)},
+    "colors": {
+        "shirt": "#ffd34d",
+        "pants": "#1b2a6b",
+        "skin": "#e8b98f",
+        "kippah": "#1b2a6b",
+        "hair": "#2b1a0e",
+        "collar": "#ffd34d",
+        "buttons": "#1b2a6b",
+        "belt": "#1b2a6b",
+        "watch": "#d4af37",
+        "shoes": "#ffffff",
+        "sole": "#1b2a6b",
+        "ribbon": "#1b2a6b",
+        "medal": "#e8b923",
+        "sash": "#c62828",
+    },
+}

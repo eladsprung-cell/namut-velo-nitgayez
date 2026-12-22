@@ -331,6 +331,14 @@ def build_body(spec):
             rbox((0.10, 0.012, 0.09), (0.11, front - 0.003, 1.30), "spine", c.get("pocket", shirt), 0.0)
             for i, pen in enumerate(("#1f4fbf", "#c62828", "#202020")):
                 cyl(0.009, 0.009, 0.10, (0.08 + i * 0.025, front - 0.006, 1.34), "spine", pen, segs=6)
+    if spec.get("medal"):
+        # the season champion: a gold medal on a ribbon, and a sash across the chest
+        rib = c.get("ribbon", "#1b2a6b")
+        for sx in (1, -1):
+            rbox((0.03, 0.01, 0.17), (sx * 0.05, front - 0.008, 1.33), "spine", rib, 0.004, rot=(0, sx * 0.35, 0))
+        cyl(0.05, 0.05, 0.015, (0, front - 0.02, 1.235), "spine", c.get("medal", "#e8b923"), segs=14, rot=(math.pi / 2, 0, 0))
+        cyl(0.032, 0.032, 0.02, (0, front - 0.024, 1.235), "spine", "#fff2a8", segs=10, rot=(math.pi / 2, 0, 0))
+        rbox((0.07, 0.012, 0.52), (0.0, front - 0.006, 1.2), "spine", c.get("sash", "#c62828"), 0.005, rot=(0, 0.75, 0))
     if c.get("band"):
         # medic shirt: a wide red band across chest and back with a reflective strip, and a red flap on the back
         bd = c["band"]
