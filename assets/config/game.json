@@ -540,6 +540,18 @@
     "lightIntensity": 14,
     "lightDistance": 22
   },
+  "speech": {
+    "_doc": "The chasers' lines, shown as a bubble above the head (no sound). Everyone chasing takes turns: each says their line every everySeconds, shown for showSeconds. Runners have no line.",
+    "everySeconds": 5,
+    "showSeconds": 2.2,
+    "lines": {
+      "staff_a": { "he": "הה... הה... עצור! חכה לי! הה...", "en": "Huff... huff... Stop! Wait for me! Huff..." },
+      "police_1": { "he": "אני אשרוף אותך!", "en": "I'll burn you!" },
+      "police_2": { "he": "חסה חסה חסה! מד\"א מד\"א מד\"א!", "en": "Lettuce lettuce lettuce! MDA MDA MDA!" },
+      "police_3": { "he": "I'm gay and it's okay!", "en": "I'm gay and it's okay!" },
+      "police_4": { "he": "קום! קום!! קום!!! קום!!!! קום!!!!! קום!!!!!!", "en": "Up! Up!! Up!!! Up!!!! Up!!!!! Up!!!!!!" }
+    }
+  },
   "boss": {
     "_doc": "Boss moment 'בן שושן': he appears ahead, blocks the track, moves between lanes and throws things for durationSeconds. low throws (a rolling barrel) = jump over, high throws (a flying chair) = roll under. A hit = the normal rules (a skateboard breaks, otherwise a stumble). Surviving = a reward picked from 'rewards' by weight. firstMeters / everyMeters (± jitterMeters) = when he comes, warnSeconds = the alert before the fight, aheadMeters = how far ahead he stands, laneChangeSeconds / throwEverySeconds = [min, max], throwSpeed = m/s the throws fly toward the runner, highShare = share of high throws, shake = camera shake strength. The track is kept free of obstacles during the segment. He waits while the runner is flying / on the pogo.",
     "enabled": true,

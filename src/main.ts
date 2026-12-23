@@ -152,6 +152,7 @@ async function boot() {
     onWeekLetter: () => progress.collectWeekLetter(),
     onTutorial: (v) => ui.tutorial(v),
     onIntro: (b) => ui.intro(b),
+    onSpeech: (b) => ui.speech(b),
     onHaptic: (k) => buzz.play(k),
     onBoss: (e, reward) => {
       if (e === 'warn') ui.banner(`⚠️ ${t('bossComing')}`, t('bossFight'));

@@ -115,6 +115,8 @@ export interface GameEvents {
   /** a short vibration (crash, stumble, power-up pickup, caught) */
   onHaptic?(kind: 'crash' | 'stumble' | 'powerup' | 'caught'): void;
   /** the opening scene: speech bubbles at screen positions (0..1), null when it ends */
+  /** a chaser's line in a bubble above their head (null = none) */
+  onSpeech?(b: { text: string; x: number; y: number } | null): void;
   onIntro?(bubbles: { who: 'runner' | 'staff'; text: string; x: number; y: number }[] | null): void;
   /** tutorial finished (or skipped) */
   onTutorialDone?(skipped: boolean): void;
@@ -329,24 +331,47 @@ export class Game {
     this.board.visible = false;
   }
 
-  // ---------------------------------------------------------------- voice lines
-  /** seconds until each speaker (character id) says their line again */
-  private voiceT = new Map<string, number>();
+  // ---------------------------------------------------------------- speech bubbles
+  /** seconds until each chaser (character id) says their line again, and the bubble on screen now */
+  private speechT = new Map<string, number>();
+  private speech: { id: string; t: number } | null = null;
 
-  /** Everyone on screen says their line every few seconds (spread out so they take turns). */
-  private tickVoices(dt: number) {
-    const v = this.all.audio.voices;
-    if (!v?.enabled) return;
-    const ids: string[] = [this.save.data.selectedRunner];
-    if (this.chaser?.root.visible || this.boss?.fighting) ids.push(this.all.characters.chasers[0].id); // the boss is Ohad too
-    for (const o of this.officers) if (!ids.includes(o.skin)) ids.push(o.skin);
-    ids.forEach((id, i) => {
-      let t = this.voiceT.get(id);
-      if (t === undefined) t = 1 + i * 1.3; // first line soon, then every everySeconds
-      t -= dt;
-      if (t <= 0) t = this.audio.voice(id) ? v.everySeconds : 0.4;
-      this.voiceT.set(id, t);
+  /** The chasers on screen (Ohad and the officers) take turns: one line in a bubble above the head every few seconds. */
+  private tickSpeech(dt: number) {
+    const sc = this.cfg.speech;
+    // high up (on a bus roof) the chasers below are hidden behind the bus: no lines then
+    if (!sc || this.state !== 'running' || this.y > 2) { if (this.speech) { this.speech = null; this.events.onSpeech?.(null); } return; }
+    const who = new Map<string, THREE.Object3D>();
+    const staff = this.all.characters.chasers[0].id;
+    const bossRoot = this.boss?.speaker;
+    if (bossRoot) who.set(staff, bossRoot);
+    else if (this.chaser?.root.visible) who.set(staff, this.chaser.root);
+    for (const o of this.officers) if (o.c.root.visible && !who.has(o.skin)) who.set(o.skin, o.c.root);
+    // where each one's head is on screen (null = off screen or behind the camera)
+    const head = (root: THREE.Object3D) => {
+      const v = root.getWorldPosition(new THREE.Vector3());
+      v.y += 2.15;
+      v.project(this.camera);
+      return v.z > 1 || v.y < -1.05 || v.y > 1 || Math.abs(v.x) > 1.05 ? null : { x: (v.x + 1) / 2, y: (1 - v.y) / 2 };
+    };
+    // everyone's turn comes every everySeconds; when several are due, the one who waited longest talks
+    let next: string | null = null;
+    [...who.keys()].forEach((id, i) => {
+      const t = (this.speechT.get(id) ?? 1 + i * 1.6) - dt;
+      this.speechT.set(id, t);
+      if (t <= 0 && !this.speech && sc.lines[id] && (next === null || t < this.speechT.get(next)!) && head(who.get(id)!)) next = id;
     });
+    if (!this.speech && next !== null) {
+      this.speech = { id: next, t: sc.showSeconds };
+      this.speechT.set(next, sc.everySeconds);
+    }
+    if (!this.speech) return;
+    this.speech.t -= dt;
+    const root = who.get(this.speech.id);
+    const at = root && head(root);
+    if (this.speech.t <= 0 || !root) { this.speech = null; this.events.onSpeech?.(null); return; }
+    if (!at) { this.events.onSpeech?.(null); return; } // walked off screen: hidden until the line ends
+    this.events.onSpeech?.({ text: L(sc.lines[this.speech.id]), x: at.x, y: at.y });
   }
 
   // ---------------------------------------------------------------- police officers
@@ -652,7 +677,9 @@ export class Game {
   checkFps() { this.fps = { active: true, frames: 0, time: 0 }; }
 
   private resetRun() {
-    this.voiceT.clear();
+    this.speechT.clear();
+    this.speech = null;
+    this.events.onSpeech?.(null);
     this.lane = this.prevLane = 1;
     this.x = 0; this.y = 0; this.vy = 0;
     this.grounded = true; this.rolling = false; this.dropRoll = false; this.pogo = false;
@@ -1663,7 +1690,7 @@ export class Game {
     }
     this.events.onHud(Math.floor(this.score), this.currency, this.multiplier);
     if (this.goal && this.state === 'running') this.tickGoal(dt);
-    this.tickVoices(dt);
+    this.tickSpeech(dt);
   }
 
   /** Lava mode: touching the floor ends the run (a skateboard saves you once: you bounce back up). */
@@ -1817,7 +1844,8 @@ export class Game {
     this.stats.caughtBy = ['staff', ...this.officers.map((o) => 'police:' + o.skin), ...(this.boss?.active ? ['boss'] : []), ...(this.dog && this.officers.length ? ['dog'] : [])];
     this.boss?.stop();
     this.state = 'caught';
-    this.audio.stopVoices();
+    this.speech = null;
+    this.events.onSpeech?.(null);
     this.events.onHaptic?.('caught');
     this.caughtTimer = 0;
     this.timers.clear();

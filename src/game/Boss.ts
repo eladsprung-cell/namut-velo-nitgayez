@@ -49,6 +49,8 @@ interface Throw { mesh: THREE.Object3D; x: number; d: number; high: boolean; spi
 export class Boss {
   readonly group = new THREE.Group();
   private ch: Character | null = null;
+  /** his model while he is on the track (for the speech bubble) */
+  get speaker() { return this.group.visible && this.ch ? this.ch.root : null; }
   private phase: 'idle' | 'warn' | 'fight' | 'leave' = 'idle';
   private t = 0;
   private nextAt = Infinity;

@@ -195,6 +195,25 @@ export class UI {
     for (const [k, d] of this.introBubbles) if (!seen.has(k)) { d.remove(); this.introBubbles.delete(k); }
   }
 
+  private speechEl?: HTMLElement;
+
+  /** a chaser's line in a bubble above their head during a run (null = hide) */
+  speech(b: { text: string; x: number; y: number } | null) {
+    if (!b) { if (this.speechEl) this.speechEl.hidden = true; return; }
+    if (!this.speechEl) {
+      this.speechEl = this.el(`<div class="speech-bubble" hidden></div>`);
+      this.introEl.parentElement!.appendChild(this.speechEl);
+    }
+    const d = this.speechEl;
+    if (d.hidden || d.textContent !== b.text) {
+      d.textContent = b.text;
+      d.hidden = false;
+      d.style.animation = 'none'; void d.offsetWidth; d.style.animation = ''; // pop again for a new line
+    }
+    d.style.left = `${Math.min(70, Math.max(30, b.x * 100))}%`;
+    d.style.top = `${Math.min(93, Math.max(14, b.y * 100))}%`;
+  }
+
   private tutEl!: HTMLElement;
 
   /** Tutorial instruction (null = hide). */

@@ -651,6 +651,11 @@ h1, h2, .bo-amount, .score { font-weight: 800; letter-spacing: .2px; }
 .intro-bubble::after { content: ''; position: absolute; left: 50%; bottom: -10px; translate: -50% 0; border: 10px solid transparent; border-top-color: #fff; border-bottom: 0; }
 .intro-bubble.staff { background: #ffe3e0; color: #8a1a10; }
 .intro-bubble.staff::after { border-top-color: #ffe3e0; }
+.speech-bubble { position: absolute; z-index: 3; pointer-events: none; transform: translate(-50%, -100%); width: max-content; max-width: min(64vw, 300px);
+  background: #fff; color: #8a1a10; font-weight: bold; font-size: 16px; padding: 8px 13px; border-radius: 15px; box-shadow: 0 4px 14px rgba(0,0,0,.45);
+  text-align: center; line-height: 1.3; direction: auto; unicode-bidi: plaintext; animation: intro-pop .22s ease-out; }
+.speech-bubble::after { content: ''; position: absolute; left: 50%; bottom: -9px; translate: -50% 0; border: 9px solid transparent; border-top-color: #fff; border-bottom: 0; }
+.speech-bubble[hidden] { display: none; }
 @keyframes intro-pop { from { transform: translate(-50%, -100%) scale(.3); opacity: 0; } }
 body.in-intro #hud > :not(.intro) { visibility: hidden; }
 

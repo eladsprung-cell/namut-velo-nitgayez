@@ -87,6 +87,8 @@ export interface GameConfig {
   flightPose: { tiltDegrees: number; swingDegrees: number; swingSpeed: number; blendSeconds: number };
   /** the police dog that comes with the first officer */
   boss?: import('../game/Boss').BossConfig;
+  /** chasers' lines shown in a speech bubble above their head during a run (by character id) */
+  speech?: { everySeconds: number; showSeconds: number; lines: Record<string, { he: string; en: string }> };
   dog: { sideOffset: number; aheadOffset: number; hopEverySeconds: [number, number]; hopHeight: number };
   graphics: GraphicsConfig;
   /** tunnels on every map (looks per map: MapDef.tunnel) */
@@ -273,8 +275,6 @@ export interface AudioConfig {
   volume: { sfx: number; music: number };
   /** downloaded background-music playlist (see core/Music.ts) */
   playlist?: { baseUrl: string; maxCachedSongs: number; volume?: number };
-  /** character voice lines during a run: files in assets/audio/voices/, one per character id */
-  voices?: { enabled: boolean; everySeconds: number; volume: number; files: Record<string, string> };
 }
 
 export interface Prize { type: 'currency' | 'keys' | 'skateboards' | 'headstart' | 'scoreBooster' | 'jackpot' | 'boringUp' | 'rabbi' | 'cosmetic'; amount: number; weight: number;
