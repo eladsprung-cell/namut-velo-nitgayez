@@ -12,3 +12,4 @@ android/capacitor-cordova-android-plugins/
 firebase-debug.log
 firestore-debug.log
 __pycache__/
+tools/voices/.models/
